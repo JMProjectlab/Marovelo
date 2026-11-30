@@ -119,7 +119,7 @@ struct InvoiceDocumentView: View {
         card(title: "Mentions") {
             Text(Invoice.vatNote)
                 .font(Theme.Fonts.body(11))
-                .foregroundStyle(Theme.Colors.warning)
+                .foregroundStyle(Theme.Colors.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)
             if let method = invoice.paymentMethodLabel {
                 Text("Réglé par \(method).")

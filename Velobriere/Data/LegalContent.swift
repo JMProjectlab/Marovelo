@@ -33,7 +33,7 @@ enum LegalContent {
                 Capital social : [À COMPLÉTER : montant, si société]
                 SIRET : [À COMPLÉTER : numéro SIRET]
                 RCS : [À COMPLÉTER : ville et numéro d'immatriculation]
-                N° TVA intracommunautaire : [À COMPLÉTER : ou mention « non applicable, art. 293 B du CGI » si franchise en base]
+                TVA : non applicable, article 293 B du CGI (franchise en base)
                 Adresse e-mail : [À COMPLÉTER : adresse de contact]
                 Directeur de la publication : [À COMPLÉTER : nom et prénom]
                 """
@@ -202,7 +202,7 @@ enum LegalContent {
                 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
                 La livraison est proposée en option à 15 €, dans un rayon de 15 km.
 
-                Tarifs en euros, par vélo. [À COMPLÉTER : préciser TTC ou HT et le taux de TVA applicable, ou la mention de franchise en base.]
+                Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
 
                 Modalités de paiement : [À COMPLÉTER : moment du paiement et moyens acceptés.]
                 """
@@ -263,7 +263,7 @@ enum LegalContent {
 
                 Le remboursement est effectué sur le moyen de paiement d'origine et donne lieu à l'émission d'un avoir.
 
-                ⚠️ Point à faire valider par un juriste : la réservation à distance ouvre en principe un droit de rétractation de 14 jours. Le Code de la consommation prévoit une exception pour les activités de loisirs devant être fournies à une date ou une période déterminée, susceptible de s'appliquer ici. Si l'exception s'applique, elle doit être expressément portée à la connaissance du client ; à défaut, le délai de rétractation peut être prolongé.
+                [À COMPLÉTER : clause de rétractation, à faire rédiger ou valider par un juriste. La réservation à distance ouvre en principe un droit de rétractation de 14 jours. L'article L221-28, 12° du Code de la consommation en excepte les activités de loisirs qui doivent être fournies à une date ou une période déterminée, ce qui est susceptible de s'appliquer ici — mais l'exception ne joue que si elle est portée à la connaissance du client avant qu'il valide sa réservation.]
                 """
             ),
             .init(

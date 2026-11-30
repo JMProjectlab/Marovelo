@@ -593,7 +593,7 @@ VB.viewInvoice = id => {
           <span>${isCredit ? 'Total remboursé' : 'Total'}</span>
           <span class="amt">${VB.formatEUR(VB.invoiceTotal(inv))}</span>
         </div>
-        <p class="invoice-todo">${VB.esc(VB.VAT_NOTE)}</p>
+        <p class="fine-print">${VB.esc(VB.VAT_NOTE)}</p>
         ${inv.paymentMethodLabel ? `<p class="fine-print">Réglé par ${VB.esc(inv.paymentMethodLabel)}.</p>` : ''}
         ${isCredit ? '<p class="fine-print">Le remboursement est effectué sur le moyen de paiement d’origine.</p>' : ''}
       </div>
