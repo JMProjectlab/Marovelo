@@ -48,9 +48,10 @@ struct Invoice: Identifiable, Codable, Hashable {
 
     var total: Double { lines.reduce(0) { $0 + $1.total }.roundedToCents }
 
-    /// Mention de TVA. Le régime de Mar'O Velo n'étant pas connu, il reste à
-    /// renseigner : soit le taux applicable, soit la mention de franchise en base.
-    static let vatNote = "[À COMPLÉTER : régime de TVA — taux applicable, ou mention « TVA non applicable, art. 293 B du CGI » en franchise en base]"
+    /// Mention de TVA. Mar'O Velo est en franchise en base : aucune TVA n'est
+    /// facturée, et la mention de l'article 293 B est obligatoire sur la facture.
+    /// Confirmé par les propriétaires le 30/11/2026.
+    static let vatNote = "TVA non applicable, article 293 B du CGI."
 
-    static let sellerIdentityNote = "[À COMPLÉTER : forme juridique, SIRET, RCS et n° de TVA intracommunautaire]"
+    static let sellerIdentityNote = "[À COMPLÉTER : forme juridique, SIRET et RCS. Pas de n° de TVA intracommunautaire en franchise en base.]"
 }
