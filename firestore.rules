@@ -9,6 +9,7 @@ rules_version = '2';
 //                            { units: 2, days: { "2026-08-14": 1, ... } }
 //                            `days` compte les vélos pris ce jour-là.
 //   config/public            capacités et paramètres lisibles par tous.
+//   config/admins            { emails: ["…"] } — les comptes du loueur.
 //   invoices/{id}            une facture ou un avoir. ÉMIS PAR LE SERVEUR SEUL.
 //   counters/{FA-2026}       le compteur de numérotation d'un type et d'une
 //                            année : { prefix, year, dernier }. Invisible du
@@ -57,13 +58,41 @@ service cloud.firestore {
       return estConnecte() && request.auth.uid == uid;
     }
 
-    // Le loueur voit tout. L'identifiant est déposé à la main dans la console,
-    // dans config/admins, plutôt que codé ici : le changer ne doit pas demander
-    // de redéployer les règles.
+    // Le loueur voit tout. La liste est déposée à la main dans la console, dans
+    // config/admins, plutôt que codée ici : la changer ne doit pas demander de
+    // redéployer les règles.
+    //
+    //   config/admins → { emails: ["sa.soeur@example.com", "…"] }
+    //
+    // Les adresses s'écrivent EN MINUSCULES : la comparaison abaisse l'adresse
+    // du compte, pas les entrées de la liste (les règles n'ont pas de boucle).
+    // Une entrée avec une majuscule ne correspondra jamais — côté règles comme
+    // côté client, de façon identique, donc le défaut se voit tout de suite.
+    //
+    // `uids` reste accepté à côté, pour ne pas enfermer dehors une
+    // configuration déjà en place. Les e-mails sont la façon normale de faire.
+    function admins() {
+      return get(/databases/$(database)/documents/config/admins).data;
+    }
+
+    // ⚠️ L'ADRESSE DOIT ÊTRE VÉRIFIÉE, et ce n'est pas un détail.
+    //
+    // Firebase Auth laisse créer un compte avec n'importe quelle adresse sans
+    // la prouver : `email_verified` reste faux tant que le lien n'a pas été
+    // ouvert. Comparer sur la seule adresse ferait donc de cette liste une
+    // porte ouverte — il suffirait de s'inscrire avec l'adresse du loueur pour
+    // devenir le loueur. Avec `email_verified`, il faut relever le courrier de
+    // cette adresse. La connexion Google fournit une adresse déjà vérifiée.
+    function estLoueurParEmail() {
+      return request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() in admins().get('emails', []);
+    }
+
     function estLoueur() {
       return estConnecte()
         && exists(/databases/$(database)/documents/config/admins)
-        && request.auth.uid in get(/databases/$(database)/documents/config/admins).data.uids;
+        && (request.auth.uid in admins().get('uids', []) || estLoueurParEmail());
     }
 
     // ---- Réservations ----

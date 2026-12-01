@@ -316,8 +316,32 @@ final class LoueurStore: ObservableObject {
         // lecture ne demande aucun privilège, et n'en donne aucun.
         do {
             let snap = try await Firestore.firestore().collection("config").document("admins").getDocument()
-            let uids = snap.data()?["uids"] as? [String] ?? []
-            estLoueur = uids.contains(uid)
+            let data = snap.data() ?? [:]
+
+            // Par adresse e-mail VÉRIFIÉE. Pendant exact de `estLoueurParEmail()`
+            // dans firestore.rules et de `VB.Remote.estLoueur()` côté web.
+            //
+            // ⚠️ `isEmailVerified` n'est pas décoratif : Firebase Auth laisse
+            // créer un compte avec n'importe quelle adresse sans la prouver.
+            // Sans cette condition, il suffirait de s'inscrire avec l'adresse
+            // du loueur pour devenir le loueur.
+            //
+            // On abaisse l'adresse du compte, jamais les entrées de la liste :
+            // une entrée mal saisie échoue des deux côtés de la même façon.
+            let emails = data["emails"] as? [String] ?? []
+            let email = (Auth.auth().currentUser?.email ?? "")
+                .trimmingCharacters(in: .whitespaces)
+                .lowercased()
+            let verifiee = Auth.auth().currentUser?.isEmailVerified ?? false
+
+            if verifiee && !email.isEmpty && emails.contains(email) {
+                estLoueur = true
+            } else {
+                // Hérité : la liste d'identifiants, conservée pour ne pas
+                // enfermer dehors une configuration déjà en place.
+                let uids = data["uids"] as? [String] ?? []
+                estLoueur = uids.contains(uid)
+            }
         } catch {
             // Indéterminé : on retombe sur « client ordinaire ». Se tromper
             // dans ce sens ne montre rien de trop ; l'inverse si.

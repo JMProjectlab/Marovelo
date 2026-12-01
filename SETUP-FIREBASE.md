@@ -90,7 +90,9 @@ en SQL. C'est aussi la seule raison sérieuse de brancher un serveur.
 6. **Créer les documents de départ**, à la main dans la console :
    - `availability/sm` → `{ units: 2, days: {} }`
    - `availability/lxl` → `{ units: 2, days: {} }`
-   - `config/admins` → `{ uids: ["<uid du compte du loueur>"] }`
+   - `config/admins` → `{ emails: ["adresse.du.loueur@example.com"] }`
+     — en **minuscules**, et l'adresse doit être **vérifiée** côté Firebase
+     (voir l'étape 5).
 7. **Application web** : Paramètres du projet → Vos applications → Web,
    enregistrer l'app, copier la configuration dans `web/js/firebase-config.js`
    à la place des `REMPLACER`.
@@ -246,14 +248,57 @@ préparer le matin avec les téléphones, et le planning filtrable.
 
 ### Ce qu'il faut dans la console pour qu'il apparaisse
 
-Rien de neuf : le document `config/admins` de l'étape 1, point 6.
+Le document `config/admins` de l'étape 1, point 6 : **une liste finie
+d'adresses e-mail**.
 
 ```
-config/admins → { uids: ["<uid du compte du loueur>"] }
+config/admins → { emails: ["adresse.du.loueur@example.com",
+                           "adresse.de.son.conjoint@example.com"] }
 ```
 
-L'uid se lit dans *Authentication → Users*. Tant que le compte connecté n'y est
-pas, l'entrée de menu et l'onglet n'existent pas.
+Deux exigences, et les deux comptent :
+
+1. **En minuscules.** La comparaison abaisse l'adresse du compte connecté, pas
+   les entrées de la liste — les règles Firestore n'ont pas de boucle. Une
+   entrée avec une majuscule ne correspondra jamais. Le défaut se produit à
+   l'identique côté client et côté règles, donc il se voit tout de suite : pas
+   de menu, pas de données.
+
+2. **L'adresse doit être vérifiée.** C'est le point à ne pas rater.
+
+### ⚠️ Pourquoi l'adresse doit être vérifiée
+
+Firebase Auth laisse créer un compte avec **n'importe quelle adresse sans la
+prouver** : avec *E-mail / mot de passe*, `email_verified` reste faux tant que
+le lien de confirmation n'a pas été ouvert.
+
+Une liste comparée sur la seule adresse serait donc une porte ouverte : il
+suffirait de s'inscrire avec l'adresse du loueur pour devenir le loueur. Les
+règles exigent `email_verified == true`, et les deux applications font la même
+vérification avant d'afficher quoi que ce soit.
+
+**Conséquence pratique, à connaître avant d'essayer :** l'application n'envoie
+pas encore d'e-mail de vérification. Deux façons d'avoir une adresse vérifiée :
+
+- **Se connecter avec Google** — l'adresse arrive déjà vérifiée. C'est le plus
+  simple, et c'est ce que je recommande pour le compte du loueur.
+- Ou garder l'identifiant dans `uids` (voir ci-dessous), qui n'exige pas de
+  vérification.
+
+### `uids` reste accepté
+
+```
+config/admins → { uids: ["<uid du compte>"], emails: ["…"] }
+```
+
+Les deux listes cohabitent ; être dans l'une suffit. L'uid se lit dans
+*Authentication → Users*. Il est conservé pour ne pas enfermer dehors une
+configuration déjà en place, et comme porte de secours si la vérification
+d'adresse pose problème. **Les adresses e-mail sont la façon normale de
+faire** : elles se relisent, un uid non.
+
+Tant que le compte connecté n'est dans aucune des deux listes, l'entrée de menu
+et l'onglet n'existent pas.
 
 ### Ce qui protège, et ce qui ne protège pas
 
