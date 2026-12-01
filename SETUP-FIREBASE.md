@@ -17,6 +17,7 @@ est terminé.
 | 1. Fondation : modèle de données, règles de sécurité, couche Firestore web | **Faite** |
 | 2. Comptes : `VB.Accounts` bascule sur Firebase Auth | **Faite** |
 | 3. Bascule des écritures de réservation, web et iOS | **Faite** (Swift non compilé) |
+| 4. Émission des factures par le serveur | **Écrite, pas déployée** — exige le plan Blaze |
 
 Tant que `web/js/firebase-config.js` n'est pas renseigné, le site fonctionne
 exactement comme avant : `VB.Remote.init()` ne télécharge rien, `VB.Accounts`
@@ -31,11 +32,16 @@ ligne d'écran change.
 
 ```
 reservations/{id}         { uid, variantId, startDay, endDay, quantity,
-                            status, payload }
+                            status, payload, invoiceNumber?, creditNoteNumber? }
 availability/{variantId}  { units: 2, days: { "2026-08-14": 1, … } }
+invoices/{reservationId}  la facture ; `{reservationId}-AV` l'avoir
+counters/{FA-2026}        { prefix, year, dernier } — la numérotation
 config/public             paramètres lisibles par tous
 config/admins             { uids: ["…"] } — les comptes du loueur
 ```
+
+`invoices` et `counters` sont **fermés au client** par les règles : seules les
+Cloud Functions y écrivent, et `counters` n'est même pas lisible. Voir l'étape 4.
 
 `payload` porte la réservation complète en JSON (client, tarif, facture). Les
 champs sortis à côté sont exactement ceux dont les règles de sécurité et le
@@ -159,6 +165,76 @@ de document qui bougerait encore.
 `ReservationStore.validate(_:)` et `VB.validateDraft()` restent utiles après la
 bascule : ils donnent un message immédiat sans aller-retour réseau. Ils cessent
 simplement d'être la seule protection.
+
+---
+
+## Étape 4 — les factures (écrite, pas déployée)
+
+### Le défaut corrigé
+
+La numérotation des factures vivait dans le `localStorage` du navigateur du
+client, et dans les `UserDefaults` de chaque iPhone. Chaque appareil ouvrait donc
+sa propre série à partir de `FA-2026-0001` ; le bouton « Réinitialiser » de la
+démonstration effaçait le compteur **puis renumérotait** les réservations ; et un
+démarrage avec une liste de factures vide réémettait rétroactivement.
+
+Autrement dit, c'était le navigateur du client qui frappait le numéro de facture
+du vendeur. Une facture est une pièce que le vendeur émet.
+
+### Ce qui remplace
+
+Deux Cloud Functions, dans `functions/` :
+
+| Fonction | Appel | Rôle |
+|---|---|---|
+| `emettreFacture` | `{ reservationId, paymentMethod }` | numérote `FA-AAAA-NNNN` dans une transaction Firestore, recalcule les lignes |
+| `emettreAvoir` | `{ reservationId }` | numérote `AV-AAAA-NNNN`, déduit le montant de la facture émise et de l'horloge du serveur |
+
+Le client ne numérote plus : il demande. Il n'envoie **aucun montant** — les prix
+viennent de `functions/tarifs.js`, pas de ce que le navigateur prétend.
+
+Les règles Firestore ferment `invoices` en écriture et `counters` dans les deux
+sens, pour tout le monde. L'Admin SDK, lui, n'est pas soumis aux règles : c'est
+exactement ce qui permet de les fermer à clé.
+
+### Ce qu'il reste à faire, et qui n'est pas de l'outil
+
+Le déploiement exige le plan **Blaze**, donc une carte bancaire : il appartient à
+Jimmy. La marche à suivre complète est dans **[`functions/README.md`](functions/README.md)**.
+En résumé :
+
+```bash
+cd functions && npm install && npm test
+firebase deploy --only firestore:rules
+firebase deploy --only functions
+```
+
+Dans cet ordre : les règles d'abord.
+
+### Tant que ce n'est pas déployé
+
+Rien n'est cassé. Les deux applications retombent sur une numérotation locale
+dont le numéro est **préfixé `DEMO-`**, et les deux écrans de facture affichent
+un avertissement : ce numéro a été fabriqué par l'appareil, il n'a aucune valeur
+comptable. Le préfixe n'est pas cosmétique — il rend impossible de prendre un
+numéro local pour un numéro réel.
+
+### Côté iOS
+
+L'app a besoin d'un produit de plus : **FirebaseFunctions**, à ajouter à côté de
+*FirebaseAuth* et *FirebaseFirestore* (Xcode → *Add Package Dependencies* →
+`https://github.com/firebase/firebase-ios-sdk`). Sans lui, le code d'émission
+serveur n'existe pas — il est encadré par
+`#if canImport(FirebaseFunctions) && canImport(FirebaseFirestore)` — et l'app
+compile exactement comme avant, en numérotation `DEMO-`.
+
+### Une question qui n'est pas tranchée
+
+**Qui est l'émetteur légal des factures ?** L'application, ou l'outil du
+comptable ? Ce dossier construit le mécanisme ; il ne répond pas à la question,
+qui dépend d'une réponse attendue du comptable de Mar'O Velo. Tant qu'elle n'est
+pas tranchée, ne pas déployer serait une décision parfaitement défendable : le
+code attend sans rien casser.
 
 ### L'ordre des opérations, et pourquoi il compte
 

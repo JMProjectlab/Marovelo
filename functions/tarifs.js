@@ -1,0 +1,83 @@
+/* Grille tarifaire — copie serveur.
+ *
+ * ⚠️ TROISIÈME EXEMPLAIRE de la grille, après `web/js/data.js` (VB.BIKE) et
+ * `Velobriere/Data/BikeCatalog.swift`. Toute évolution de tarif doit être
+ * répercutée aux trois endroits.
+ *
+ * Pourquoi cette copie plutôt qu'une lecture du prix envoyé par le client :
+ * la facture est une pièce comptable émise par le vendeur. Si le serveur
+ * reprenait le `pricePerUnit` que le navigateur lui tend, n'importe qui
+ * pourrait se faire établir une facture de 0 €. Le serveur recalcule donc les
+ * lignes à partir de sa propre grille, et n'accepte du client que ce que les
+ * règles Firestore figent déjà : la taille, les dates, la quantité.
+ *
+ * PAS DE TVA. Mar'O Velo est en franchise en base (article 293 B du CGI) :
+ * aucun taux, aucune ligne de TVA, aucun total hors taxes. Les prix ci-dessous
+ * sont nets et définitifs.
+ */
+
+'use strict';
+
+/** Formules de location. `billedDays` = jours facturés pour les options au
+    jour (casque, panier). */
+const FORMULES = [
+  { id: 'half-day', label: 'Demi-journée', billedDays: 1, price: 19 },
+  { id: 'day',      label: 'Journée',      billedDays: 1, price: 29 },
+  { id: 'weekend',  label: 'Week-end',     billedDays: 2, price: 59 },
+  { id: 'week',     label: 'Semaine',      billedDays: 7, price: 139 }
+];
+
+/** Options facturées par vélo et par jour. L'antivol est inclus : il n'est pas
+    une option et n'apparaît donc pas ici. */
+const OPTIONS = [
+  { id: 'casque', label: 'Casque', pricePerDay: 1 },
+  { id: 'panier', label: 'Panier', pricePerDay: 1 }
+];
+
+const TAILLES = [
+  { id: 'sm',  label: 'S / M' },
+  { id: 'lxl', label: 'L / XL' }
+];
+
+const VELO = { name: 'E-ACTV 100 LF C2' };
+
+const LIVRAISON = { label: 'Livraison à domicile', fee: 15 };
+
+/** Fenêtre de frais d'annulation, en jours avant le départ. Miroir de
+    `VB.CANCELLATION` et de `CancellationPolicy`. */
+const ANNULATION = { feeWindowDays: 2, feeRatio: 0.5 };
+
+/** Mention obligatoire en franchise en base. Posée par la PR #24, reprise à
+    l'identique : elle ne se réécrit pas ici. */
+const MENTION_TVA = 'TVA non applicable, article 293 B du CGI.';
+
+/** Retrouve la formule, par identifiant puis, à défaut, par libellé — les
+    réservations créées avant l'ajout de `pricingOptionId` ne portent que le
+    libellé. Renvoie `null` si rien ne correspond : mieux vaut refuser
+    d'émettre que de facturer au hasard. */
+function formule(id, label) {
+  if (id) {
+    const parId = FORMULES.find(f => f.id === id);
+    if (parId) return parId;
+  }
+  if (label) {
+    const parLabel = FORMULES.find(f => f.label === String(label).trim());
+    if (parLabel) return parLabel;
+  }
+  return null;
+}
+
+function option(id) {
+  return OPTIONS.find(o => o.id === id) || null;
+}
+
+function taille(id) {
+  return TAILLES.find(t => t.id === id) || null;
+}
+
+const centimes = n => Math.round(n * 100) / 100;
+
+module.exports = {
+  FORMULES, OPTIONS, TAILLES, VELO, LIVRAISON, ANNULATION, MENTION_TVA,
+  formule, option, taille, centimes
+};

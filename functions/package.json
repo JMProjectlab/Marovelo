@@ -1,0 +1,19 @@
+{
+  "name": "marovelo-functions",
+  "description": "Émission serveur des factures et avoirs de Mar'O Velo",
+  "private": true,
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "lint": "node --check index.js && node --check facturation.js && node --check numerotation.js && node --check tarifs.js",
+    "test": "node --test test/facturation.test.js",
+    "serve": "firebase emulators:start --only functions,firestore",
+    "deploy": "firebase deploy --only functions"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.2",
+    "firebase-functions": "^6.3.0"
+  }
+}

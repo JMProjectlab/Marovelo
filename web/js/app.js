@@ -238,12 +238,19 @@ VB.doCancel = async id => {
   const fee = VB.cancellationFee(r.totalPrice, r.start);
   const refund = VB.cancellationRefund(r.totalPrice, r.start);
   // Rien à rembourser (location commencée) : pas d'avoir à émettre.
-  const creditNote = refund > 0 ? VB.issueCreditNote(r, refund, fee) : null;
+  const creditNote = refund > 0 ? await VB.issueCreditNote(r, refund, fee) : null;
+
+  // Le serveur recalcule les frais et le remboursement depuis la facture qu'il
+  // a émise et depuis SON horloge. Quand il a répondu, ses montants
+  // l'emportent : une horloge de navigateur fausse ne doit pas décider d'un
+  // remboursement.
+  const fraisRetenus = typeof creditNote?.cancellationFee === 'number' ? creditNote.cancellationFee : fee;
+  const rembourse = typeof creditNote?.refundedAmount === 'number' ? creditNote.refundedAmount : refund;
 
   r.status = 'cancelled';
   r.cancelledAt = new Date();
-  r.cancellationFee = fee;
-  r.refundedAmount = refund;
+  r.cancellationFee = fraisRetenus;
+  r.refundedAmount = rembourse;
   r.creditNoteNumber = creditNote ? creditNote.number : null;
   if (r.paymentStatus === 'paid') r.paymentStatus = 'refunded';
   VB.saveReservations();
@@ -252,7 +259,7 @@ VB.doCancel = async id => {
     VB.Remote.updateReservation(r).catch(e => console.warn('[VB] Avoir non synchronisé :', e));
   }
   VB.render();
-  VB.notify(VB.cancellationResultMessage(fee, refund, creditNote ? creditNote.number : null));
+  VB.notify(VB.cancellationResultMessage(fraisRetenus, rembourse, creditNote ? creditNote.number : null));
 };
 
 VB.askRemove = id => VB.openDialog({
@@ -314,6 +321,11 @@ VB.pay = async method => {
     id: 'r-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
     start: d.start, end: d.end, quantity: d.quantity,
     variantId: d.variantId, variantLabel: VB.variantById(d.variantId).size,
+    // `pricingOptionId` part avec la réservation : c'est par lui que le serveur
+    // retrouve la formule dans SA grille tarifaire pour recalculer la facture.
+    // Sans lui, il retombe sur le libellé, ce qui marche mais se casse à la
+    // moindre retouche de libellé.
+    pricingOptionId: option.id,
     pricingLabel: option.label, pricePerUnit: option.price,
     extras: VB.selectedExtras(d),
     includesDelivery: d.includesDelivery, deliveryFee: VB.BIKE.deliveryFee,
@@ -357,7 +369,10 @@ VB.pay = async method => {
     }
   }
 
-  const invoice = VB.issueInvoice(reservation, method);
+  // La facture est demandée au serveur, qui la numérote et la chiffre. En
+  // repli — fonctions pas déployées, pas de compte — un document local marqué
+  // `DEMO-` est fabriqué ici, et l'écran le signale.
+  const invoice = await VB.issueInvoice(reservation, method);
   reservation.invoiceNumber = invoice.number;
   VB.state.reservations.push(reservation);
   VB.saveReservations();
@@ -786,10 +801,18 @@ VB.boot = () => {
             VB.state.reservations = list;
             VB.render();
           });
+          // Les factures viennent elles aussi du serveur, en lecture seule :
+          // c'est lui qui les a émises, le navigateur ne fait que les afficher.
+          VB.Remote.watchInvoices(list => {
+            VB.state.invoices = list;
+            VB.render();
+          });
         } else {
-          // Déconnecté : retour aux réservations de ce navigateur.
+          // Déconnecté : retour aux réservations et aux documents de
+          // démonstration de ce navigateur.
           VB.Remote.stopWatching();
           VB.state.reservations = VB.loadReservations();
+          VB.state.invoices = VB.loadInvoices();
         }
         VB.render();
       });

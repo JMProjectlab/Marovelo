@@ -7,9 +7,23 @@ Deux applications, mêmes fonctionnalités et mêmes règles métier :
 | `Velobriere/` | App iOS (SwiftUI) | `Velobriere.xcodeproj` dans Xcode 15+ |
 | `web/` | Application web responsive | En ligne sur [GitHub Pages](https://jmprojectlab.github.io/Marovelo/), ou `web/index.html` en local — voir [`web/README.md`](web/README.md) |
 | `brand/` | Charte graphique | [`brand/charte-graphique.html`](brand/charte-graphique.html) dans un navigateur |
+| `functions/` | Cloud Functions : émission des factures et des avoirs | [`functions/README.md`](functions/README.md) — **écrites, pas déployées** |
 
 Les règles d'annulation, de tarification et de facturation sont dupliquées dans
 les deux bases : toute évolution doit être répercutée des deux côtés.
+
+**La grille tarifaire existe maintenant une troisième fois**, dans
+`functions/tarifs.js`. Ce n'est pas un oubli : les copies clientes servent à
+afficher le décompte avant paiement, obligatoire dès 25 € TTC (arrêté
+n° 83-50/A du 3 octobre 1983), donc sans aller-retour réseau ; la copie serveur
+sert à facturer, et elle seule fait foi. Un tarif qui change se change aux trois
+endroits.
+
+**Les factures ne sont plus numérotées par le client.** Le numéro est alloué
+par une transaction Firestore côté serveur. Tant que les Cloud Functions ne sont
+pas déployées — elles exigent le plan Blaze —, les deux applications fabriquent
+des documents locaux au numéro préfixé `DEMO-`, sans valeur comptable, et le
+signalent à l'écran. Voir [`SETUP-FIREBASE.md`](SETUP-FIREBASE.md), étape 4.
 
 La charte est un document de référence : logo, couleurs, typographie, ton de
 voix. Les polices y sont embarquées, elle s'ouvre donc hors ligne. Rien dans

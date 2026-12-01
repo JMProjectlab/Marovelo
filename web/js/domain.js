@@ -194,26 +194,58 @@ VB.joinFr = items => {
 };
 
 /* ---------- Facturation ----------
-   Numérotation séquentielle, chronologique et sans rupture, par type et par année. */
 
-VB.nextInvoiceNumber = kind => {
+   LA FACTURE EST ÉMISE PAR LE SERVEUR, PLUS PAR LE NAVIGATEUR.
+
+   Ce qui existait avant, et pourquoi il a fallu le retirer : un compteur par
+   navigateur, dans le `localStorage`. Le commentaire affirmait une
+   numérotation « séquentielle, chronologique et sans rupture » — l'implémentation
+   ne pouvait pas la tenir. Chaque navigateur ouvrait sa propre série à partir
+   de FA-2026-0001, un vidage de cache remettait le compteur à zéro, la
+   réinitialisation de la démonstration renumérotait l'historique, et un
+   démarrage avec une liste vide réémettait rétroactivement. Le navigateur du
+   client frappait le numéro de facture du vendeur.
+
+   Désormais `VB.issueInvoice` et `VB.issueCreditNote` DEMANDENT la pièce au
+   serveur (`functions/emettreFacture`, `functions/emettreAvoir`). Le numéro est
+   alloué dans une transaction Firestore, sur un compteur que les règles rendent
+   invisible au navigateur, et les montants sont recalculés côté serveur depuis
+   sa propre grille tarifaire.
+
+   Repli : quand le serveur ne répond pas — fonctions pas encore déployées (le
+   plan Blaze n'est pas activé), pas de compte connecté, mode démonstration —
+   le client fabrique un document local dont le numéro est préfixé `DEMO-`. Ce
+   préfixe n'est pas cosmétique : il rend impossible de prendre un numéro frappé
+   par un navigateur pour un numéro de facture réel. Un document `DEMO-` n'a
+   aucune valeur comptable, et l'écran de facture le dit. */
+
+VB.DEMO_NUMBER_PREFIX = 'DEMO-';
+
+/** Vrai pour un document fabriqué par le navigateur, donc sans valeur
+    comptable. L'écran de facture s'appuie dessus pour avertir. */
+VB.isDemoInvoice = inv =>
+  !!inv && (inv.source === 'local' || String(inv.number || '').startsWith(VB.DEMO_NUMBER_PREFIX));
+
+/** Numéro de démonstration. Le rang se déduit des documents déjà en mémoire :
+    aucun compteur n'est persisté, justement pour qu'aucun numéro local ne
+    survive à la session et ne ressemble à une série. */
+VB.demoInvoiceNumber = kind => {
   const prefix = kind === 'creditNote' ? 'AV' : 'FA';
   const year = new Date().getFullYear();
-  const key = `${prefix}-${year}`;
-  let counters = {};
-  try { counters = JSON.parse(localStorage.getItem(VB.INVOICE_COUNTER_KEY)) || {}; } catch (e) { counters = {}; }
-  const next = (counters[key] || 0) + 1;
-  counters[key] = next;
-  try { localStorage.setItem(VB.INVOICE_COUNTER_KEY, JSON.stringify(counters)); } catch (e) { /* stockage indisponible */ }
-  return `${prefix}-${year}-${String(next).padStart(4, '0')}`;
+  const rang = VB.state.invoices.filter(i => i.kind === kind).length + 1;
+  return `${VB.DEMO_NUMBER_PREFIX}${prefix}-${year}-${String(rang).padStart(4, '0')}`;
 };
 
-VB.invoiceTotal = inv => VB.round2(inv.lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0));
+/** Lignes de la facture d'une réservation.
 
-VB.invoicesFor = reservationId =>
-  VB.state.invoices.filter(i => i.reservationId === reservationId).sort((a, b) => a.issuedAt - b.issuedAt);
+    ⚠️ Cette fonction sert à AFFICHER, pas à facturer. Le serveur recalcule les
+    mêmes lignes depuis sa propre grille (`functions/facturation.js`) et c'est
+    lui qui fait foi. La copie cliente existe parce que le décompte détaillé est
+    dû AVANT le paiement (arrêté n° 83-50/A du 3 octobre 1983, obligatoire dès
+    25 € TTC) : il doit donc pouvoir s'afficher sans aller-retour réseau.
 
-VB.issueInvoice = (reservation, method) => {
+    Pas de TVA : franchise en base, article 293 B du CGI. */
+VB.invoiceLines = reservation => {
   const lines = [{
     label: `Location ${VB.BIKE.name} ${reservation.variantLabel} — ${reservation.pricingLabel}`,
     quantity: reservation.quantity,
@@ -225,24 +257,67 @@ VB.issueInvoice = (reservation, method) => {
   if (reservation.includesDelivery) {
     lines.push({ label: 'Livraison à domicile', quantity: 1, unitPrice: reservation.deliveryFee });
   }
+  return lines;
+};
+
+VB.invoiceTotal = inv => VB.round2(inv.lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0));
+
+VB.invoicesFor = reservationId =>
+  VB.state.invoices.filter(i => i.reservationId === reservationId).sort((a, b) => a.issuedAt - b.issuedAt);
+
+/** Émet la facture d'une réservation.
+
+    Demande d'abord au serveur. S'il répond, le document revient numéroté, daté
+    et chiffré par lui : le client n'a plus qu'à l'afficher. Sinon, repli local
+    marqué `DEMO-`.
+
+    Le libellé du paiement — « Réglé par Carte bancaire » — est repris tel quel.
+    Le paiement est encore SIMULÉ (référence `SIMU-…`) et le moyen réel n'est
+    pas arrêté : ce libellé ne se décide pas ici. */
+VB.issueInvoice = async (reservation, method) => {
+  const duServeur = await (VB.Remote?.emettreFacture?.(reservation.id, method) ?? null);
+  if (duServeur) {
+    VB.state.invoices.push(duServeur);
+    VB.saveInvoices();
+    return duServeur;
+  }
+
   const invoice = {
     id: 'i-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    number: VB.nextInvoiceNumber('invoice'),
+    number: VB.demoInvoiceNumber('invoice'),
     kind: 'invoice',
     issuedAt: new Date(),
     reservationId: reservation.id,
     customerName: `${reservation.firstName} ${reservation.lastName}`,
     customerEmail: reservation.email,
-    lines,
+    lines: VB.invoiceLines(reservation),
     relatedInvoiceNumber: null,
-    paymentMethodLabel: method === 'applePay' ? 'Apple Pay' : 'Carte bancaire'
+    paymentMethodLabel: method === 'applePay' ? 'Apple Pay' : 'Carte bancaire',
+    source: 'local'
   };
   VB.state.invoices.push(invoice);
   VB.saveInvoices();
   return invoice;
 };
 
-VB.issueCreditNote = (reservation, refundAmount, feeAmount) => {
+/** Émet l'avoir d'annulation d'une réservation.
+
+    Le serveur recalcule frais et remboursement depuis la facture déjà émise et
+    depuis SON horloge : les montants qu'il renvoie l'emportent sur ceux
+    calculés ici. Un navigateur dont la date est fausse ne peut donc pas se
+    faire créditer une location déjà commencée.
+
+    Repli local marqué `DEMO-` si le serveur ne répond pas, ou s'il n'a aucune
+    facture à créditer — ce qui est le cas des réservations payées avant la
+    bascule, facturées localement. */
+VB.issueCreditNote = async (reservation, refundAmount, feeAmount) => {
+  const duServeur = await (VB.Remote?.emettreAvoir?.(reservation.id) ?? null);
+  if (duServeur) {
+    VB.state.invoices.push(duServeur);
+    VB.saveInvoices();
+    return duServeur;
+  }
+
   const lines = [{
     label: 'Remboursement — annulation de la réservation',
     quantity: 1,
@@ -257,7 +332,7 @@ VB.issueCreditNote = (reservation, refundAmount, feeAmount) => {
   }
   const creditNote = {
     id: 'i-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    number: VB.nextInvoiceNumber('creditNote'),
+    number: VB.demoInvoiceNumber('creditNote'),
     kind: 'creditNote',
     issuedAt: new Date(),
     reservationId: reservation.id,
@@ -265,7 +340,8 @@ VB.issueCreditNote = (reservation, refundAmount, feeAmount) => {
     customerEmail: reservation.email,
     lines,
     relatedInvoiceNumber: reservation.invoiceNumber || null,
-    paymentMethodLabel: null
+    paymentMethodLabel: null,
+    source: 'local'
   };
   VB.state.invoices.push(creditNote);
   VB.saveInvoices();
