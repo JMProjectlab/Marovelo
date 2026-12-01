@@ -54,7 +54,10 @@ fusion dans `main`.
   numéro de téléphone, e-mail avec vérification du domaine, acceptation des CGL
   obligatoire
 - Paiement : Apple Pay ou carte bancaire — **simulé**, voir ci-dessous
-- Factures et avoirs numérotés séquentiellement, consultables par réservation
+- Factures et avoirs **émis et numérotés par le serveur**, consultables par
+  réservation. Tant que les Cloud Functions ne sont pas déployées, le site
+  fabrique des documents locaux préfixés `DEMO-` et le signale à l'écran —
+  voir `SETUP-FIREBASE.md`, étape 4
 - Annulation avec politique de frais et confirmation explicite
 - Mentions légales, politique de confidentialité et CGL
 - Thème clair / sombre, suivant le système ou basculé manuellement
@@ -175,9 +178,14 @@ Tout est stocké dans le `localStorage` du navigateur : rien n'est envoyé à un
 serveur, et les données ne sont pas partagées entre appareils. Le bandeau
 « Réinitialiser » remet la démonstration à son état initial.
 
-Clés utilisées : `velobriere-web-reservations-v1`, `velobriere-web-invoices-v1`,
-`velobriere-web-invoice-counters-v1`, `velobriere-web-accounts-v1`,
-`velobriere-web-session-v1`, `velobriere-web-theme`.
+Clés utilisées : `velobriere-web-reservations-v2`, `velobriere-web-invoices-v1`,
+`velobriere-web-accounts-v1`, `velobriere-web-session-v1`,
+`velobriere-web-theme`.
+
+`velobriere-web-invoice-counters-v1` a disparu : c'était le compteur de
+numérotation des factures, et il n'avait rien à faire dans un navigateur. Les
+numéros sont désormais alloués par une transaction Firestore côté serveur. Les
+navigateurs qui portent encore cette clé la gardent sans effet.
 
 ## Organisation du code
 

@@ -229,7 +229,9 @@ struct ReservationDetailView: View {
                 if let reference = reservation.paymentReference {
                     _ = try? await paymentService.refund(amount: refund, originalReference: reference)
                 }
-                creditNoteNumber = invoiceStore.issueCreditNote(
+                // L'avoir est demandé au serveur, qui le numérote et recalcule
+                // frais et remboursement depuis la facture déjà émise.
+                creditNoteNumber = await invoiceStore.issueCreditNote(
                     for: reservation,
                     refundAmount: refund,
                     feeAmount: fee

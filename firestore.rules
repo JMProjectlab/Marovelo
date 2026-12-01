@@ -9,6 +9,10 @@ rules_version = '2';
 //                            { units: 2, days: { "2026-08-14": 1, ... } }
 //                            `days` compte les vélos pris ce jour-là.
 //   config/public            capacités et paramètres lisibles par tous.
+//   invoices/{id}            une facture ou un avoir. ÉMIS PAR LE SERVEUR SEUL.
+//   counters/{FA-2026}       le compteur de numérotation d'un type et d'une
+//                            année : { prefix, year, dernier }. Invisible du
+//                            client, dans les deux sens.
 //
 // Le compteur `days` est ce qui rend la réservation sûre : la vérification et
 // l'incrément se font dans une seule transaction Firestore, sur un seul
@@ -16,18 +20,31 @@ rules_version = '2';
 // les deux. C'est l'équivalent de la contrainte d'exclusion qu'on aurait eue
 // gratuitement en SQL.
 //
-// LIMITE ASSUMÉE — à relire avant de vendre l'outil à un autre loueur
-// -------------------------------------------------------------------
-// Ces règles autorisent un client authentifié à écrire sa propre réservation
-// et à mettre à jour les compteurs. Un utilisateur malintentionné qui parlerait
-// directement à l'API pourrait donc fausser un compteur : les règles vérifient
-// la forme des données, pas la cohérence métier complète. Le seul moyen de
-// fermer cela est de passer les écritures par des Cloud Functions, ce qui exige
-// le plan Blaze (facturation à l'usage).
+// LA FACTURATION N'EST PLUS ENTRE LES MAINS DU CLIENT
+// ---------------------------------------------------
+// Une facture est une pièce que le VENDEUR émet. Les règles ci-dessous
+// interdisent donc à tout client — propriétaire ou non, connecté ou non —
+// d'écrire dans `invoices` et même de lire `counters`. Les factures naissent
+// dans les Cloud Functions `emettreFacture` / `emettreAvoir` (dossier
+// `functions/`), qui passent par l'Admin SDK : celui-ci contourne ces règles,
+// et c'est exactement pour cela qu'elles peuvent être fermées à clé.
 //
-// Choix retenu pour l'instant : transactions côté client, plan gratuit. La
-// contrepartie est acceptable pour un loueur familial avec quatre vélos ; elle
-// ne le sera plus pour un client payant.
+// `allow write: if false` sur `invoices` n'est donc pas un oubli : c'est la
+// règle. Si une facture doit être corrigée, on émet un avoir — on ne réécrit
+// pas une pièce comptable.
+//
+// LIMITE ASSUMÉE QUI RESTE — les RÉSERVATIONS, pas les factures
+// -------------------------------------------------------------
+// Ces règles autorisent encore un client authentifié à écrire sa propre
+// réservation et à mettre à jour les compteurs de disponibilité. Un utilisateur
+// malintentionné qui parlerait directement à l'API pourrait donc fausser un
+// compteur de stock : les règles vérifient la forme des données, pas toute la
+// cohérence métier. Fermer cela demande de faire passer aussi les réservations
+// par des Cloud Functions.
+//
+// Choix retenu : les factures passent par le serveur (c'est de l'argent et du
+// droit), les réservations restent en transaction côté client (c'est du stock,
+// et une erreur se répare par un coup de téléphone).
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -83,6 +100,10 @@ service cloud.firestore {
             && request.resource.data.quantity == resource.data.quantity
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['status', 'payload'])
+            // `invoiceNumber` et `creditNoteNumber` sont posés sur la
+            // réservation par les Cloud Functions, et n'apparaissent donc pas
+            // dans cette liste : un client ne peut pas s'attribuer un numéro
+            // de facture, ni effacer celui qui a été frappé.
             && (request.resource.data.status == resource.data.status
                 || request.resource.data.status == 'cancelled'));
 
@@ -106,6 +127,38 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['days']));
 
       allow create, delete: if estLoueur();
+    }
+
+    // ---- Factures et avoirs ----
+    //
+    // Écriture : JAMAIS par un client. Le numéro de facture est frappé par le
+    // vendeur, pas par le navigateur de l'acheteur. L'émission passe par les
+    // Cloud Functions `emettreFacture` / `emettreAvoir`, qui écrivent avec
+    // l'Admin SDK et ne sont pas soumises à ces règles.
+    //
+    // Lecture : son client lit les siennes, le loueur lit tout. Le client doit
+    // pouvoir retrouver ses factures et ses avoirs depuis n'importe quel
+    // appareil — c'est le pendant de ce que l'obligation de remise d'une
+    // facture suppose.
+    match /invoices/{invoiceId} {
+      allow read: if proprietaire(resource.data.uid) || estLoueur();
+
+      // Une pièce comptable ne se crée pas, ne se modifie pas et ne s'efface
+      // pas depuis un navigateur. Une erreur se corrige par un avoir.
+      allow create, update, delete: if false;
+    }
+
+    // ---- Compteurs de numérotation ----
+    //
+    // Fermés dans les deux sens, y compris au loueur. En lecture aussi : le
+    // prochain numéro de facture n'a aucune raison d'être connu d'un
+    // navigateur, et le laisser lire inviterait à le recalculer côté client —
+    // c'est précisément ce dont on sort.
+    //
+    // Seules les Cloud Functions y touchent, dans la même transaction que
+    // l'écriture de la facture.
+    match /counters/{counterId} {
+      allow read, write: if false;
     }
 
     // ---- Profils ----

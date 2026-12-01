@@ -569,6 +569,8 @@ VB.viewInvoice = id => {
   if (!inv) return VB.viewReservations();
   const isCredit = inv.kind === 'creditNote';
 
+  const estDemo = VB.isDemoInvoice(inv);
+
   return `
     <button class="back-link" data-action="back-to-reservation" data-reservation="${inv.reservationId}">‹ Retour à la réservation</button>
     <div class="page-head">
@@ -576,6 +578,15 @@ VB.viewInvoice = id => {
       <h1>${VB.esc(inv.number)}</h1>
       <p class="lede">Émis le ${VB.formatDate(inv.issuedAt)}${inv.relatedInvoiceNumber ? ` — se rapporte à la facture ${VB.esc(inv.relatedInvoiceNumber)}` : ''}</p>
     </div>
+
+    ${estDemo ? `
+      <div class="notice notice-warning" style="margin-bottom:20px;">
+        <span aria-hidden="true">⚠</span>
+        <span><strong>Document de démonstration</strong> — ce numéro a été fabriqué par
+        ce navigateur, pas par ${VB.esc(VB.CONTACT.name)}. Il n'a aucune valeur comptable et ne
+        fait partie d'aucune série. Les ${isCredit ? 'avoirs' : 'factures'} réelles sont
+        numérotées côté serveur, une fois l'émission déployée.</span>
+      </div>` : ''}
 
     <div class="split">
       <div class="card">

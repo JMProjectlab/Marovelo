@@ -468,7 +468,7 @@ struct NewReservationView: View {
                 // locale sans repasser par la validation, qui ne voit qu'une
                 // copie partielle des réservations.
                 reservationStore.acceptFromServer(reservation)
-                completeAfterStorage(reservation, with: result)
+                await completeAfterStorage(reservation, with: result)
             }
             return
         }
@@ -485,13 +485,18 @@ struct NewReservationView: View {
                 + " Le paiement n'a pas été validé : aucune réservation n'a été enregistrée."
             return
         }
-        completeAfterStorage(reservation, with: result)
+        // L'émission de la facture passe par le serveur : elle est asynchrone
+        // même quand la réservation, elle, a été enregistrée localement.
+        Task { await completeAfterStorage(reservation, with: result) }
     }
 
     /// Émission de la facture et affichage de la confirmation, une fois la
     /// réservation acquise — localement ou côté serveur.
-    private func completeAfterStorage(_ reservation: Reservation, with result: PaymentResult) {
-        let invoice = invoiceStore.issueInvoice(for: reservation, method: result.method)
+    ///
+    /// La facture est DEMANDÉE au serveur, qui la numérote. En repli, un
+    /// document local marqué `DEMO-` est fabriqué par l'app.
+    private func completeAfterStorage(_ reservation: Reservation, with result: PaymentResult) async {
+        let invoice = await invoiceStore.issueInvoice(for: reservation, method: result.method)
         reservationStore.markPaid(reservation.id, result: result, invoiceNumber: invoice.number)
         pendingReservation = nil
         let stored = reservationStore.reservation(withID: reservation.id) ?? reservation
@@ -517,6 +522,7 @@ struct NewReservationView: View {
             startDate: startDate,
             endDate: endDate,
             quantity: quantity,
+            pricingOptionId: selectedPricingOption?.id,
             pricingLabel: selectedPricingOption?.label ?? "",
             pricePerUnit: selectedPricingOption?.price ?? 0,
             extras: selectedExtras,

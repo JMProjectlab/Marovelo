@@ -32,6 +32,13 @@ struct Reservation: Identifiable, Codable {
     var startDate: Date
     var endDate: Date
     var quantity: Int
+    /// Identifiant de la formule retenue (`half-day`, `day`, `weekend`,
+    /// `week`). Il part avec la réservation jusqu'au serveur : c'est par lui
+    /// que la Cloud Function retrouve la formule dans SA grille tarifaire pour
+    /// recalculer la facture. Optionnel pour rester compatible avec les
+    /// réservations enregistrées avant son introduction — le serveur retombe
+    /// alors sur le libellé.
+    var pricingOptionId: String?
     var pricingLabel: String
     var pricePerUnit: Double
     /// Options retenues (casque, panier). Optionnel pour rester compatible avec

@@ -17,10 +17,16 @@
  * Le point 2 est le seul qui compte vraiment : c'est ce que les vérifications
  * locales de `VB.validateDraft` ne pourront jamais garantir.
  *
+ *   3. Les factures sont émises PAR LE SERVEUR. Le client ne numérote plus :
+ *      il appelle `emettreFacture` / `emettreAvoir` et affiche ce qui revient.
+ *      Le numéro est alloué dans une transaction Firestore, sur un compteur
+ *      que les règles rendent invisible au navigateur. Voir `functions/`.
+ *
  * Forme des documents — à garder identique côté iOS :
  *   reservations/{id}        { uid, variantId, startDay, endDay, quantity,
  *                              status, payload }
  *   availability/{variantId} { units, days: { "2026-08-14": 1, … } }
+ *   invoices/{reservationId} la facture ; `…-AV` l'avoir. Lecture seule ici.
  *
  * `payload` porte la réservation complète en JSON (client, tarif, facture) ;
  * les champs sortis à côté sont ceux dont les règles de sécurité et le calcul
@@ -34,7 +40,9 @@ const SDK = 'https://www.gstatic.com/firebasejs/10.12.2';
 let mods = null;
 let db = null;
 let auth = null;
+let fns = null;
 let unsubReservations = null;
+let unsubInvoices = null;
 
 /* ---------- Initialisation ---------- */
 
@@ -56,16 +64,20 @@ VB.Remote = {
     const config = await loadConfig();
     if (!config) return false;
 
-    const [appMod, authMod, dbMod] = await Promise.all([
+    const [appMod, authMod, dbMod, fnMod] = await Promise.all([
       import(`${SDK}/firebase-app.js`),
       import(`${SDK}/firebase-auth.js`),
-      import(`${SDK}/firebase-firestore.js`)
+      import(`${SDK}/firebase-firestore.js`),
+      import(`${SDK}/firebase-functions.js`)
     ]);
-    mods = { ...authMod, ...dbMod };
+    mods = { ...authMod, ...dbMod, ...fnMod };
 
     const app = appMod.initializeApp(config);
     auth = authMod.getAuth(app);
     db = dbMod.getFirestore(app);
+    // Même région que Firestore et que les fonctions déployées. Se tromper de
+    // région ne donne pas une erreur de région : ça donne « introuvable ».
+    fns = fnMod.getFunctions(app, 'europe-west1');
     this.active = true;
 
     // Chemin de repli de la connexion Google : quand la popup est bloquée, on
@@ -227,8 +239,30 @@ VB.Remote = {
     });
   },
 
+  /** Écoute les factures et avoirs du compte connecté.
+   *
+   *  Lecture seule, et c'est tout ce que le client peut faire : les règles
+   *  Firestore interdisent toute écriture dans `invoices`. Ce que le navigateur
+   *  affiche est ce que le serveur a émis, sans retouche possible. */
+  watchInvoices(onChange) {
+    if (!this.active || !this.uid()) return;
+    if (unsubInvoices) { unsubInvoices(); unsubInvoices = null; }
+    const q = mods.query(
+      mods.collection(db, 'invoices'),
+      mods.where('uid', '==', this.uid())
+    );
+    unsubInvoices = mods.onSnapshot(q, snap => {
+      const list = snap.docs
+        .map(d => d.data())
+        .map(i => ({ ...i, issuedAt: new Date(i.issuedAt) }))
+        .sort((a, b) => a.issuedAt - b.issuedAt);
+      onChange(list);
+    }, e => console.warn('[VB] Factures non synchronisées :', e));
+  },
+
   stopWatching() {
     if (unsubReservations) { unsubReservations(); unsubReservations = null; }
+    if (unsubInvoices) { unsubInvoices(); unsubInvoices = null; }
   },
 
   /** Disponibilités publiques d'une taille, pour le calendrier. */
@@ -334,6 +368,75 @@ VB.Remote = {
         payload: JSON.stringify({ ...reservation, status: 'cancelled' })
       });
     });
+  },
+
+  /* ---------- Facturation ----------
+     Le client ne numérote plus. Il désigne une réservation ; le serveur frappe
+     le numéro dans une transaction, écrit la facture, et la renvoie.
+
+     Ce que ces deux méthodes N'ENVOIENT PAS : aucun montant, aucun numéro,
+     aucune date d'émission. Tout cela est décidé par la fonction, qui recalcule
+     les lignes depuis sa propre grille tarifaire. Un navigateur ne peut plus
+     se faire établir une facture de 0 €, ni s'attribuer un numéro.
+
+     Les deux renvoient `null` quand le serveur ne répond pas — fonctions pas
+     encore déployées (le plan Blaze n'est pas activé), réseau coupé. L'appelant
+     retombe alors sur une numérotation locale marquée `DEMO-`, qui n'a aucune
+     valeur comptable et qui le dit. */
+
+  /** Vrai quand l'émission serveur est joignable en principe : configuration
+      en place et compte connecté. Ne garantit pas que les fonctions sont
+      déployées — cela ne se sait qu'en appelant. */
+  canIssueInvoices() {
+    return this.active && !!fns && !!this.uid();
+  },
+
+  /** Demande la facture de location d'une réservation.
+   *  @returns {Promise<object|null>} la facture émise, ou `null` si le serveur
+   *           n'a pas répondu (l'appelant fait alors son repli local).
+   */
+  async emettreFacture(reservationId, paymentMethod) {
+    if (!this.canIssueInvoices()) return null;
+    try {
+      const appel = mods.httpsCallable(fns, 'emettreFacture');
+      const { data } = await appel({ reservationId, paymentMethod });
+      return data ? { ...data, issuedAt: new Date(data.issuedAt) } : null;
+    } catch (error) {
+      console.warn('[VB] Facture non émise par le serveur :', this.messageFonction(error));
+      return null;
+    }
+  },
+
+  /** Demande l'avoir d'annulation d'une réservation.
+   *
+   *  Le montant remboursé et les frais retenus sont calculés par le serveur, à
+   *  partir de la facture déjà émise et de SON horloge : un navigateur dont la
+   *  date est fausse ne peut pas se faire rembourser une location commencée.
+   *
+   *  @returns {Promise<object|null>} l'avoir, ou `null` s'il n'y a rien à
+   *           créditer ou si le serveur n'a pas répondu.
+   */
+  async emettreAvoir(reservationId) {
+    if (!this.canIssueInvoices()) return null;
+    try {
+      const appel = mods.httpsCallable(fns, 'emettreAvoir');
+      const { data } = await appel({ reservationId });
+      return data ? { ...data, issuedAt: new Date(data.issuedAt) } : null;
+    } catch (error) {
+      console.warn('[VB] Avoir non émis par le serveur :', this.messageFonction(error));
+      return null;
+    }
+  },
+
+  /** Message lisible d'une erreur de fonction appelable. */
+  messageFonction(error) {
+    const code = error?.code || '';
+    if (code === 'functions/not-found' || code === 'functions/unavailable') {
+      return "l'émission serveur n'est pas déployée (voir functions/README.md).";
+    }
+    if (code === 'functions/unauthenticated') return 'compte non connecté.';
+    if (code === 'functions/permission-denied') return "cette réservation n'est pas la vôtre.";
+    return error?.message || 'erreur inconnue.';
   },
 
   /* ---------- Utilitaires de dates ---------- */

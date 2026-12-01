@@ -14,6 +14,7 @@ struct InvoiceDocumentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.md) {
                 header
+                if invoice.isDemo { demoBanner }
                 partiesCard
                 linesCard
                 footerCard
@@ -43,6 +44,30 @@ struct InvoiceDocumentView: View {
                     .foregroundStyle(Theme.Colors.inkSoft)
             }
         }
+    }
+
+    /// Un numéro fabriqué par l'appareil ne doit pas pouvoir passer pour un
+    /// numéro de facture réel. L'écran le dit, en toutes lettres.
+    private var demoBanner: some View {
+        HStack(alignment: .top, spacing: Theme.Spacing.sm) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.Colors.warning)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Document de démonstration")
+                    .font(Theme.Fonts.body(13, weight: .semibold))
+                    .foregroundStyle(Theme.Colors.ink)
+                Text("Ce numéro a été fabriqué par cet appareil, pas par Mar'O Velo. "
+                     + "Il n'a aucune valeur comptable et ne fait partie d'aucune série. "
+                     + "Les pièces réelles sont numérotées côté serveur, une fois l'émission déployée.")
+                    .font(Theme.Fonts.body(12))
+                    .foregroundStyle(Theme.Colors.inkSoft)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Theme.Spacing.md)
+        .background(Theme.Colors.warning.opacity(0.12))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 
     private var partiesCard: some View {
