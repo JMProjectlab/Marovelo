@@ -51,7 +51,33 @@ const db = getFirestore();
 
 // Même région que Firestore : les données d'une activité française restent en
 // Europe, et un aller-retour de moins coûte moins cher.
+//
+// `maxInstances` est un PLAFOND DE DÉPENSE PAR CONSTRUCTION. Le plan Blaze n'a
+// pas de limite de facturation : il facture ce qui s'exécute, quoi qu'il
+// arrive. Une alerte budgétaire ne fait que raconter l'emballement après coup ;
+// borner les instances l'empêche. Posé ici comme plancher pour tout ce
+// dossier, et répété sur chaque fonction pour qu'il soit visible là où on lit
+// la fonction.
 setGlobalOptions({ region: 'europe-west1', maxInstances: 10 });
+
+/** Plafond par fonction.
+ *
+ *  Dix instances simultanées pour un loueur avec quatre vélos, c'est déjà très
+ *  large : cinq suffisent, et bornent le pire cas plus serré. Firestore met les
+ *  appels en file au-delà plutôt que de les refuser.
+ *
+ *  Une précision qui compte sur le scénario d'emballement habituel — une
+ *  fonction déclenchée par une écriture qui réécrit le document qui l'a
+ *  déclenchée, donc se rappelle elle-même sans fin : **il ne peut pas se
+ *  produire ici.** Les deux fonctions sont `onCall`, pas des déclencheurs
+ *  Firestore. Elles ne s'exécutent que sur un appel explicite d'un client
+ *  authentifié, jamais sur une écriture. Le plafond reste la bonne discipline,
+ *  mais il ne garde pas contre ça — il n'y a rien à garder.
+ *
+ *  Si une fonction déclenchée par une écriture est ajoutée un jour à ce
+ *  dossier, c'est ELLE qui aura besoin du plafond pour de vrai, et il faudra
+ *  en plus qu'elle ne réécrive pas son propre document déclencheur. */
+const PLAFOND = { maxInstances: 5 };
 
 /* ---------- Garde-fous communs ---------- */
 
@@ -149,7 +175,7 @@ function emailClient(payload) {
 
 /* ---------- Facture de location ---------- */
 
-exports.emettreFacture = onCall(async request => {
+exports.emettreFacture = onCall(PLAFOND, async request => {
   const uid = uidAppelant(request);
   const reservationId = identifiantReservation(request);
   const methode = request.data && request.data.paymentMethod;
@@ -218,7 +244,7 @@ exports.emettreFacture = onCall(async request => {
 
 /* ---------- Avoir d'annulation ---------- */
 
-exports.emettreAvoir = onCall(async request => {
+exports.emettreAvoir = onCall(PLAFOND, async request => {
   const uid = uidAppelant(request);
   const reservationId = identifiantReservation(request);
   const maintenant = new Date();

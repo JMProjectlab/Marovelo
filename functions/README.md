@@ -78,8 +78,41 @@ Console Firebase → *Paramètres du projet* → *Utilisation et facturation* �
 
 Une carte bancaire est demandée. À l'échelle de Mar'O Velo — quelques dizaines
 de factures par saison — la consommation reste dans le quota gratuit mensuel
-(2 millions d'invocations). Poser tout de même un **budget d'alerte** à quelques
-euros : *Facturation Google Cloud → Budgets et alertes*.
+(2 millions d'invocations).
+
+**Deux gestes à faire le même jour, et ils ne font pas la même chose :**
+
+1. **Le plafond d'instances** est déjà dans le code : `maxInstances: 5` sur
+   chaque fonction. C'est le seul des deux qui *empêche* une dépense. Blaze n'a
+   pas de limite de facturation — il facture ce qui s'exécute, quoi qu'il
+   arrive.
+2. **L'alerte budgétaire** — *Facturation Google Cloud → Budgets et alertes*,
+   quelques euros — ne plafonne rien. Elle envoie un courriel. Elle raconte
+   l'emballement, elle ne l'arrête pas. À poser quand même : c'est ce qui
+   prévient.
+
+**Purger les anciennes images de conteneur.** C'est la seule ligne de facture
+non nulle attendue ici. Chaque déploiement de fonctions construit une image et
+la dépose dans Artifact Registry ; sans politique de purge, elles s'empilent et
+le stockage finit par se facturer — pour des images dont plus aucune n'est
+utilisée.
+
+```bash
+firebase functions:artifacts:setpolicy
+```
+
+La commande pose une politique de nettoyage sur le dépôt Artifact Registry
+utilisé par les fonctions. Vérifier la rétention qu'elle applique par défaut
+avant de s'y fier :
+
+```bash
+firebase functions:artifacts:setpolicy --help
+```
+
+À défaut, la même chose se règle à la main dans la console Google Cloud →
+*Artifact Registry* → dépôt des fonctions → *Politiques de nettoyage*. Les
+suppressions sont différées : le nettoyage tourne en tâche de fond et met
+environ une journée à prendre effet.
 
 ### 2. Installer les outils
 
@@ -150,6 +183,11 @@ la numérotation `DEMO-`.
 **Demandé le 01/12/2026. Non implémenté dans cette PR — conception seulement.**
 La raison est donnée plus bas : il manque un écran, pas des données.
 
+**Destination nommée le 01/12/2026 : Pennylane**, mise en place début janvier
+2027. Pennylane est une **Plateforme Agréée immatriculée**, e-reporting
+compris, et expose une API. Cela change deux choses, et il faut les séparer
+soigneusement.
+
 ### Ce que c'est, et ce que ce n'est pas
 
 Les propriétaires sont en micro-entreprise, en franchise en base. Leur obligation
@@ -173,6 +211,36 @@ Trois limites, qui sont des interdits de conception :
    l'administration, et aucun code ici ne doit le faire.
 3. **Ce n'est pas une comptabilité.** Pas de plan comptable, pas de partie
    double, pas de bilan, pas de lettrage. Une liste de lignes datées.
+
+### Ce que Pennylane règle, et ce qu'il ouvre
+
+**Ce qu'il règle.** La limite n° 2 ci-dessus — « ce n'est pas un canal de
+transmission » — avait une inconnue : qui transmet, alors ? Elle a un nom.
+Pennylane est la Plateforme Agréée ; c'est elle qui fait l'e-reporting. Rien
+dans ce dépôt ne transmet quoi que ce soit à l'administration, et cela reste
+vrai après janvier : l'export alimente Pennylane, Pennylane transmet.
+
+**Ce qu'il ouvre, et que je ne tranche pas.** Si l'émetteur légal des factures
+est Pennylane, alors **que sont les numéros `FA-2026-0001` que ce dossier
+frappe ?** Deux réponses possibles, et ce ne sont pas des détails :
+
+1. **L'application reste l'émetteur**, Pennylane ingère des pièces déjà
+   numérotées. La série du compteur est alors la série légale, et tout ce qui
+   est écrit ici vaut tel quel.
+2. **Pennylane est l'émetteur**, et la numérotation de ce dossier devient une
+   **référence interne**. Dans ce cas elle ne doit plus ressembler à une série
+   de factures : `FA-2026-0001` serait trompeur sur une pièce qui n'est pas la
+   facture légale. Il faudrait un autre préfixe, et l'écran devrait cesser
+   d'appeler « Facture » ce qui serait un bon de commande ou un reçu.
+
+Le mécanisme construit ici sert les deux : un identifiant unique, séquentiel,
+attribué par le serveur, est exactement ce qu'il faut dans un cas comme dans
+l'autre. **Seul le libellé change.** C'est pour cela qu'il n'y a rien à refaire
+tant que la réponse n'est pas connue — et rien à deviner non plus.
+
+**La réponse appartient au comptable, pas à ce dépôt.** À poser avant le
+premier export réel : *« les pièces que nous vous envoyons portent-elles leur
+propre numérotation, ou Pennylane les renumérote-t-il ? »*
 
 ### Il ne faut aucune Cloud Function de plus, ni aucune règle de plus
 
@@ -276,7 +344,8 @@ Ce qui relève de la conception, et qui est tenu ici :
   viennent pas d'un règlement constaté ;
 - rien n'est transmis à l'administration, et rien ne doit l'être : l'e-reporting
   des ventes aux particuliers, prévu au **1er septembre 2027** pour les TPE et
-  micro-entreprises, passe par une plateforme agréée.
+  micro-entreprises, passe par une plateforme agréée — ici **Pennylane**, qui
+  est immatriculée pour cela. Ce dépôt exporte vers elle ; il ne transmet pas.
 
 Si l'export devait un jour enregistrer les règlements plutôt que les référencer,
 ce serait un autre logiciel, avec d'autres obligations. **Ne pas franchir cette
