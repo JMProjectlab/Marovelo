@@ -256,7 +256,12 @@ config/admins → { emails: ["adresse.du.loueur@example.com",
                            "adresse.de.son.conjoint@example.com"] }
 ```
 
-Deux exigences, et les deux comptent :
+**Au moins deux personnes.** Une liste à un seul compte fait dépendre tout
+l'accès d'une seule boîte mail : mot de passe perdu, adresse fermée, téléphone
+cassé le jour d'un départ, et plus personne ne voit le planning. Deux comptes
+coûtent une ligne de plus et suppriment ce point unique de défaillance.
+
+Trois exigences, et les trois comptent :
 
 1. **En minuscules.** La comparaison abaisse l'adresse du compte connecté, pas
    les entrées de la liste — les règles Firestore n'ont pas de boucle. Une
@@ -265,6 +270,12 @@ Deux exigences, et les deux comptent :
    de menu, pas de données.
 
 2. **L'adresse doit être vérifiée.** C'est le point à ne pas rater.
+
+3. **Ce sont des adresses personnelles, et la liste est publique.** `config` est
+   en `allow read: if true` : n'importe quel visiteur peut lire qui y figure.
+   Ça ne donne aucun accès — il faut *être* ce compte — mais c'est une adresse
+   exposée. Si cela gêne, utiliser des adresses dédiées à l'activité plutôt que
+   des adresses privées.
 
 ### ⚠️ Pourquoi l'adresse doit être vérifiée
 
