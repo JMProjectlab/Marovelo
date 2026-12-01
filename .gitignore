@@ -32,3 +32,10 @@ xcuserdata/
 # macOS
 # ---------------------------------------------------------------------------
 .DS_Store
+
+# ---------------------------------------------------------------------------
+# Node : dépendances des tests (règles métier et règles de sécurité Firestore)
+# ---------------------------------------------------------------------------
+node_modules/
+firestore-debug.log
+firebase-debug.log
