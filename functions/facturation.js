@@ -27,6 +27,24 @@ function libellePaiement(method) {
   return null;
 }
 
+/** Référence de l'encaissement portée par la réservation.
+ *
+ *  C'est un POINTEUR, pas un montant. L'application n'enregistre pas les
+ *  règlements : le prestataire de paiement le fait et fait foi pour l'argent.
+ *  Ce champ ne sert qu'à retrouver l'encaissement chez lui.
+ *
+ *  Borné à 64 caractères imprimables : la valeur vient du client, elle finit
+ *  sur une pièce comptable, elle ne doit pas pouvoir y faire passer n'importe
+ *  quoi.
+ */
+function referencePaiement(payload) {
+  const brut = payload && payload.paymentReference;
+  if (typeof brut !== 'string') return null;
+  const propre = brut.trim();
+  if (!propre || propre.length > 64) return null;
+  return /^[\x20-\x7E]+$/.test(propre) ? propre : null;
+}
+
 /** Lignes d'une facture de location.
  *  @throws {Error} si la formule est inconnue : on refuse d'émettre plutôt que
  *          de facturer un montant inventé.
@@ -140,6 +158,6 @@ function fraisEtRemboursement(montantFacture, startDay, maintenant) {
 }
 
 module.exports = {
-  libellePaiement, lignesFacture, lignesAvoir, total,
+  libellePaiement, referencePaiement, lignesFacture, lignesAvoir, total,
   palierAnnulation, fraisEtRemboursement, joursAvantDepart
 };

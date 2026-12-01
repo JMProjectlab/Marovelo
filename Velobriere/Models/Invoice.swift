@@ -62,6 +62,14 @@ struct Invoice: Identifiable, Codable, Hashable {
     let relatedInvoiceNumber: String?
     let paymentMethodLabel: String?
 
+    /// Référence de l'encaissement chez le prestataire de paiement.
+    ///
+    /// C'est un **pointeur, pas un montant**. L'application n'enregistre pas
+    /// les règlements : le prestataire le fait, et c'est lui qui fait foi pour
+    /// l'argent. Figée à l'émission sur la pièce, que les règles Firestore
+    /// rendent non modifiable.
+    var paymentReference: String?
+
     /// Qui a émis la pièce : `"server"` pour la Cloud Function, `"local"` pour
     /// un document de démonstration fabriqué par cet appareil. Optionnel pour
     /// rester compatible avec les factures enregistrées avant la bascule —

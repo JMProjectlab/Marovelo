@@ -90,6 +90,7 @@ final class InvoiceStore: ObservableObject {
             lines: lines,
             relatedInvoiceNumber: nil,
             paymentMethodLabel: method.label,
+            paymentReference: reservation.paymentReference,
             source: "local"
         )
         append(invoice)
@@ -142,6 +143,7 @@ final class InvoiceStore: ObservableObject {
             lines: lines,
             relatedInvoiceNumber: reservation.invoiceNumber,
             paymentMethodLabel: nil,
+            paymentReference: nil,
             source: "local"
         )
         append(creditNote)
@@ -272,6 +274,7 @@ extension InvoiceStore {
             lines: lines,
             relatedInvoiceNumber: data["relatedInvoiceNumber"] as? String,
             paymentMethodLabel: data["paymentMethodLabel"] as? String,
+            paymentReference: data["paymentReference"] as? String,
             source: data["source"] as? String ?? "server"
         )
     }

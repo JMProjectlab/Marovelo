@@ -293,6 +293,9 @@ VB.issueInvoice = async (reservation, method) => {
     lines: VB.invoiceLines(reservation),
     relatedInvoiceNumber: null,
     paymentMethodLabel: method === 'applePay' ? 'Apple Pay' : 'Carte bancaire',
+    // Pointeur vers l'encaissement, jamais un montant : l'app n'enregistre pas
+    // les règlements, le prestataire de paiement fait foi pour l'argent.
+    paymentReference: reservation.paymentReference || null,
     source: 'local'
   };
   VB.state.invoices.push(invoice);

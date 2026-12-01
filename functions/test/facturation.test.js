@@ -232,6 +232,34 @@ test('sans frais retenus, l’avoir n’a qu’une ligne', () => {
   assert.equal(F.total(lignes), 58);
 });
 
+/* ---------- Référence d'encaissement ----------
+   C'est un pointeur vers le prestataire de paiement, jamais un montant.
+   L'application n'enregistre pas les règlements. */
+
+test('la référence d’encaissement est reprise telle quelle', () => {
+  assert.equal(F.referencePaiement({ paymentReference: 'SIMU-AB12CD34' }), 'SIMU-AB12CD34');
+});
+
+test('une référence absente ou vide donne null, pas une chaîne bancale', () => {
+  assert.equal(F.referencePaiement({}), null);
+  assert.equal(F.referencePaiement({ paymentReference: '   ' }), null);
+  assert.equal(F.referencePaiement({ paymentReference: 42 }), null);
+});
+
+test('une référence trop longue ou non imprimable est refusée', () => {
+  assert.equal(F.referencePaiement({ paymentReference: 'A'.repeat(65) }), null);
+  assert.equal(F.referencePaiement({ paymentReference: 'SIMU\n\rINJECTION' }), null);
+  assert.equal(F.referencePaiement({ paymentReference: 'SIMU-É✓' }), null);
+});
+
+test('aucun montant n’est repris du client comme encaissement', () => {
+  // Le client envoie un montant payé : il n'en reste rien. Seule la référence
+  // passe, et c'est le prestataire qui fait foi pour l'argent.
+  const payload = { paymentReference: 'SIMU-OK', paidAmount: 9999, totalPrice: 0 };
+  assert.equal(F.referencePaiement(payload), 'SIMU-OK');
+  assert.equal(F.total(F.lignesFacture(reservation(payload))), 58);
+});
+
 /* ---------- Libellé de paiement ---------- */
 
 test('le libellé de paiement est repris à l’identique du client', () => {

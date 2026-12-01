@@ -110,6 +110,18 @@ function documentFacture(opts) {
     total: F.total(opts.lines),
     relatedInvoiceNumber: opts.relatedInvoiceNumber || null,
     paymentMethodLabel: opts.paymentMethodLabel || null,
+
+    // POINTEUR vers l'encaissement, jamais un montant que l'app tiendrait pour
+    // vrai : c'est le prestataire de paiement qui fait foi pour l'argent. La
+    // valeur vient du `payload` de la réservation, donc du client — mais elle
+    // est FIGÉE ici, au moment de l'émission, sur un document que les règles
+    // rendent non modifiable. Lue depuis la réservation, elle resterait
+    // altérable par son propriétaire ; lue ici, non.
+    //
+    // Aujourd'hui c'est une référence simulée (`SIMU-…`). Le jour où SumUp
+    // encaisse vraiment, c'est sa référence de transaction qui prendra cette
+    // place, sans changer la forme du document.
+    paymentReference: opts.paymentReference || null,
     vatNote: T.MENTION_TVA,
     // Marque l'origine du document. Le client affiche un avertissement sur
     // tout ce qui ne vient pas du serveur.
@@ -188,7 +200,8 @@ exports.emettreFacture = onCall(async request => {
         relatedInvoiceNumber: null,
         // Libellé repris tel quel du client. Le paiement est encore SIMULÉ
         // (référence `SIMU-…`) : voir `facturation.libellePaiement`.
-        paymentMethodLabel: F.libellePaiement(methode)
+        paymentMethodLabel: F.libellePaiement(methode),
+        paymentReference: F.referencePaiement(reservation.payload)
       });
 
       tx.set(factureRef, { ...facture, issuedAtTimestamp: Timestamp.fromDate(maintenant) });

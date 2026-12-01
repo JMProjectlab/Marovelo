@@ -146,6 +146,7 @@ VB.seedInvoices = (reservations = VB.state.reservations) =>
       lines: VB.invoiceLines(r),
       relatedInvoiceNumber: null,
       paymentMethodLabel: r.paymentMethod === 'applePay' ? 'Apple Pay' : 'Carte bancaire',
+      paymentReference: r.paymentReference || null,
       source: 'local'
     }));
 

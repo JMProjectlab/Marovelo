@@ -59,6 +59,11 @@ counters/FA-2026                { prefix: "FA", year: 2026, dernier: 12 }
 counters/AV-2026                { prefix: "AV", year: 2026, dernier: 3 }
 ```
 
+La facture porte aussi `paymentReference` : un **pointeur** vers l'encaissement
+chez le prestataire de paiement, figé à l'émission. Jamais un montant —
+l'application n'enregistre pas les règlements. Voir « l'export du livre des
+recettes » plus bas.
+
 `counters` est **fermé en lecture comme en écriture** à tout client, loueur
 compris. L'Admin SDK, qui n'est pas soumis aux règles, est seul à y toucher.
 
@@ -89,7 +94,7 @@ cd functions && npm install
 ```bash
 cd functions
 npm run lint     # node --check sur chaque fichier
-npm test         # 24 tests : numérotation, lignes, paliers d'annulation
+npm test         # 28 tests : numérotation, lignes, paliers d'annulation, référence d'encaissement
 ```
 
 Avec l'émulateur, pour voir une facture naître sans toucher à la production :
@@ -139,6 +144,145 @@ la numérotation `DEMO-`.
 | `permission-denied` | la réservation appartient à un autre compte |
 | « La formule de location n'est pas reconnue » | la réservation porte une formule absente de `functions/tarifs.js` — c'est volontaire : on refuse d'émettre plutôt que de facturer au hasard |
 | Numéro encore préfixé `DEMO-` | l'appel a échoué et le client est retombé en local. Le détail est dans la console du navigateur. |
+
+## À faire ensuite : l'export du livre des recettes
+
+**Demandé le 01/12/2026. Non implémenté dans cette PR — conception seulement.**
+La raison est donnée plus bas : il manque un écran, pas des données.
+
+### Ce que c'est, et ce que ce n'est pas
+
+Les propriétaires sont en micro-entreprise, en franchise en base. Leur obligation
+comptable est **un livre des recettes chronologique**, rien de plus. Leur
+comptable travaille avec son propre outil.
+
+Donc : **l'application n'écrit pas de comptabilité, elle exporte.** Un fichier
+daté, lisible par un humain et par un tableur.
+
+Trois limites, qui sont des interdits de conception :
+
+1. **Ce n'est pas un logiciel de caisse.** L'application n'enregistre pas les
+   règlements. Le prestataire de paiement le fait et fait foi pour l'argent.
+   La pièce porte une **référence** de transaction, jamais un montant que l'app
+   tiendrait pour vrai — c'est pour cela que `paymentReference` est un pointeur
+   borné à 64 caractères imprimables, et que `functions/facturation.js` ne
+   reprend aucun montant du client. Voir la réserve juridique ci-dessous.
+2. **Ce n'est pas un canal de transmission.** L'e-reporting des ventes aux
+   particuliers passe par une plateforme agréée. Un backend maison ne peut pas
+   en être une. L'export alimente l'outil du comptable ; il ne transmet rien à
+   l'administration, et aucun code ici ne doit le faire.
+3. **Ce n'est pas une comptabilité.** Pas de plan comptable, pas de partie
+   double, pas de bilan, pas de lettrage. Une liste de lignes datées.
+
+### Il ne faut aucune Cloud Function de plus, ni aucune règle de plus
+
+C'est le point de conception qui compte. Tout ce que l'export demande, le compte
+du loueur a **déjà** le droit de le lire :
+
+| Donnée | Où | Règle actuelle |
+|---|---|---|
+| numéro, type, date, client, lignes, total, moyen de paiement, pièce d'origine | `invoices/{id}` | `allow read: if proprietaire(…) \|\| estLoueur()` |
+| référence d'encaissement | `invoices/{id}.paymentReference` | idem |
+| dates de location, taille, quantité | `reservations/{id}` | `allow read: if proprietaire(…) \|\| estLoueur()` |
+
+L'export se construit donc **entièrement côté client**, dans la session du
+loueur, à partir de deux lectures. Pas de fonction à écrire, pas de règle à
+élargir, pas de surface de sécurité en plus. C'est le chemin le plus simple, et
+c'est aussi le plus sûr.
+
+`counters` n'entre pas dans l'export : un livre des recettes liste des pièces
+émises, pas l'état d'un compteur.
+
+### Pourquoi la référence d'encaissement est figée sur la facture
+
+Elle vient du `payload` de la réservation, donc du client. Le serveur la recopie
+sur la facture **au moment de l'émission**, sur un document que les règles
+rendent non modifiable.
+
+Lue depuis la réservation au moment de l'export, elle resterait altérable par son
+propriétaire — les règles laissent le client écrire son propre `payload`. Lue sur
+la facture, non. Pour une pièce qui part chez un comptable, la différence n'est
+pas théorique.
+
+### Colonnes
+
+À ajuster si les données en portent d'autres, mais pas à enrichir sans raison :
+
+| Colonne | Source |
+|---|---|
+| date | `invoices.issuedAt` |
+| type | `invoices.kind` → « Facture » / « Avoir » |
+| numéro de pièce | `invoices.number` |
+| client | `invoices.customerName` |
+| libellé | `invoices.lines[].label`, jointes |
+| montant | `invoices.total` — négatif, ou en colonne distincte, pour un avoir |
+| moyen de paiement | `invoices.paymentMethodLabel` |
+| référence de transaction | `invoices.paymentReference` |
+| pièce d'origine | `invoices.relatedInvoiceNumber` (avoirs) |
+
+**Aucune colonne de TVA.** Pas de taux, pas de montant de taxe, pas de total
+hors taxes : franchise en base, article 293 B du CGI. Un export qui porterait
+une colonne de TVA à 0 % serait faux, pas prudent.
+
+Tri chronologique par `issuedAt`, croissant. C'est ce que « livre
+**chronologique** » veut dire, et c'est la seule propriété que le fichier doit
+garantir de lui-même.
+
+### Ce qui manque vraiment : un écran loueur
+
+C'est la seule raison pour laquelle l'export n'est pas dans cette PR.
+
+Un livre des recettes est le livre du **vendeur** : toutes les pièces, pas celles
+d'un client. Or l'application web n'a **aucun écran loueur**. `estLoueur()`
+n'existe que dans `firestore.rules` ; le client ne sait même pas si le compte
+connecté est celui du loueur, et aucune vue ne liste autre chose que les
+réservations du compte courant (`VB.Remote.watchReservations` filtre sur
+`uid ==`).
+
+L'export suppose donc d'abord de construire :
+
+- la reconnaissance du compte loueur côté client — lecture de `config/admins`,
+  déjà publique (`allow read: if true`) ;
+- une requête `invoices` et une requête `reservations` **sans** le filtre `uid`,
+  que les règles autorisent déjà pour ce compte ;
+- une route et un écran « Livre des recettes », avec un sélecteur de période ;
+- la génération du fichier et son téléchargement ;
+- le pendant iOS, puisque les deux bases doivent rester alignées.
+
+C'est une fonctionnalité à part entière, pas une pièce rapportée à celle-ci. La
+mêler à la bascule de la facturation aurait rendu les deux plus difficiles à
+relire.
+
+### La réserve juridique, qui n'est pas tranchée ici
+
+L'obligation d'utiliser un logiciel ou système de caisse certifié
+(article 286, I-3° bis du CGI ; amende prévue à l'article 1770 duodecies) vise
+l'**enregistrement des règlements de clients particuliers**.
+
+Ce que j'ai pu vérifier : la doctrine de référence est
+`BOI-TVA-DECLA-30-10-30`, et plusieurs sources secondaires indiquent que les
+assujettis bénéficiant de la franchise en base (article 293 B) sont **dispensés**
+de cette obligation. **Je n'ai pas pu lire le BOFiP lui-même** — l'hôte
+`bofip.impots.gouv.fr` n'est pas joignable depuis l'environnement où ce code a
+été écrit. Je n'affirme donc pas la dispense : c'est une question pour le
+comptable de Mar'O Velo, et elle porte sur l'application telle qu'elle est
+aujourd'hui, pas seulement sur l'export.
+
+Ce qui relève de la conception, et qui est tenu ici :
+
+- aucun montant d'encaissement n'est enregistré comme vrai ; seule une
+  **référence** vers le prestataire l'est ;
+- les montants des pièces sont **recalculés** depuis la grille tarifaire, ils ne
+  viennent pas d'un règlement constaté ;
+- rien n'est transmis à l'administration, et rien ne doit l'être : l'e-reporting
+  des ventes aux particuliers, prévu au **1er septembre 2027** pour les TPE et
+  micro-entreprises, passe par une plateforme agréée.
+
+Si l'export devait un jour enregistrer les règlements plutôt que les référencer,
+ce serait un autre logiciel, avec d'autres obligations. **Ne pas franchir cette
+ligne sans réponse écrite du comptable.**
+
+---
 
 ## Les trois copies de la grille tarifaire
 
