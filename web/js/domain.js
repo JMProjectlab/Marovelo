@@ -130,6 +130,45 @@ VB.cancellationResultMessage = (fee, refund, creditNoteNumber) => {
     : `Votre réservation est annulée et intégralement remboursée (${VB.formatEUR(refund)}).${avoir}`;
 };
 
+/* ---------- Vue du loueur ----------
+   Le classement d'une réservation dans le temps. Sert à filtrer le planning :
+   le loueur regarde « à venir » le matin, « en cours » pour savoir quels vélos
+   sont dehors, « passées » pour retrouver une facture.
+
+   Une annulation sort du temps : elle n'est ni à venir ni passée, elle est
+   annulée. Sans quoi une location annulée réapparaîtrait dans les départs du
+   jour. */
+
+VB.LOUEUR_FILTRES = [
+  { id: 'avenir',  label: 'À venir' },
+  { id: 'encours', label: 'En cours' },
+  { id: 'passee',  label: 'Passées' },
+  { id: 'annulee', label: 'Annulées' },
+  { id: 'toutes',  label: 'Toutes' }
+];
+
+VB.periodeReservation = r => {
+  if (r.status === 'cancelled') return 'annulee';
+  const today = VB.startOfDay(new Date());
+  if (VB.startOfDay(r.end) < today) return 'passee';
+  if (VB.startOfDay(r.start) > today) return 'avenir';
+  return 'encours';
+};
+
+/** Les réservations d'un filtre, triées par date de départ. */
+VB.reservationsLoueur = (filtre = 'toutes') =>
+  [...VB.state.reservations]
+    .filter(r => filtre === 'toutes' || VB.periodeReservation(r) === filtre)
+    .sort((a, b) => a.start - b.start);
+
+/** Départs du jour : ce que le loueur doit préparer ce matin. */
+VB.departsLe = jour => VB.state.reservations
+  .filter(r => r.status !== 'cancelled' && VB.sameDay(r.start, jour));
+
+/** Retours du jour. */
+VB.retoursLe = jour => VB.state.reservations
+  .filter(r => r.status !== 'cancelled' && VB.sameDay(r.end, jour));
+
 /* ---------- Validation ---------- */
 
 /* Recevabilité d'une réservation.

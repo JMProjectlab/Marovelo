@@ -43,6 +43,8 @@ let auth = null;
 let fns = null;
 let unsubReservations = null;
 let unsubInvoices = null;
+let unsubToutesReservations = null;
+let unsubToutesFactures = null;
 
 /* ---------- Initialisation ---------- */
 
@@ -220,6 +222,42 @@ VB.Remote = {
 
   /* ---------- Lecture ---------- */
 
+  /** Le compte connecté est-il celui du loueur ?
+   *
+   *  L'identifiant vit dans `config/admins`, déposé à la main dans la console :
+   *  le changer ne doit pas demander de redéployer quoi que ce soit. Le
+   *  document est lisible par tous (`allow read: if true`), donc cette lecture
+   *  ne demande aucun privilège — et elle n'en donne aucun non plus.
+   *
+   *  ⚠️ Ce booléen décide de ce que l'écran AFFICHE, jamais de ce que le client
+   *  a le DROIT de lire. Un navigateur qui le forcerait à `true` verrait un
+   *  menu de plus et des requêtes refusées par les règles Firestore. L'autorité
+   *  est dans `firestore.rules`, pas ici.
+   */
+  async estLoueur() {
+    if (!this.active || !this.uid()) return false;
+    try {
+      const snap = await mods.getDoc(mods.doc(db, 'config', 'admins'));
+      const uids = (snap.exists() && snap.data().uids) || [];
+      return Array.isArray(uids) && uids.includes(this.uid());
+    } catch (e) {
+      // Indéterminé : on retombe sur « client ordinaire ». Se tromper dans ce
+      // sens ne montre rien de trop ; l'inverse si.
+      console.warn('[VB] Rôle loueur indéterminé :', e);
+      return false;
+    }
+  },
+
+  /** Décode les réservations d'un instantané Firestore. */
+  _reservationsDe(snap) {
+    return snap.docs
+      .map(d => {
+        try { return JSON.parse(d.data().payload); } catch { return null; }
+      })
+      .filter(Boolean)
+      .map(r => ({ ...r, start: new Date(r.start), end: new Date(r.end) }));
+  },
+
   /** Écoute les réservations du compte connecté et rafraîchit l'affichage. */
   watchReservations(onChange) {
     if (!this.active || !this.uid()) return;
@@ -228,15 +266,41 @@ VB.Remote = {
       mods.collection(db, 'reservations'),
       mods.where('uid', '==', this.uid())
     );
-    unsubReservations = mods.onSnapshot(q, snap => {
-      const list = snap.docs
-        .map(d => {
-          try { return JSON.parse(d.data().payload); } catch { return null; }
-        })
-        .filter(Boolean)
-        .map(r => ({ ...r, start: new Date(r.start), end: new Date(r.end) }));
-      onChange(list);
-    });
+    unsubReservations = mods.onSnapshot(q, snap => onChange(this._reservationsDe(snap)));
+  },
+
+  /* ---------- Écoutes du loueur ----------
+     Les mêmes collections, SANS le filtre `uid ==`. Les règles Firestore
+     n'acceptent ces requêtes que pour un compte listé dans `config/admins` ;
+     pour tout autre, elles échouent — c'est voulu, et c'est là qu'est la
+     sécurité. Le client ne fait que demander. */
+
+  /** Toutes les réservations, pour le loueur. */
+  watchToutesReservations(onChange) {
+    if (!this.active || !this.uid()) return;
+    this.stopWatching();
+    unsubToutesReservations = mods.onSnapshot(
+      mods.collection(db, 'reservations'),
+      snap => onChange(this._reservationsDe(snap)),
+      e => console.warn('[VB] Réservations du loueur non synchronisées :', e)
+    );
+  },
+
+  /** Toutes les factures et tous les avoirs, pour le loueur. */
+  watchToutesFactures(onChange) {
+    if (!this.active || !this.uid()) return;
+    if (unsubToutesFactures) { unsubToutesFactures(); unsubToutesFactures = null; }
+    unsubToutesFactures = mods.onSnapshot(
+      mods.collection(db, 'invoices'),
+      snap => {
+        const list = snap.docs
+          .map(d => d.data())
+          .map(i => ({ ...i, issuedAt: new Date(i.issuedAt) }))
+          .sort((a, b) => a.issuedAt - b.issuedAt);
+        onChange(list);
+      },
+      e => console.warn('[VB] Documents du loueur non synchronisés :', e)
+    );
   },
 
   /** Écoute les factures et avoirs du compte connecté.
@@ -263,6 +327,8 @@ VB.Remote = {
   stopWatching() {
     if (unsubReservations) { unsubReservations(); unsubReservations = null; }
     if (unsubInvoices) { unsubInvoices(); unsubInvoices = null; }
+    if (unsubToutesReservations) { unsubToutesReservations(); unsubToutesReservations = null; }
+    if (unsubToutesFactures) { unsubToutesFactures(); unsubToutesFactures = null; }
   },
 
   /** Disponibilités publiques d'une taille, pour le calendrier. */

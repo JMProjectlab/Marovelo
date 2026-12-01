@@ -18,6 +18,7 @@ est terminé.
 | 2. Comptes : `VB.Accounts` bascule sur Firebase Auth | **Faite** |
 | 3. Bascule des écritures de réservation, web et iOS | **Faite** (Swift non compilé) |
 | 4. Émission des factures par le serveur | **Écrite, pas déployée** — exige le plan Blaze |
+| 5. Vue loueur : planning complet, web et iOS | **Faite** (Swift non compilé) |
 
 Tant que `web/js/firebase-config.js` n'est pas renseigné, le site fonctionne
 exactement comme avant : `VB.Remote.init()` ne télécharge rien, `VB.Accounts`
@@ -152,11 +153,13 @@ Pour activer le mode partagé sur iOS :
 
 ### Ce qui manque encore côté iOS
 
-L'app **écrit** dans Firestore une fois connectée, mais elle n'en **lit** pas
-encore : il n'y a pas d'écoute temps réel comme côté web
-(`VB.Remote.watchReservations`). Conséquence : un client qui se connecte depuis
-un nouvel iPhone ne retrouve pas ses réservations passées, et le loueur ne voit
-pas depuis l'app iOS celles créées ailleurs.
+L'app **écrit** dans Firestore une fois connectée. Elle en **lit** désormais,
+mais seulement pour le loueur : `LoueurStore` écoute tout le magasin (voir
+l'étape 5). Le **client**, lui, ne lit toujours pas — il n'y a pas d'écoute de
+ses propres réservations comme côté web (`VB.Remote.watchReservations`).
+
+Conséquence, inchangée pour le client : s'il se connecte depuis un nouvel
+iPhone, il ne retrouve pas ses réservations passées.
 
 C'est le dernier maillon. À faire après avoir vérifié le modèle de données en
 conditions réelles sur le web — inutile de porter une deuxième fois une forme
@@ -227,6 +230,51 @@ L'app a besoin d'un produit de plus : **FirebaseFunctions**, à ajouter à côt�
 serveur n'existe pas — il est encadré par
 `#if canImport(FirebaseFunctions) && canImport(FirebaseFirestore)` — et l'app
 compile exactement comme avant, en numérotation `DEMO-`.
+
+---
+
+## Étape 5 — la vue loueur (faite)
+
+Jusqu'ici, `estLoueur()` ne vivait que dans `firestore.rules`. Le magasin était
+partagé, mais **aucune des deux applications ne savait afficher le planning
+complet** : le web filtrait sur `uid ==`, et iOS ne lisait rien. Le loueur
+devait ouvrir la console Firebase pour voir ses propres réservations.
+
+Les deux applications ont maintenant un écran « Loueur » : les chiffres du
+jour (départs, retours, vélos dehors, disponibilités par taille), la liste à
+préparer le matin avec les téléphones, et le planning filtrable.
+
+### Ce qu'il faut dans la console pour qu'il apparaisse
+
+Rien de neuf : le document `config/admins` de l'étape 1, point 6.
+
+```
+config/admins → { uids: ["<uid du compte du loueur>"] }
+```
+
+L'uid se lit dans *Authentication → Users*. Tant que le compte connecté n'y est
+pas, l'entrée de menu et l'onglet n'existent pas.
+
+### Ce qui protège, et ce qui ne protège pas
+
+L'entrée de menu masquée **ne protège rien** : cacher un bouton n'empêche
+personne d'appeler l'API. Ce qui protège, ce sont les règles — elles refusent
+les requêtes non filtrées sur `reservations` et `invoices` à tout compte absent
+de `config/admins`. Un navigateur qui forcerait le drapeau verrait un menu de
+plus et des requêtes refusées.
+
+`config/admins` est lisible par tous (`allow read: if true`) : c'est voulu, et
+sans conséquence. Savoir quel identifiant est celui du loueur ne donne aucun
+accès ; seul le fait d'**être** ce compte en donne.
+
+### Asymétrie connue entre les deux applications
+
+Côté web, le loueur qui ouvre une réservation retrouve le bouton d'annulation,
+que les règles l'autorisent à utiliser. Côté iOS, la fiche est en **lecture
+seule** : annuler pour le compte d'un client demande de câbler le chemin
+distant sur une réservation absente du magasin local. À refermer.
+
+---
 
 ### Une question qui n'est pas tranchée
 

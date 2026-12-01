@@ -20,6 +20,36 @@ struct Reservation: Identifiable, Codable {
         case cancelled
     }
 
+    /// Classement d'une réservation dans le temps, pour le planning du loueur.
+    ///
+    /// Pendant exact de `VB.periodeReservation` côté web : les deux doivent
+    /// évoluer ensemble.
+    ///
+    /// Une annulation sort du temps : elle n'est ni à venir ni passée, elle est
+    /// annulée. Sans quoi une location annulée réapparaîtrait dans les départs
+    /// du jour — et le loueur préparerait un vélo pour personne.
+    enum Periode: String, CaseIterable, Hashable {
+        case avenir, encours, passee, annulee
+
+        var label: String {
+            switch self {
+            case .avenir: "À venir"
+            case .encours: "En cours"
+            case .passee: "Passées"
+            case .annulee: "Annulées"
+            }
+        }
+    }
+
+    func periode(from now: Date = .now) -> Periode {
+        if status == .cancelled { return .annulee }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        if calendar.startOfDay(for: endDate) < today { return .passee }
+        if calendar.startOfDay(for: startDate) > today { return .avenir }
+        return .encours
+    }
+
     let id: UUID
     let bikeId: String
     let bikeName: String

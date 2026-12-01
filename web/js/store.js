@@ -15,7 +15,17 @@ VB.INVOICE_STORAGE_KEY = 'velobriere-web-invoices-v1';
 VB.state = {
   route: { name: 'home' },
   reservations: [],
-  invoices: []
+  invoices: [],
+  /* Vrai quand le compte connecté est celui du loueur, d'après `config/admins`.
+     Posé par `VB.Remote.estLoueur()`, jamais à la main.
+
+     ⚠️ Ce drapeau décide de ce que l'écran AFFICHE, pas de ce que le client a
+     le DROIT de lire. L'autorité est dans `firestore.rules` : un navigateur qui
+     le forcerait verrait un menu de plus et des requêtes refusées. */
+  loueur: false,
+  /* Filtre retenu sur le planning du loueur. Vit en mémoire seulement : c'est
+     un réglage de consultation, il n'a pas à survivre à la session. */
+  loueurFiltre: 'avenir'
 };
 
 /* ---------- Réservations ---------- */

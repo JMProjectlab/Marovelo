@@ -562,6 +562,90 @@ VB.viewReservationDetail = id => {
   `;
 };
 
+/* ---------- Vue du loueur ----------
+
+   La moitié de l'application qui manquait. Jusqu'ici, `estLoueur()` ne vivait
+   que dans `firestore.rules` : le magasin partagé existait, mais personne ne
+   pouvait voir le planning complet depuis l'application elle-même.
+
+   Ce que cet écran montre vient de `VB.state.reservations`, que `VB.boot`
+   remplit avec TOUTES les réservations quand le compte est celui du loueur.
+   Les règles Firestore n'acceptent cette requête non filtrée que pour lui ;
+   pour tout autre compte, elle échoue. La sécurité est là, pas ici.
+
+   Pas de bouton « Annuler » dans la liste : annuler rend les vélos au stock,
+   émet un avoir et rembourse. À un geste près du planning de tous les clients,
+   c'est trop facile à déclencher par erreur. L'annulation reste sur l'écran de
+   détail, où l'on a sous les yeux ce qu'on annule. */
+
+VB.viewLoueur = () => {
+  const today = VB.startOfDay(new Date());
+  const filtre = VB.state.loueurFiltre || 'avenir';
+  const list = VB.reservationsLoueur(filtre);
+
+  const departs = VB.departsLe(today);
+  const retours = VB.retoursLe(today);
+  const dehors = VB.reservedQuantity(today);
+
+  const compte = f => f === 'toutes'
+    ? VB.state.reservations.length
+    : VB.state.reservations.filter(r => VB.periodeReservation(r) === f).length;
+
+  const ligne = (label, valeur) =>
+    `<div class="summary-line"><span>${label}</span><span class="amt">${valeur}</span></div>`;
+
+  return `
+    <div class="page-head">
+      <h1>Loueur</h1>
+      <p class="lede">Toutes les réservations de ${VB.esc(VB.CONTACT.name)}, tous comptes confondus.</p>
+    </div>
+
+    <div class="split">
+      <div class="stack">
+        <div class="segmented" role="group" aria-label="Filtrer le planning">
+          ${VB.LOUEUR_FILTRES.map(f => `
+            <button type="button" class="segment" data-loueur-filtre="${f.id}"
+                    aria-pressed="${f.id === filtre}">${VB.esc(f.label)} (${compte(f.id)})</button>`).join('')}
+        </div>
+
+        ${list.length === 0
+          ? `<div class="card"><p class="invoice-note">Aucune réservation dans cette vue.</p></div>`
+          : `<div class="reservation-list">
+              ${list.map(r => `
+                <div class="reservation-card">
+                  <span class="status-dot ${r.status}"></span>
+                  <button class="reservation-open" data-reservation="${r.id}">
+                    <span class="reservation-title">${VB.esc(r.lastName || '')} ${VB.esc(r.firstName || '')}</span>
+                    <span class="reservation-dates">${VB.formatShort(r.start)} → ${VB.formatShort(r.end)} · ${r.quantity} vélo${r.quantity > 1 ? 's' : ''} · taille ${VB.esc(r.variantLabel || '—')}${r.includesDelivery ? ' · livraison' : ''}</span>
+                    <span class="reservation-amount">${VB.esc(r.pricingLabel || '')} · ${VB.formatEUR(r.totalPrice)}${r.invoiceNumber ? ' · ' + VB.esc(r.invoiceNumber) : ''}</span>
+                  </button>
+                  <span class="status-badge ${r.status}">${r.status === 'cancelled' ? 'Annulée' : 'Payée'}</span>
+                </div>`).join('')}
+            </div>`}
+      </div>
+
+      <div class="split-sticky stack">
+        <div class="card">
+          <p class="section-label">Aujourd'hui</p>
+          ${ligne('Départs', departs.reduce((n, r) => n + r.quantity, 0) + ` (${departs.length} résa.)`)}
+          ${ligne('Retours', retours.reduce((n, r) => n + r.quantity, 0) + ` (${retours.length} résa.)`)}
+          ${ligne('Vélos dehors', `${dehors} / ${VB.BIKE.totalUnits}`)}
+          ${VB.BIKE.variants.map(v =>
+            ligne(`Disponibles ${VB.esc(v.size)}`, `${VB.availableOn(today, v.id)} / ${v.units}`)).join('')}
+        </div>
+
+        ${departs.length > 0 ? `
+          <div class="card">
+            <p class="section-label">À préparer ce matin</p>
+            ${departs.sort((a, b) => a.start - b.start).map(r => `
+              <p class="invoice-note">${VB.esc(r.lastName || '')} ${VB.esc(r.firstName || '')} — ${r.quantity} × ${VB.esc(r.variantLabel || '—')}
+${VB.esc(r.countryCode || '')} ${VB.esc(r.phone || '')}${r.includesDelivery ? ' · livraison à domicile' : ''}</p>`).join('')}
+          </div>` : ''}
+      </div>
+    </div>
+  `;
+};
+
 /* ---------- Facture / avoir ---------- */
 
 VB.viewInvoice = id => {
