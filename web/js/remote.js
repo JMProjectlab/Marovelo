@@ -43,6 +43,8 @@ let auth = null;
 let fns = null;
 let unsubReservations = null;
 let unsubInvoices = null;
+let unsubToutesReservations = null;
+let unsubToutesFactures = null;
 
 /* ---------- Initialisation ---------- */
 
@@ -220,6 +222,80 @@ VB.Remote = {
 
   /* ---------- Lecture ---------- */
 
+  /** Le compte connecté est-il celui du loueur ?
+   *
+   *  L'identifiant vit dans `config/admins`, déposé à la main dans la console :
+   *  le changer ne doit pas demander de redéployer quoi que ce soit. Le
+   *  document est lisible par tous (`allow read: if true`), donc cette lecture
+   *  ne demande aucun privilège — et elle n'en donne aucun non plus.
+   *
+   *  ⚠️ Ce booléen décide de ce que l'écran AFFICHE, jamais de ce que le client
+   *  a le DROIT de lire. Un navigateur qui le forcerait à `true` verrait un
+   *  menu de plus et des requêtes refusées par les règles Firestore. L'autorité
+   *  est dans `firestore.rules`, pas ici.
+   */
+  async estLoueur() {
+    if (!this.active || !this.uid()) return false;
+    const user = auth?.currentUser;
+    if (!user) return false;
+    try {
+      const snap = await mods.getDoc(mods.doc(db, 'config', 'admins'));
+      const data = (snap.exists() && snap.data()) || {};
+      return this.roleLoueur(data, {
+        uid: user.uid,
+        email: user.email,
+        emailVerified: user.emailVerified
+      });
+    } catch (e) {
+      // Indéterminé : on retombe sur « client ordinaire ». Se tromper dans ce
+      // sens ne montre rien de trop ; l'inverse si.
+      console.warn('[VB] Rôle loueur indéterminé :', e);
+      return false;
+    }
+  },
+
+  /** La décision de rôle, à l'état pur : un document `config/admins` et un
+   *  compte en entrée, un booléen en sortie. Aucun réseau, aucun état.
+   *
+   *  Elle est isolée ici pour deux raisons. D'abord parce qu'elle se teste —
+   *  une décision d'autorisation ne se relit pas « à l'œil ». Ensuite parce
+   *  qu'elle doit se comparer mot à mot avec `estLoueurParEmail()` dans
+   *  `firestore.rules`, qui tranche la même question côté serveur.
+   *
+   *  ⚠️ `emailVerified` n'est pas décoratif. Firebase Auth laisse créer un
+   *  compte avec n'importe quelle adresse sans la prouver : sans cette
+   *  condition, il suffirait de s'inscrire avec l'adresse du loueur pour
+   *  devenir le loueur.
+   *
+   *  On abaisse l'adresse du compte, JAMAIS les entrées de la liste : les
+   *  règles n'ont pas de boucle, elles ne peuvent pas normaliser la liste. Une
+   *  entrée mal saisie échoue donc ici exactement comme là-bas, plutôt que
+   *  d'afficher un menu que le serveur refuserait ensuite.
+   */
+  roleLoueur(data, compte) {
+    const d = data || {};
+    const c = compte || {};
+
+    const emails = Array.isArray(d.emails) ? d.emails : [];
+    const email = typeof c.email === 'string' ? c.email.trim().toLowerCase() : '';
+    if (c.emailVerified === true && email && emails.includes(email)) return true;
+
+    // Hérité : la liste d'identifiants, conservée pour ne pas enfermer dehors
+    // une configuration déjà en place, et comme porte de secours.
+    const uids = Array.isArray(d.uids) ? d.uids : [];
+    return typeof c.uid === 'string' && !!c.uid && uids.includes(c.uid);
+  },
+
+  /** Décode les réservations d'un instantané Firestore. */
+  _reservationsDe(snap) {
+    return snap.docs
+      .map(d => {
+        try { return JSON.parse(d.data().payload); } catch { return null; }
+      })
+      .filter(Boolean)
+      .map(r => ({ ...r, start: new Date(r.start), end: new Date(r.end) }));
+  },
+
   /** Écoute les réservations du compte connecté et rafraîchit l'affichage. */
   watchReservations(onChange) {
     if (!this.active || !this.uid()) return;
@@ -228,15 +304,41 @@ VB.Remote = {
       mods.collection(db, 'reservations'),
       mods.where('uid', '==', this.uid())
     );
-    unsubReservations = mods.onSnapshot(q, snap => {
-      const list = snap.docs
-        .map(d => {
-          try { return JSON.parse(d.data().payload); } catch { return null; }
-        })
-        .filter(Boolean)
-        .map(r => ({ ...r, start: new Date(r.start), end: new Date(r.end) }));
-      onChange(list);
-    });
+    unsubReservations = mods.onSnapshot(q, snap => onChange(this._reservationsDe(snap)));
+  },
+
+  /* ---------- Écoutes du loueur ----------
+     Les mêmes collections, SANS le filtre `uid ==`. Les règles Firestore
+     n'acceptent ces requêtes que pour un compte listé dans `config/admins` ;
+     pour tout autre, elles échouent — c'est voulu, et c'est là qu'est la
+     sécurité. Le client ne fait que demander. */
+
+  /** Toutes les réservations, pour le loueur. */
+  watchToutesReservations(onChange) {
+    if (!this.active || !this.uid()) return;
+    this.stopWatching();
+    unsubToutesReservations = mods.onSnapshot(
+      mods.collection(db, 'reservations'),
+      snap => onChange(this._reservationsDe(snap)),
+      e => console.warn('[VB] Réservations du loueur non synchronisées :', e)
+    );
+  },
+
+  /** Toutes les factures et tous les avoirs, pour le loueur. */
+  watchToutesFactures(onChange) {
+    if (!this.active || !this.uid()) return;
+    if (unsubToutesFactures) { unsubToutesFactures(); unsubToutesFactures = null; }
+    unsubToutesFactures = mods.onSnapshot(
+      mods.collection(db, 'invoices'),
+      snap => {
+        const list = snap.docs
+          .map(d => d.data())
+          .map(i => ({ ...i, issuedAt: new Date(i.issuedAt) }))
+          .sort((a, b) => a.issuedAt - b.issuedAt);
+        onChange(list);
+      },
+      e => console.warn('[VB] Documents du loueur non synchronisés :', e)
+    );
   },
 
   /** Écoute les factures et avoirs du compte connecté.
@@ -263,6 +365,8 @@ VB.Remote = {
   stopWatching() {
     if (unsubReservations) { unsubReservations(); unsubReservations = null; }
     if (unsubInvoices) { unsubInvoices(); unsubInvoices = null; }
+    if (unsubToutesReservations) { unsubToutesReservations(); unsubToutesReservations = null; }
+    if (unsubToutesFactures) { unsubToutesFactures(); unsubToutesFactures = null; }
   },
 
   /** Disponibilités publiques d'une taille, pour le calendrier. */

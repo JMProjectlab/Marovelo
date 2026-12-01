@@ -58,6 +58,10 @@ fusion dans `main`.
   réservation. Tant que les Cloud Functions ne sont pas déployées, le site
   fabrique des documents locaux préfixés `DEMO-` et le signale à l'écran —
   voir `SETUP-FIREBASE.md`, étape 4
+- **Vue loueur** : planning complet tous comptes confondus, chiffres du jour
+  (départs, retours, vélos dehors, disponibilités par taille) et liste à
+  préparer le matin. N'apparaît que pour un compte listé dans `config/admins` ;
+  ce sont les règles Firestore qui l'autorisent, pas le masquage du menu
 - Annulation avec politique de frais et confirmation explicite
 - Mentions légales, politique de confidentialité et CGL
 - Thème clair / sombre, suivant le système ou basculé manuellement

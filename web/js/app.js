@@ -68,6 +68,7 @@ VB.render = () => {
     case 'checkout': root.innerHTML = VB.viewCheckout(VB.draft); break;
     case 'confirmation': root.innerHTML = VB.viewConfirmation(r.reservation, r.invoice); break;
     case 'reservations': root.innerHTML = VB.viewReservations(); break;
+    case 'loueur': root.innerHTML = VB.viewLoueur(); break;
     case 'reservation': root.innerHTML = VB.viewReservationDetail(r.id); break;
     case 'invoice': root.innerHTML = VB.viewInvoice(r.id); break;
     case 'legal': root.innerHTML = VB.viewLegalIndex(); break;
@@ -83,6 +84,7 @@ VB.render = () => {
   const section =
     r.name === 'home' ? 'home'
     : ['catalog', 'bike', 'booking', 'checkout', 'confirmation'].includes(r.name) ? 'catalog'
+    : r.name === 'loueur' ? 'loueur'
     : ['reservations', 'reservation', 'invoice'].includes(r.name) ? 'reservations'
     : ['signin', 'signup', 'account', 'completeProfile'].includes(r.name) ? 'account'
     : 'legal';
@@ -91,6 +93,7 @@ VB.render = () => {
     else btn.removeAttribute('aria-current');
   });
 
+  VB.renderLoueurNav();
   VB.renderAuthNav();
   if (r.name === 'checkout') VB.refreshCardButton();
 };
@@ -413,6 +416,20 @@ VB.showPaymentProblem = message => {
 
 /* ---------- Comptes : en-tête et actions ---------- */
 
+/** L'entrée de menu du loueur. Absente pour tout le monde sauf lui.
+ *
+ *  C'est un confort d'affichage, pas une protection : masquer un bouton
+ *  n'empêche personne d'appeler l'API. Ce qui protège, ce sont les règles
+ *  Firestore, qui refusent les requêtes non filtrées à tout compte absent de
+ *  `config/admins`. */
+VB.renderLoueurNav = () => {
+  const slot = document.getElementById('loueurNav');
+  if (!slot) return;
+  slot.innerHTML = VB.state.loueur
+    ? '<button class="nav-link" data-nav="loueur" type="button">Loueur</button>'
+    : '';
+};
+
 VB.renderAuthNav = () => {
   const slot = document.getElementById('authNav');
   if (!slot) return;
@@ -604,7 +621,7 @@ VB.toggleTheme = () => {
 
 VB.bindEvents = () => {
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-action], [data-nav], [data-legal], [data-reservation], [data-invoice], [data-cancel], [data-remove], [data-option], [data-day], [data-month], [data-qty], [data-pay], [data-auth], [data-variant]');
+    const t = e.target.closest('[data-action], [data-nav], [data-legal], [data-reservation], [data-invoice], [data-cancel], [data-remove], [data-option], [data-day], [data-month], [data-qty], [data-pay], [data-auth], [data-variant], [data-loueur-filtre]');
     if (!t) return;
 
     // Navigation principale
@@ -613,6 +630,7 @@ VB.bindEvents = () => {
         home: { name: 'home' },
         catalog: { name: 'catalog' },
         reservations: { name: 'reservations' },
+        loueur: { name: 'loueur' },
         legal: { name: 'legal' },
         account: VB.Accounts.currentId() ? { name: 'account' } : { name: 'signin' }
       };
@@ -643,6 +661,13 @@ VB.bindEvents = () => {
     }
 
     if (t.dataset.legal) return VB.navigate({ name: 'legalDoc', id: t.dataset.legal });
+    // Filtre du planning du loueur : on rerend sur place, sans changer de route
+    // ni remonter en haut de page.
+    if (t.dataset.loueurFiltre) {
+      VB.state.loueurFiltre = t.dataset.loueurFiltre;
+      return VB.render();
+    }
+
     if (t.dataset.reservation && !t.dataset.action) return VB.navigate({ name: 'reservation', id: t.dataset.reservation });
     if (t.dataset.invoice) return VB.navigate({ name: 'invoice', id: t.dataset.invoice });
     if (t.dataset.cancel) return VB.askCancel(t.dataset.cancel);
@@ -793,24 +818,45 @@ VB.boot = () => {
         await VB.Accounts._onAuthChanged(user);
 
         if (user) {
-          // À partir d'ici, le serveur fait autorité : les réservations
-          // affichées sont celles du compte, vues depuis n'importe quel
-          // appareil. C'est ce qui manquait pour que le client et le loueur
-          // regardent la même chose.
-          VB.Remote.watchReservations(list => {
-            VB.state.reservations = list;
-            VB.render();
-          });
-          // Les factures viennent elles aussi du serveur, en lecture seule :
-          // c'est lui qui les a émises, le navigateur ne fait que les afficher.
-          VB.Remote.watchInvoices(list => {
-            VB.state.invoices = list;
-            VB.render();
-          });
+          // Le rôle d'abord : il décide de ce qu'on écoute. Le loueur suit
+          // TOUT le magasin, un client seulement ses propres lignes.
+          VB.state.loueur = await VB.Remote.estLoueur();
+
+          if (VB.state.loueur) {
+            // Les règles n'acceptent ces requêtes non filtrées que pour un
+            // compte listé dans `config/admins`. C'est la moitié de
+            // l'application qui manquait : jusqu'ici, personne ne pouvait voir
+            // le planning complet depuis l'application elle-même.
+            VB.Remote.watchToutesReservations(list => {
+              VB.state.reservations = list;
+              VB.render();
+            });
+            VB.Remote.watchToutesFactures(list => {
+              VB.state.invoices = list;
+              VB.render();
+            });
+          } else {
+            // À partir d'ici, le serveur fait autorité : les réservations
+            // affichées sont celles du compte, vues depuis n'importe quel
+            // appareil. C'est ce qui manquait pour que le client et le loueur
+            // regardent la même chose.
+            VB.Remote.watchReservations(list => {
+              VB.state.reservations = list;
+              VB.render();
+            });
+            // Les factures viennent elles aussi du serveur, en lecture seule :
+            // c'est lui qui les a émises, le navigateur ne fait que les
+            // afficher.
+            VB.Remote.watchInvoices(list => {
+              VB.state.invoices = list;
+              VB.render();
+            });
+          }
         } else {
           // Déconnecté : retour aux réservations et aux documents de
-          // démonstration de ce navigateur.
+          // démonstration de ce navigateur. Le rôle tombe avec la session.
           VB.Remote.stopWatching();
+          VB.state.loueur = false;
           VB.state.reservations = VB.loadReservations();
           VB.state.invoices = VB.loadInvoices();
         }

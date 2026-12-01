@@ -18,6 +18,7 @@ est terminé.
 | 2. Comptes : `VB.Accounts` bascule sur Firebase Auth | **Faite** |
 | 3. Bascule des écritures de réservation, web et iOS | **Faite** (Swift non compilé) |
 | 4. Émission des factures par le serveur | **Écrite, pas déployée** — exige le plan Blaze |
+| 5. Vue loueur : planning complet, web et iOS | **Faite** (Swift non compilé) |
 
 Tant que `web/js/firebase-config.js` n'est pas renseigné, le site fonctionne
 exactement comme avant : `VB.Remote.init()` ne télécharge rien, `VB.Accounts`
@@ -89,7 +90,9 @@ en SQL. C'est aussi la seule raison sérieuse de brancher un serveur.
 6. **Créer les documents de départ**, à la main dans la console :
    - `availability/sm` → `{ units: 2, days: {} }`
    - `availability/lxl` → `{ units: 2, days: {} }`
-   - `config/admins` → `{ uids: ["<uid du compte du loueur>"] }`
+   - `config/admins` → `{ emails: ["adresse.du.loueur@example.com"] }`
+     — en **minuscules**, et l'adresse doit être **vérifiée** côté Firebase
+     (voir l'étape 5).
 7. **Application web** : Paramètres du projet → Vos applications → Web,
    enregistrer l'app, copier la configuration dans `web/js/firebase-config.js`
    à la place des `REMPLACER`.
@@ -152,11 +155,13 @@ Pour activer le mode partagé sur iOS :
 
 ### Ce qui manque encore côté iOS
 
-L'app **écrit** dans Firestore une fois connectée, mais elle n'en **lit** pas
-encore : il n'y a pas d'écoute temps réel comme côté web
-(`VB.Remote.watchReservations`). Conséquence : un client qui se connecte depuis
-un nouvel iPhone ne retrouve pas ses réservations passées, et le loueur ne voit
-pas depuis l'app iOS celles créées ailleurs.
+L'app **écrit** dans Firestore une fois connectée. Elle en **lit** désormais,
+mais seulement pour le loueur : `LoueurStore` écoute tout le magasin (voir
+l'étape 5). Le **client**, lui, ne lit toujours pas — il n'y a pas d'écoute de
+ses propres réservations comme côté web (`VB.Remote.watchReservations`).
+
+Conséquence, inchangée pour le client : s'il se connecte depuis un nouvel
+iPhone, il ne retrouve pas ses réservations passées.
 
 C'est le dernier maillon. À faire après avoir vérifié le modèle de données en
 conditions réelles sur le web — inutile de porter une deuxième fois une forme
@@ -227,6 +232,105 @@ L'app a besoin d'un produit de plus : **FirebaseFunctions**, à ajouter à côt�
 serveur n'existe pas — il est encadré par
 `#if canImport(FirebaseFunctions) && canImport(FirebaseFirestore)` — et l'app
 compile exactement comme avant, en numérotation `DEMO-`.
+
+---
+
+## Étape 5 — la vue loueur (faite)
+
+Jusqu'ici, `estLoueur()` ne vivait que dans `firestore.rules`. Le magasin était
+partagé, mais **aucune des deux applications ne savait afficher le planning
+complet** : le web filtrait sur `uid ==`, et iOS ne lisait rien. Le loueur
+devait ouvrir la console Firebase pour voir ses propres réservations.
+
+Les deux applications ont maintenant un écran « Loueur » : les chiffres du
+jour (départs, retours, vélos dehors, disponibilités par taille), la liste à
+préparer le matin avec les téléphones, et le planning filtrable.
+
+### Ce qu'il faut dans la console pour qu'il apparaisse
+
+Le document `config/admins` de l'étape 1, point 6 : **une liste finie
+d'adresses e-mail**.
+
+```
+config/admins → { emails: ["adresse.du.loueur@example.com",
+                           "adresse.de.son.conjoint@example.com"] }
+```
+
+**Au moins deux personnes.** Une liste à un seul compte fait dépendre tout
+l'accès d'une seule boîte mail : mot de passe perdu, adresse fermée, téléphone
+cassé le jour d'un départ, et plus personne ne voit le planning. Deux comptes
+coûtent une ligne de plus et suppriment ce point unique de défaillance.
+
+Trois exigences, et les trois comptent :
+
+1. **En minuscules.** La comparaison abaisse l'adresse du compte connecté, pas
+   les entrées de la liste — les règles Firestore n'ont pas de boucle. Une
+   entrée avec une majuscule ne correspondra jamais. Le défaut se produit à
+   l'identique côté client et côté règles, donc il se voit tout de suite : pas
+   de menu, pas de données.
+
+2. **L'adresse doit être vérifiée.** C'est le point à ne pas rater.
+
+3. **Ce sont des adresses personnelles, et la liste est publique.** `config` est
+   en `allow read: if true` : n'importe quel visiteur peut lire qui y figure.
+   Ça ne donne aucun accès — il faut *être* ce compte — mais c'est une adresse
+   exposée. Si cela gêne, utiliser des adresses dédiées à l'activité plutôt que
+   des adresses privées.
+
+### ⚠️ Pourquoi l'adresse doit être vérifiée
+
+Firebase Auth laisse créer un compte avec **n'importe quelle adresse sans la
+prouver** : avec *E-mail / mot de passe*, `email_verified` reste faux tant que
+le lien de confirmation n'a pas été ouvert.
+
+Une liste comparée sur la seule adresse serait donc une porte ouverte : il
+suffirait de s'inscrire avec l'adresse du loueur pour devenir le loueur. Les
+règles exigent `email_verified == true`, et les deux applications font la même
+vérification avant d'afficher quoi que ce soit.
+
+**Conséquence pratique, à connaître avant d'essayer :** l'application n'envoie
+pas encore d'e-mail de vérification. Deux façons d'avoir une adresse vérifiée :
+
+- **Se connecter avec Google** — l'adresse arrive déjà vérifiée. C'est le plus
+  simple, et c'est ce que je recommande pour le compte du loueur.
+- Ou garder l'identifiant dans `uids` (voir ci-dessous), qui n'exige pas de
+  vérification.
+
+### `uids` reste accepté
+
+```
+config/admins → { uids: ["<uid du compte>"], emails: ["…"] }
+```
+
+Les deux listes cohabitent ; être dans l'une suffit. L'uid se lit dans
+*Authentication → Users*. Il est conservé pour ne pas enfermer dehors une
+configuration déjà en place, et comme porte de secours si la vérification
+d'adresse pose problème. **Les adresses e-mail sont la façon normale de
+faire** : elles se relisent, un uid non.
+
+Tant que le compte connecté n'est dans aucune des deux listes, l'entrée de menu
+et l'onglet n'existent pas.
+
+### Ce qui protège, et ce qui ne protège pas
+
+L'entrée de menu masquée **ne protège rien** : cacher un bouton n'empêche
+personne d'appeler l'API. Ce qui protège, ce sont les règles — elles refusent
+les requêtes non filtrées sur `reservations` et `invoices` à tout compte absent
+de `config/admins`. Un navigateur qui forcerait le drapeau verrait un menu de
+plus et des requêtes refusées.
+
+`config/admins` est lisible par tous (`allow read: if true`) : c'est voulu, et
+sans conséquence. Savoir quel identifiant est celui du loueur ne donne aucun
+accès ; seul le fait d'**être** ce compte en donne.
+
+### Asymétrie connue entre les deux applications
+
+Côté web, le loueur qui ouvre une réservation retrouve le bouton d'annulation,
+que les règles l'autorisent à utiliser. Côté iOS, la fiche est en **lecture
+seule** : annuler pour le compte d'un client demande de câbler le chemin
+distant sur une réservation absente du magasin local. À refermer.
+
+---
 
 ### Une question qui n'est pas tranchée
 
