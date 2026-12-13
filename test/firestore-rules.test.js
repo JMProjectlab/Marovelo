@@ -197,6 +197,31 @@ test('aucune réservation ne se supprime, même par le loueur', async () => {
   await assertFails(deleteDoc(doc(loueur(), 'reservations/r-cliente')));
 });
 
+/* ---------- La file d'envoi des mails : un relais ouvert si elle fuit ---------- */
+
+test("PERSONNE ne dépose un mail dans la file, loueur compris", async () => {
+  // L'extension Trigger Email expédie chaque document créé dans `mail`. Si un
+  // client pouvait y écrire, l'adresse du loueur deviendrait un relais ouvert :
+  // n'importe qui enverrait n'importe quoi à n'importe qui, en son nom.
+  const spam = { to: 'victime@example.com', message: { subject: 'Gagnez', text: 'x' } };
+  await assertFails(setDoc(doc(visiteur(), 'mail/spam'), spam));
+  await assertFails(setDoc(doc(cliente(), 'mail/spam'), spam));
+  await assertFails(setDoc(doc(loueur(), 'mail/spam'), spam));
+  await assertFails(setDoc(doc(usurpateur(), 'mail/spam'), spam));
+});
+
+test("PERSONNE ne lit la file d'envoi, loueur compris", async () => {
+  // Un message porte l'adresse et la réservation d'un client.
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'mail/r-cliente-confirmation'),
+      { to: CLIENTE, message: { subject: 's', text: 't' } });
+  });
+  await assertFails(getDoc(doc(visiteur(), 'mail/r-cliente-confirmation')));
+  await assertFails(getDoc(doc(cliente(), 'mail/r-cliente-confirmation')));
+  await assertFails(getDoc(doc(loueur(), 'mail/r-cliente-confirmation')));
+  await assertFails(getDocs(query(collection(loueur(), 'mail'))));
+});
+
 /* ---------- Les disponibilités, publiques en lecture ---------- */
 
 test('le calendrier est lisible sans compte', async () => {
