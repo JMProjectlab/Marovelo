@@ -46,7 +46,7 @@ jobs:
                    web/assets/hero-briere.jpg \
                    web/assets/home/velos.jpg web/assets/home/briere.jpg \
                    web/assets/home/cyclistes.jpg \
-                   web/assets/bike-sm.jpg web/assets/bike-lxl.jpg; do
+                   web/assets/bike-crossover-e.jpg; do
             test -f "$f" || { echo "::error::Fichier manquant : $f"; exit 1; }
           done
           echo "Tous les fichiers de l'application web sont présents."
