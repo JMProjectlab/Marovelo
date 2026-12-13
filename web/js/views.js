@@ -1131,6 +1131,102 @@ VB.viewHomeApp = () => `
     ${VB.appMockup()}
   </section>`;
 
+/* ---------- Le bloc « Suivez-nous » ---------- */
+
+/* Les marques officielles d'Instagram, de Facebook et de Google, redessinées
+   en SVG. C'est l'usage que leurs chartes prévoient — identifier un lien vers
+   son propre compte — contrairement aux badges App Store et Google Play plus
+   haut, dont l'artwork est fourni et ne se redessine pas.
+
+   Elles gardent leurs couleurs de marque, donc leur pastille est blanche dans
+   les deux thèmes : posées sur le teal, le bleu Facebook et le dégradé
+   Instagram deviendraient illisibles. */
+VB.SOCIAL_GLYPHS = {
+  instagram: `<svg class="social-glyph" viewBox="0 0 24 24" aria-hidden="true">
+    <defs>
+      <radialGradient id="igGrad" cx="30%" cy="107%" r="150%">
+        <stop offset="0%" stop-color="#FDF497"></stop>
+        <stop offset="5%" stop-color="#FDF497"></stop>
+        <stop offset="45%" stop-color="#FD5949"></stop>
+        <stop offset="60%" stop-color="#D6249F"></stop>
+        <stop offset="90%" stop-color="#285AEB"></stop>
+      </radialGradient>
+    </defs>
+    <g fill="url(#igGrad)">
+      <path d="M12 2.16c3.2 0 3.58.01 4.85.07 1.17.05 1.8.25 2.23.41.56.22.96.48 1.38.9.42.42.68.82.9
+        1.38.16.42.36 1.06.41 2.23.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.05 1.17-.25 1.8-.41
+        2.23-.22.56-.48.96-.9 1.38-.42.42-.82.68-1.38.9-.42.16-1.06.36-2.23.41-1.27.06-1.65.07-4.85.07s-3.58-.01-4.85-.07c-1.17-.05-1.8-.25-2.23-.41-.56-.22-.96-.48-1.38-.9-.42-.42-.68-.82-.9-1.38-.16-.42-.36-1.06-.41-2.23C2.17
+        15.58 2.16 15.2 2.16 12s.01-3.58.07-4.85c.05-1.17.25-1.8.41-2.23.22-.56.48-.96.9-1.38.42-.42.82-.68
+        1.38-.9.42-.16 1.06-.36 2.23-.41C8.42 2.17 8.8 2.16 12 2.16M12 0C8.74 0 8.33.01 7.05.07 5.78.13
+        4.9.33 4.14.63c-.79.3-1.46.72-2.13 1.38C1.35 2.68.93 3.35.63 4.14.33 4.9.13 5.78.07 7.05.01 8.33
+        0 8.74 0 12s.01 3.67.07 4.95c.06 1.27.26 2.15.56 2.91.3.79.72 1.46 1.38 2.13.67.67 1.34 1.08
+        2.13 1.38.76.3 1.64.5 2.91.56C8.33 23.99 8.74 24 12 24s3.67-.01 4.95-.07c1.27-.06 2.15-.26
+        2.91-.56.79-.3 1.46-.72 2.13-1.38.67-.67 1.08-1.34 1.38-2.13.3-.76.5-1.64.56-2.91.06-1.28.07-1.69.07-4.95s-.01-3.67-.07-4.95c-.06-1.27-.26-2.15-.56-2.91-.3-.79-.72-1.46-1.38-2.13C21.32
+        1.35 20.65.93 19.86.63c-.76-.3-1.64-.5-2.91-.56C15.67.01 15.26 0 12 0z"></path>
+      <path d="M12 5.84A6.16 6.16 0 1 0 12 18.16 6.16 6.16 0 0 0 12 5.84zm0 10.16A4 4 0 1 1 12 8a4 4 0 0 1 0 8z"></path>
+      <circle cx="18.41" cy="5.6" r="1.44"></circle>
+    </g></svg>`,
+  facebook: `<svg class="social-glyph" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#1877F2" d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.09 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02
+      1.79-4.69 4.53-4.69 1.31 0 2.68.24 2.68.24v2.97h-1.5c-1.48 0-1.95.93-1.95 1.87v2.25h3.32l-.53
+      3.49h-2.79V24C19.61 23.09 24 18.1 24 12.07z"></path>
+    <path fill="#FFFFFF" d="M16.67 15.56l.53-3.49h-3.32V9.82c0-.94.47-1.87 1.95-1.87h1.5V4.98s-1.37-.24-2.68-.24c-2.74
+      0-4.53 1.67-4.53 4.69v2.64H7.08v3.49h3.05V24a12.1 12.1 0 0 0 3.75 0v-8.44z"></path></svg>`,
+  google: `<svg class="social-glyph" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.46a5.52 5.52 0 0 1-2.4 3.62v3.01h3.88c2.27-2.09
+      3.58-5.17 3.58-8.82z"></path>
+    <path fill="#34A853" d="M12 24c3.24 0 5.96-1.08 7.94-2.91l-3.88-3.01c-1.08.72-2.45 1.15-4.06 1.15-3.13
+      0-5.78-2.11-6.73-4.96H1.27v3.11A12 12 0 0 0 12 24z"></path>
+    <path fill="#FBBC05" d="M5.27 14.27a7.2 7.2 0 0 1 0-4.54V6.62H1.27a12 12 0 0 0 0 10.76l4-3.11z"></path>
+    <path fill="#EA4335" d="M12 4.77c1.76 0 3.35.61 4.6 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27
+      6.62l4 3.11C6.22 6.88 8.87 4.77 12 4.77z"></path></svg>`
+};
+
+/* Même règle que les badges de magasin : lien quand l'adresse existe, tuile
+   éteinte sinon. Le texte secondaire dit ce qu'on va y chercher, pas le nom
+   du réseau répété. */
+VB.socialTile = ({ href, glyph, name, desc, soon }) => {
+  const inner = `<span class="social-tile-glyph">${glyph}</span>
+    <span class="social-tile-text">
+      <strong>${VB.esc(name)}</strong><small>${VB.esc(href ? desc : soon)}</small>
+    </span>`;
+  return href
+    ? `<a class="social-tile" href="${VB.esc(href)}" target="_blank" rel="noopener">${inner}</a>`
+    : `<span class="social-tile social-tile-soon" role="img"
+             aria-label="${VB.esc(name)} — bientôt disponible">${inner}
+         <span class="social-soon">bientôt</span></span>`;
+};
+
+VB.viewHomeSocial = () => {
+  const s = VB.SOCIAL;
+  return `
+  <section class="home-social" aria-labelledby="homeSocialTitle">
+    <div class="home-social-head">
+      <h2 class="home-social-title" id="homeSocialTitle">Suivez-nous</h2>
+      <p class="home-social-lede">Les balades du moment, l'état des chemins et les
+      nouveautés de la saison.</p>
+    </div>
+    <div class="home-social-tiles">
+      ${VB.socialTile({
+        href: s.instagram, glyph: VB.SOCIAL_GLYPHS.instagram, name: 'Instagram',
+        desc: 'Nos balades en images', soon: 'Compte à venir'
+      })}
+      ${VB.socialTile({
+        href: s.facebook, glyph: VB.SOCIAL_GLYPHS.facebook, name: 'Facebook',
+        desc: 'Horaires et actualités', soon: 'Page à venir'
+      })}
+      ${VB.socialTile({
+        href: s.google, glyph: VB.SOCIAL_GLYPHS.google, name: 'Avis Google',
+        desc: 'Nous trouver et nous noter', soon: 'Fiche à venir'
+      })}
+    </div>
+    ${s.instagram || s.facebook || s.google ? '' : `
+      <p class="home-social-note">Nos comptes ouvrent avant la saison. En attendant,
+      le plus simple reste le téléphone :
+      <a href="${VB.CONTACT.phoneHref}">${VB.esc(VB.CONTACT.phone)}</a>.</p>`}
+  </section>`;
+};
+
 VB.viewHome = () => {
   const account = VB.Accounts.current();
   const avail = VB.availableOn(new Date());
@@ -1230,6 +1326,8 @@ VB.viewHome = () => {
       </div>
 
       ${VB.viewHomeApp()}
+
+      ${VB.viewHomeSocial()}
 
       <p class="home-contact">
         ${VB.esc(VB.CONTACT.address)}, ${VB.esc(VB.CONTACT.postal)} ·
