@@ -54,9 +54,10 @@ VB.viewBike = () => {
     <div class="split">
       <div>
         <div class="hero-visual">
-          <img src="${variant.image}" alt="${VB.esc(bike.name)} taille ${VB.esc(variant.size)}, ${VB.esc(variant.color)}">
+          <img src="${variant.image}" alt="${VB.esc(bike.name)}${VB.hasSizeChoice() ? ` taille ${VB.esc(variant.size)}` : ''}, ${VB.esc(variant.color)}">
         </div>
 
+        ${VB.hasSizeChoice() ? `
         <div class="size-picker" role="group" aria-label="Taille du vélo">
           ${bike.variants.map(v => {
             const a = VB.availableOn(new Date(), v.id);
@@ -70,14 +71,17 @@ VB.viewBike = () => {
           }).join('')}
         </div>
         <p class="visual-note">Un doute sur la taille ? Appelez-nous au
-          <a href="${VB.CONTACT.phoneHref}">${VB.esc(VB.CONTACT.phone)}</a>.</p>
+          <a href="${VB.CONTACT.phoneHref}">${VB.esc(VB.CONTACT.phone)}</a>.</p>` : `
+        <p class="visual-note">Un seul modèle, une seule taille : tous nos vélos sont identiques.
+          Une question ? Appelez-nous au
+          <a href="${VB.CONTACT.phoneHref}">${VB.esc(VB.CONTACT.phone)}</a>.</p>`}
 
         <div class="page-head" style="margin-top:26px;">
           <p class="eyebrow">${VB.esc(bike.brand)}</p>
           <h1>${VB.esc(bike.name)}</h1>
           <p class="lede">${VB.esc(bike.tagline)}</p>
           <p style="margin:12px 0 0;">
-            <span class="avail-pill ${level}"><i></i>Taille ${VB.esc(variant.size)} — ${avail}/${variant.units} disponibles aujourd'hui</span>
+            <span class="avail-pill ${level}"><i></i>${VB.hasSizeChoice() ? `Taille ${VB.esc(variant.size)} — ` : ''}${avail}/${variant.units} disponibles aujourd'hui</span>
           </p>
         </div>
 
@@ -105,7 +109,7 @@ VB.viewBike = () => {
           </button>
           <p style="text-align:center; margin:12px 0 0;">
             <a href="${VB.esc(bike.productURL)}" target="_blank" rel="noopener" style="font-size:13px; font-weight:600;">
-              Voir la fiche produit Decathlon ↗
+              Voir la fiche produit ${VB.esc(bike.brand)} ↗
             </a>
           </p>
         </div>
@@ -170,8 +174,10 @@ VB.renderCalendar = draft => {
     <p class="cal-summary ${ok ? 'ok' : 'ko'}">
       <span>${ok ? '✓' : '⚠'}</span>
       <span>${ok
-        ? `${rangeAvail} vélo${rangeAvail > 1 ? 's' : ''} en ${VB.esc(size)} disponible${rangeAvail > 1 ? 's' : ''} sur la période choisie`
-        : `Taille ${VB.esc(size)} complète sur une partie de cette période`}</span>
+        ? `${rangeAvail} vélo${rangeAvail > 1 ? 's' : ''}${VB.hasSizeChoice() ? ` en ${VB.esc(size)}` : ''} disponible${rangeAvail > 1 ? 's' : ''} sur la période choisie`
+        : VB.hasSizeChoice()
+          ? `Taille ${VB.esc(size)} complète sur une partie de cette période`
+          : `Complet sur une partie de cette période`}</span>
     </p>
   `;
 };
@@ -187,7 +193,7 @@ VB.renderSummary = draft => {
   const base = VB.round2(option.price * draft.quantity);
   const total = VB.computeTotal(draft);
   return `
-    <div class="summary-line"><span>Taille ${VB.esc(VB.variantById(draft.variantId).size)}</span><span class="amt"></span></div>
+    ${VB.hasSizeChoice() ? `<div class="summary-line"><span>Taille ${VB.esc(VB.variantById(draft.variantId).size)}</span><span class="amt"></span></div>` : ''}
     <div class="summary-line"><span>${VB.esc(option.label)} × ${draft.quantity}</span><span class="amt">${VB.formatEUR(base)}</span></div>
     ${VB.renderExtraLines(draft)}
     ${draft.includesDelivery ? `<div class="summary-line"><span>Livraison</span><span class="amt">${VB.formatEUR(VB.BIKE.deliveryFee)}</span></div>` : ''}
@@ -222,6 +228,7 @@ VB.viewBooking = draft => {
 
     <div class="split">
       <div class="stack">
+        ${VB.hasSizeChoice() ? `
         <div class="card">
           <p class="section-label">Taille</p>
           <div class="size-picker" id="sizePicker" role="group" aria-label="Taille du vélo">
@@ -236,10 +243,10 @@ VB.viewBooking = draft => {
               </button>`;
             }).join('')}
           </div>
-        </div>
+        </div>` : ''}
 
         <div class="card">
-          <p class="section-label">Dates · taille ${VB.esc(VB.variantById(draft.variantId).size)}</p>
+          <p class="section-label">Dates${VB.hasSizeChoice() ? ` · taille ${VB.esc(VB.variantById(draft.variantId).size)}` : ''}</p>
           <div id="calendar">${VB.renderCalendar(draft)}</div>
         </div>
 
@@ -388,7 +395,7 @@ VB.viewCheckout = draft => {
       <div class="split-sticky">
         <div class="card">
           <p class="section-label">Votre commande</p>
-          <div class="summary-line"><span>${VB.esc(VB.BIKE.name)} — taille ${VB.esc(VB.variantById(draft.variantId).size)}</span><span class="amt"></span></div>
+          <div class="summary-line"><span>${VB.esc(VB.BIKE.name)}${VB.hasSizeChoice() ? ` — taille ${VB.esc(VB.variantById(draft.variantId).size)}` : ''}</span><span class="amt"></span></div>
           <div class="summary-line"><span>Du ${VB.formatShort(draft.start)} au ${VB.formatShort(draft.end)}</span><span class="amt"></span></div>
           <div class="summary-line"><span>${VB.esc(option.label)} × ${draft.quantity}</span><span class="amt">${VB.formatEUR(base)}</span></div>
           ${VB.renderExtraLines(draft)}
@@ -474,7 +481,7 @@ VB.viewReservations = () => {
           <span class="status-dot ${r.status}"></span>
           <button class="reservation-open" data-reservation="${r.id}">
             <span class="reservation-title">${VB.esc(VB.BIKE.name)}</span>
-            <span class="reservation-dates">${VB.formatShort(r.start)} → ${VB.formatShort(r.end)} · ${r.quantity} vélo${r.quantity > 1 ? 's' : ''} · taille ${VB.esc(r.variantLabel || '—')}</span>
+            <span class="reservation-dates">${VB.formatShort(r.start)} → ${VB.formatShort(r.end)} · ${r.quantity} vélo${r.quantity > 1 ? 's' : ''}${VB.showSizeOf(r) ? ` · taille ${VB.esc(r.variantLabel)}` : ''}</span>
             <span class="reservation-amount">${VB.esc(r.pricingLabel)} · ${VB.formatEUR(r.totalPrice)}</span>
           </button>
           <span class="status-badge ${r.status}">${r.status === 'cancelled' ? 'Annulée' : 'Payée'}</span>
@@ -504,7 +511,7 @@ VB.viewReservationDetail = id => {
         <div class="card">
           <p class="section-label">Votre location</p>
           <div class="detail-row"><span class="k">Vélo</span><span class="v">${VB.esc(VB.BIKE.name)}</span></div>
-          <div class="detail-row"><span class="k">Taille</span><span class="v">${VB.esc(r.variantLabel || '—')}</span></div>
+          ${VB.showSizeOf(r) ? `<div class="detail-row"><span class="k">Taille</span><span class="v">${VB.esc(r.variantLabel)}</span></div>` : ''}
           <div class="detail-row"><span class="k">Du</span><span class="v">${VB.formatDate(r.start)}</span></div>
           <div class="detail-row"><span class="k">Au</span><span class="v">${VB.formatDate(r.end)}</span></div>
           <div class="detail-row"><span class="k">Formule</span><span class="v">${VB.esc(r.pricingLabel)}</span></div>
@@ -616,7 +623,7 @@ VB.viewLoueur = () => {
                   <span class="status-dot ${r.status}"></span>
                   <button class="reservation-open" data-reservation="${r.id}">
                     <span class="reservation-title">${VB.esc(r.lastName || '')} ${VB.esc(r.firstName || '')}</span>
-                    <span class="reservation-dates">${VB.formatShort(r.start)} → ${VB.formatShort(r.end)} · ${r.quantity} vélo${r.quantity > 1 ? 's' : ''} · taille ${VB.esc(r.variantLabel || '—')}${r.includesDelivery ? ' · livraison' : ''}</span>
+                    <span class="reservation-dates">${VB.formatShort(r.start)} → ${VB.formatShort(r.end)} · ${r.quantity} vélo${r.quantity > 1 ? 's' : ''}${VB.showSizeOf(r) ? ` · taille ${VB.esc(r.variantLabel)}` : ''}${r.includesDelivery ? ' · livraison' : ''}</span>
                     <span class="reservation-amount">${VB.esc(r.pricingLabel || '')} · ${VB.formatEUR(r.totalPrice)}${r.invoiceNumber ? ' · ' + VB.esc(r.invoiceNumber) : ''}</span>
                   </button>
                   <span class="status-badge ${r.status}">${r.status === 'cancelled' ? 'Annulée' : 'Payée'}</span>
@@ -1019,7 +1026,7 @@ VB.DECOS = {
    nous avons un loueur et quatre vélos. L'argument est donc l'inverse : pas le
    choix, mais la disponibilité réelle et le suivi de sa location. */
 VB.APP_BENEFITS = [
-  { icon: 'calendar', text: 'Les disponibilités en direct, taille par taille.' },
+  { icon: 'calendar', text: 'Les disponibilités en direct, jour par jour.' },
   { icon: 'bike', text: 'Votre vélo réservé et payé en quelques minutes.' },
   { icon: 'receipt', text: 'Vos factures et vos avoirs toujours avec vous.' },
   { icon: 'phone', text: 'Le loueur à portée de main, à Saint-Lyphard.' }
@@ -1092,13 +1099,14 @@ VB.appMockup = () => {
             <span class="app-phone-price">${VB.formatEUR(day.price)} la journée</span>
           </div>
         </div>
+        ${VB.BIKE.variants[1] ? `
         <div class="app-phone-card app-phone-card-cut">
           <img src="${VB.BIKE.variants[1].image}" alt="" loading="lazy">
           <div class="app-phone-card-body">
             <strong>${VB.esc(VB.BIKE.name)}</strong>
             <span>${VB.esc(VB.BIKE.variants[1].size)} · ${VB.esc(VB.BIKE.variants[1].color)}</span>
           </div>
-        </div>
+        </div>` : ''}
       </div>
     </div>`;
 };
@@ -1241,7 +1249,7 @@ VB.viewHome = () => {
       imageAlt: 'Deux vélos à assistance électrique sur un chemin, au bord du marais',
       deco: VB.DECOS.soleilPointu,
       title: 'Vélos',
-      desc: `Deux tailles : S/M et L/XL. Tarifs et réservation.`,
+      desc: `${VB.esc(VB.BIKE.brand)} ${VB.esc(VB.BIKE.name)}. Tarifs et réservation.`,
       meta: `<span class="avail-pill ${level}"><i></i>${avail}/${VB.BIKE.totalUnits} disponibles</span>`,
       primary: true
     },
@@ -1262,8 +1270,8 @@ VB.viewHome = () => {
       ? {
           nav: 'account',
           icon: VB.ICONS.person,
-          image: 'assets/bike-lxl.jpg',
-          imageAlt: 'Vélo à assistance électrique, taille L/XL',
+          image: 'assets/bike-crossover-e.jpg',
+          imageAlt: 'Vélo à assistance électrique à cadre bas, beige',
           deco: VB.DECOS.soleilAjoure,
           title: 'Mon compte',
           desc: 'Vos coordonnées et votre mot de passe.',
@@ -1272,8 +1280,8 @@ VB.viewHome = () => {
       : {
           action: 'go-signin',
           icon: VB.ICONS.person,
-          image: 'assets/bike-lxl.jpg',
-          imageAlt: 'Vélo à assistance électrique, taille L/XL',
+          image: 'assets/bike-crossover-e.jpg',
+          imageAlt: 'Vélo à assistance électrique à cadre bas, beige',
           deco: VB.DECOS.soleilAjoure,
           title: 'Se connecter',
           desc: 'Retrouvez vos réservations passées.',

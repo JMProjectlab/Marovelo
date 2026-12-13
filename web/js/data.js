@@ -4,22 +4,27 @@
 window.VB = window.VB || {};
 
 VB.BIKE = {
-  id: 'e-actv-100-lf-c2',
-  brand: 'Decathlon',
-  name: 'E-ACTV 100 LF C2',
+  id: 'crossover-e',
+  brand: 'Nakamura',
+  name: 'Crossover E',
   tagline: 'Vélo à assistance électrique, cadre bas',
-  /* Deux tailles, deux exemplaires chacune. La disponibilité se compte par
-     taille : réserver un S/M ne réduit pas le stock de L/XL. */
+  /* Une seule taille et une seule couleur depuis décembre 2026 : les quatre
+     vélos du parc sont identiques et interchangeables.
+
+     La structure `variants` est conservée telle quelle, pour deux raisons :
+     c'est elle qui porte le compteur de disponibilité
+     (`availability/{variantId}` côté Firestore), et une deuxième taille au
+     parc n'aurait qu'à s'ajouter ici pour que le sélecteur et le stock par
+     taille reparaissent d'eux-mêmes. Voir `VB.hasSizeChoice`. */
   variants: [
-    { id: 'sm',  size: 'S / M',  color: 'Vert sauge', image: 'assets/bike-sm.jpg',  units: 2 },
-    { id: 'lxl', size: 'L / XL', color: 'Blanc',      image: 'assets/bike-lxl.jpg', units: 2 }
+    { id: 'unique', size: 'Taille unique', color: 'Beige', image: 'assets/bike-crossover-e.jpg', units: 4 }
   ],
   highlights: [
     'Cadre bas, facile à enfourcher',
-    'Assistance électrique pour rouler sans effort',
-    'Confortable pour les balades autour de la Brière',
-    'Idéal pour découvrir marais, villages et chemins',
-    'Deux tailles disponibles : S/M et L/XL, deux exemplaires de chaque',
+    'Assistance électrique, cinq niveaux réglables au guidon',
+    'Jusqu\'à 60 km d\'autonomie, batterie intégrée au cadre',
+    'Freins à disque hydrauliques, éclairage et garde-boue',
+    'Taille unique : quatre vélos identiques, aucun choix à faire',
     'Antivol inclus avec chaque vélo',
     'Casque et panier en option, 1 € par jour'
   ],
@@ -41,8 +46,8 @@ VB.BIKE = {
   ],
   deliveryFee: 15,
   deliveryRadiusKm: 15,
-  totalUnits: 4, // = somme des exemplaires de chaque taille
-  productURL: 'https://www.decathlonpro.fr/e-actv-100-lf-c2-id-8983925.html'
+  totalUnits: 4, // = somme des exemplaires de chaque variante
+  productURL: 'https://www.intersport.fr/beige-vtc_electrique_crossover_e-nakamura-p-YJ60W9~TVQ/'
 };
 
 VB.COUNTRY_CODES = [
