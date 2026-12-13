@@ -1535,16 +1535,19 @@ a.social-tile:hover {
   box-shadow: inset 0 0 0 1px var(--line-strong);
   transform: translateY(-2px);
 }
+/* Pastille blanche dans les deux thèmes : les marques gardent leurs couleurs,
+   et le bleu Facebook comme le dégradé Instagram ont besoin d'un fond clair.
+   La bordure évite que le carré blanc flotte sur la tuile en thème clair. */
 .social-tile-glyph {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
   width: 44px; height: 44px;
   border-radius: 14px;
-  background: var(--primary);
-  color: var(--on-primary);
+  background: #FFFFFF;
+  box-shadow: inset 0 0 0 1px rgba(0, 27, 28, .08);
 }
-.social-glyph { width: 22px; height: 22px; display: block; }
+.social-glyph { width: 24px; height: 24px; display: block; }
 .social-tile-text { min-width: 0; }
 .social-tile-text strong {
   display: block;
