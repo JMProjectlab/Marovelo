@@ -1131,6 +1131,73 @@ VB.viewHomeApp = () => `
     ${VB.appMockup()}
   </section>`;
 
+/* ---------- Le bloc « Suivez-nous » ---------- */
+
+/* Glyphes dessinés ici, comme ceux des magasins d'applications : les logos
+   officiels d'Instagram, de Facebook et de Google ont des conditions d'usage,
+   et ils n'auront de sens que le jour où les comptes existeront. */
+VB.SOCIAL_GLYPHS = {
+  instagram: `<svg class="social-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="5.4"></rect>
+    <circle cx="12" cy="12" r="4.1"></circle>
+    <circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"></circle></svg>`,
+  facebook: `<svg class="social-glyph" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M13.5 21v-8h2.7l.4-3.1h-3.1V7.9c0-.9.25-1.5 1.55-1.5H16.7V3.6A21 21 0 0 0 14.3 3.5
+      c-2.4 0-4 1.45-4 4.1v2.3H7.6V13h2.7v8z"></path></svg>`,
+  google: `<svg class="social-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M20 11.2A8 8 0 1 1 17.4 6"></path>
+    <path d="M20.2 4.4v4.4h-4.4"></path>
+    <path d="M12 8.6l1.35 2.74 3.02.44-2.19 2.13.52 3.01L12 15.5l-2.7 1.42.52-3.01-2.19-2.13
+      3.02-.44z" stroke-width="1.5"></path></svg>`
+};
+
+/* Même règle que les badges de magasin : lien quand l'adresse existe, tuile
+   éteinte sinon. Le texte secondaire dit ce qu'on va y chercher, pas le nom
+   du réseau répété. */
+VB.socialTile = ({ href, glyph, name, desc, soon }) => {
+  const inner = `<span class="social-tile-glyph">${glyph}</span>
+    <span class="social-tile-text">
+      <strong>${VB.esc(name)}</strong><small>${VB.esc(href ? desc : soon)}</small>
+    </span>`;
+  return href
+    ? `<a class="social-tile" href="${VB.esc(href)}" target="_blank" rel="noopener">${inner}</a>`
+    : `<span class="social-tile social-tile-soon" role="img"
+             aria-label="${VB.esc(name)} — bientôt disponible">${inner}
+         <span class="social-soon">bientôt</span></span>`;
+};
+
+VB.viewHomeSocial = () => {
+  const s = VB.SOCIAL;
+  return `
+  <section class="home-social" aria-labelledby="homeSocialTitle">
+    <div class="home-social-head">
+      <h2 class="home-social-title" id="homeSocialTitle">Suivez-nous</h2>
+      <p class="home-social-lede">Les balades du moment, l'état des chemins et les
+      nouveautés de la saison.</p>
+    </div>
+    <div class="home-social-tiles">
+      ${VB.socialTile({
+        href: s.instagram, glyph: VB.SOCIAL_GLYPHS.instagram, name: 'Instagram',
+        desc: 'Nos balades en images', soon: 'Compte à venir'
+      })}
+      ${VB.socialTile({
+        href: s.facebook, glyph: VB.SOCIAL_GLYPHS.facebook, name: 'Facebook',
+        desc: 'Horaires et actualités', soon: 'Page à venir'
+      })}
+      ${VB.socialTile({
+        href: s.google, glyph: VB.SOCIAL_GLYPHS.google, name: 'Avis Google',
+        desc: 'Nous trouver et nous noter', soon: 'Fiche à venir'
+      })}
+    </div>
+    ${s.instagram || s.facebook || s.google ? '' : `
+      <p class="home-social-note">Nos comptes ouvrent avant la saison. En attendant,
+      le plus simple reste le téléphone :
+      <a href="${VB.CONTACT.phoneHref}">${VB.esc(VB.CONTACT.phone)}</a>.</p>`}
+  </section>`;
+};
+
 VB.viewHome = () => {
   const account = VB.Accounts.current();
   const avail = VB.availableOn(new Date());
@@ -1230,6 +1297,8 @@ VB.viewHome = () => {
       </div>
 
       ${VB.viewHomeApp()}
+
+      ${VB.viewHomeSocial()}
 
       <p class="home-contact">
         ${VB.esc(VB.CONTACT.address)}, ${VB.esc(VB.CONTACT.postal)} ·

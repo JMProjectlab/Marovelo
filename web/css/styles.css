@@ -1489,6 +1489,100 @@ body:has(.home) .brand-mark { border-color: rgba(255, 255, 255, .4); }
   }
 }
 
+/* ---------- Le bloc « Suivez-nous » ---------- */
+
+/* Posé après le panneau teal de l'app, et volontairement clair : deux
+   panneaux sombres de suite alourdiraient le bas de page. Les tuiles
+   reprennent le langage des cartes, en plus petit — c'est un pied de page
+   enrichi, pas une troisième rangée de cartes. */
+.home-social {
+  margin-top: clamp(32px, 5vw, 56px);
+  display: grid;
+  gap: clamp(18px, 3vw, 28px);
+}
+.home-social-head { max-width: 52ch; }
+.home-social-title {
+  font: 700 clamp(22px, 2.8vw, 32px)/1.1 var(--font-display);
+  letter-spacing: -.03em;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+.home-social-lede {
+  font-size: clamp(14px, 1.6vw, 16px);
+  line-height: 1.6;
+  color: var(--ink-soft);
+  margin: 0;
+}
+.home-social-tiles {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+.home-social .social-tile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+  text-decoration: none;
+  transition: box-shadow .15s, transform .15s, background .15s;
+}
+a.social-tile:hover {
+  background: var(--surface-alt);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  transform: translateY(-2px);
+}
+.social-tile-glyph {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px; height: 44px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.social-glyph { width: 22px; height: 22px; display: block; }
+.social-tile-text { min-width: 0; }
+.social-tile-text strong {
+  display: block;
+  font: 600 16px/1.25 var(--font-display);
+  letter-spacing: -.02em;
+}
+.social-tile-text small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+/* Pas de lien, pas de survol : la tuile est éteinte et le dit, comme les
+   badges des magasins d'applications. */
+.social-tile-soon { opacity: .66; cursor: default; }
+.social-soon {
+  margin-left: auto;
+  flex: 0 0 auto;
+  font: 600 10px/1 var(--font-body);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  /* Les deux jetons se renversent ensemble d'un thème à l'autre : en clair,
+     menthe pâle sur texte teal ; en sombre, teal profond sur texte menthe.
+     Écrire la couleur du texte en dur la rendrait illisible dans l'un des
+     deux — c'est arrivé. */
+  background: var(--mint);
+  color: var(--primary);
+  border-radius: var(--radius-control);
+  padding: 5px 9px;
+}
+.home-social-note {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  margin: 0;
+}
+.home-social-note a { color: var(--ink); font-weight: 600; white-space: nowrap; }
+
 /* ---------- Comptes ---------- */
 
 .auth-wrap { max-width: 480px; margin: 0 auto; }
