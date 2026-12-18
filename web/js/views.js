@@ -395,7 +395,8 @@ VB.viewCheckout = draft => {
           ${draft.includesDelivery ? `<div class="summary-line"><span>Livraison</span><span class="amt">${VB.formatEUR(VB.BIKE.deliveryFee)}</span></div>` : ''}
           <div class="summary-total"><span>Total à payer</span><span class="amt">${VB.formatEUR(total)}</span></div>
           <p class="fine-print">Le paiement vaut acceptation des conditions générales de location.
-          En cas d'annulation à moins de ${VB.CANCELLATION.feeWindowDays} jours du départ, 50 % du montant est retenu ;
+          En cas d'annulation ${VB.CANCELLATION.feeWindowHours} heures ou moins avant l'heure de départ
+          (${option.departHour} h le jour du début), ${VB.feePercent()} % du montant est retenu ;
           une location commencée n'est pas remboursable.</p>
         </div>
       </div>
@@ -490,7 +491,7 @@ VB.viewReservationDetail = id => {
   const r = VB.reservationById(id);
   if (!r) return VB.viewReservations();
   const docs = VB.invoicesFor(r.id);
-  const showNotice = r.status !== 'cancelled' && VB.incursCancellationFee(r.start);
+  const showNotice = r.status !== 'cancelled' && VB.incursCancellationFee(VB.departureInstant(r));
 
   return `
     <button class="back-link" data-action="go-reservations">‹ Mes réservations</button>
@@ -536,8 +537,8 @@ VB.viewReservationDetail = id => {
         ${showNotice ? `
         <div class="notice notice-warning">
           <span aria-hidden="true">⚠</span>
-          <span><strong>${VB.esc(VB.cancellationNoticeTitle(r.start))}.</strong>
-          ${VB.esc(VB.cancellationNoticeBody(r.totalPrice, r.start))}</span>
+          <span><strong>${VB.esc(VB.cancellationNoticeTitle(VB.departureInstant(r)))}.</strong>
+          ${VB.esc(VB.cancellationNoticeBody(r.totalPrice, VB.departureInstant(r)))}</span>
         </div>` : ''}
 
         <div class="card">

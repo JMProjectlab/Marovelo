@@ -103,9 +103,14 @@ pratique plus. Elle est décorative, donc masquée aux lecteurs d'écran.
 
 | Moment de l'annulation | Retenu | Remboursé |
 |---|---|---|
-| Plus de 2 jours avant le départ | 0 % | 100 % |
-| 2 jours ou moins, jour du départ inclus | 50 % | 50 % |
-| Location déjà commencée | 100 % | 0 % |
+| Plus de 48 heures avant l'heure de départ | 0 % | 100 % |
+| 48 heures ou moins avant l'heure de départ | 50 % | 50 % |
+| Heure de départ passée (location commencée) | 100 % | 0 % |
+
+Le délai se compte en heures, de l'instant d'annulation à l'instant de départ :
+la date de début, à l'heure de départ de la formule (`departHour` dans
+`data.js` : 9 h demi-journée et journée, 19 h week-end, 9 h semaine), à
+l'heure de Paris.
 
 Un avoir est émis dès qu'il y a un remboursement. Aucune réservation payée ne
 peut être supprimée d'un clic : elle passe par l'annulation, avec sa

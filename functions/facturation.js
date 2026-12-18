@@ -105,8 +105,8 @@ function lignesAvoir(refund, fee) {
   if (fee > 0) {
     const montant = T.centimes(fee).toFixed(2).replace('.', ',') + ' €';
     lignes.push({
-      label: `Frais d'annulation retenus (50 %, annulation à moins de `
-        + `${T.ANNULATION.feeWindowDays} jours) : ${montant} — non remboursés`,
+      label: `Frais d'annulation retenus (${Math.round(T.ANNULATION.feeRatio * 100)} %, annulation à `
+        + `${T.ANNULATION.feeWindowHours} heures ou moins du départ) : ${montant} — non remboursés`,
       quantity: 0,
       unitPrice: 0
     });
@@ -118,40 +118,58 @@ function total(lignes) {
   return T.centimes(lignes.reduce((s, l) => s + l.unitPrice * l.quantity, 0));
 }
 
-/** Jours entiers entre aujourd'hui (heure de Paris) et le départ.
+/** Instant UTC qui correspond à « jour `cle` (AAAA-MM-JJ), `heure` h, à Paris ».
  *
- *  La date de départ est stockée en « AAAA-MM-JJ » local. On compare donc des
- *  jours calendaires parisiens, pas des instants UTC : sinon une annulation
- *  passée à 1 h du matin basculerait de palier.
+ *  Le décalage de Paris change deux fois par an (UTC+1 l'hiver, UTC+2 l'été).
+ *  On part de l'heure lue comme si elle était UTC, on mesure le décalage de
+ *  Paris à cet instant, et on le retranche. Les heures de départ (9 h, 19 h)
+ *  ne tombent jamais dans le trou du changement d'heure, entre 2 h et 3 h.
  */
-function joursAvantDepart(startDay, maintenant) {
-  const aujourdhui = jourParis(maintenant);
-  const [a, m, j] = String(startDay).split('-').map(Number);
-  const depart = Date.UTC(a, m - 1, j);
-  return Math.round((depart - aujourdhui) / 86400000);
+function instantParis(cle, heure) {
+  const [a, m, j] = String(cle).split('-').map(Number);
+  const naif = Date.UTC(a, m - 1, j, heure);
+  return new Date(naif - decalageParis(new Date(naif)));
 }
 
-function jourParis(date) {
-  const parts = new Intl.DateTimeFormat('fr-FR', {
-    timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit'
+/** Décalage de Paris sur UTC, en millisecondes, à l'instant donné. */
+function decalageParis(date) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Paris', hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
   }).formatToParts(date);
   const v = type => Number(parts.find(p => p.type === type).value);
-  return Date.UTC(v('year'), v('month') - 1, v('day'));
+  const local = Date.UTC(v('year'), v('month') - 1, v('day'), v('hour'), v('minute'), v('second'));
+  return local - Math.floor(date.getTime() / 1000) * 1000;
 }
 
-/** Palier d'annulation, calculé sur l'horloge du serveur.
+/** Instant de départ d'une réservation : sa date de début, à l'heure de départ
+ *  de sa formule. La formule est relue dans la grille du serveur, jamais
+ *  prise dans une heure envoyée par le client.
+ *  @throws {Error} si la formule est inconnue. */
+function instantDepart(reservation) {
+  const payload = reservation.payload || {};
+  const f = T.formule(payload.pricingOptionId, payload.pricingLabel);
+  if (!f) throw new Error('formule inconnue : heure de départ introuvable');
+  return instantParis(reservation.startDay, f.heureDepart);
+}
+
+/** Palier d'annulation, calculé sur l'horloge du serveur, en heures.
+ *  - départ atteint ou passé : 'started' (aucun remboursement) ;
+ *  - 48 heures ou moins avant le départ : 'partial' (50 % retenus) ;
+ *  - plus de 48 heures avant : 'free'.
  *  Miroir de `VB.cancellationTier` et de `CancellationPolicy`. */
-function palierAnnulation(startDay, maintenant) {
-  const d = joursAvantDepart(startDay, maintenant);
-  if (d < 0) return 'started';
-  if (d <= T.ANNULATION.feeWindowDays) return 'partial';
+function palierAnnulation(depart, maintenant) {
+  const reste = depart.getTime() - maintenant.getTime();
+  if (reste <= 0) return 'started';
+  if (reste <= T.ANNULATION.feeWindowHours * 3600000) return 'partial';
   return 'free';
 }
 
 /** Frais retenus et montant remboursé, à partir du total de la facture
  *  déjà émise — jamais d'un montant envoyé par le client. */
-function fraisEtRemboursement(montantFacture, startDay, maintenant) {
-  const palier = palierAnnulation(startDay, maintenant);
+function fraisEtRemboursement(montantFacture, depart, maintenant) {
+  const palier = palierAnnulation(depart, maintenant);
   const ratio = palier === 'started' ? 1 : palier === 'partial' ? T.ANNULATION.feeRatio : 0;
   const fee = T.centimes(montantFacture * ratio);
   return { palier, fee, refund: T.centimes(montantFacture - fee) };
@@ -159,5 +177,5 @@ function fraisEtRemboursement(montantFacture, startDay, maintenant) {
 
 module.exports = {
   libellePaiement, referencePaiement, lignesFacture, lignesAvoir, total,
-  palierAnnulation, fraisEtRemboursement, joursAvantDepart
+  palierAnnulation, fraisEtRemboursement, instantParis, instantDepart
 };

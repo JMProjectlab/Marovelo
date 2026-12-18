@@ -3,8 +3,9 @@
   "private": true,
   "description": "Tests des règles métier et des règles de sécurité Firestore de Mar'O Velo",
   "scripts": {
-    "test": "npm run test:role && npm run test:rules && npm run test:integration",
+    "test": "npm run test:role && npm run test:annulation && npm run test:rules && npm run test:integration",
     "test:role": "node --test test/role-loueur.test.js",
+    "test:annulation": "node --test test/annulation-48h.test.js",
     "test:rules": "firebase emulators:exec --only firestore --project demo-marovelo \"node --test test/firestore-rules.test.js\"",
     "test:integration": "firebase emulators:exec --only firestore --project demo-marovelo \"node --test test/emettre-facture.integration.test.js\""
   },

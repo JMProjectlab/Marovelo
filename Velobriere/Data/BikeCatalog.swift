@@ -31,10 +31,11 @@ enum BikeCatalog {
             BikeVariant(id: "lxl", size: "L / XL", colorName: "Blanc",      imageName: "BikeLXL", units: 2)
         ],
         pricingOptions: [
-            PricingOption(id: "half-day", label: "Demi-journée", schedule: "9h – 13h", billedDays: 1, price: 19),
-            PricingOption(id: "day", label: "Journée", schedule: "9h – 19h", billedDays: 1, price: 29),
-            PricingOption(id: "weekend", label: "Week-end", schedule: "Vendredi 19h au dimanche 19h", billedDays: 2, price: 59),
-            PricingOption(id: "week", label: "Semaine", schedule: "7 jours consécutifs", billedDays: 7, price: 139)
+            PricingOption(id: "half-day", label: "Demi-journée", schedule: "9h – 13h", departureHour: 9, billedDays: 1, price: 19),
+            PricingOption(id: "day", label: "Journée", schedule: "9h – 19h", departureHour: 9, billedDays: 1, price: 29),
+            PricingOption(id: "weekend", label: "Week-end", schedule: "Vendredi 19h au dimanche 19h", departureHour: 19, billedDays: 2, price: 59),
+            // La Semaine part à 9 h (décision du 12/12/2026), même si son libellé ne le dit pas.
+            PricingOption(id: "week", label: "Semaine", schedule: "7 jours consécutifs", departureHour: 9, billedDays: 7, price: 139)
         ],
         extras: [
             BikeExtra(id: "casque", label: "Casque", pricePerDay: 1),
