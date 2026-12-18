@@ -186,36 +186,96 @@ test('aucune ligne ni mention de TVA : franchise en base', () => {
 
 const MAINTENANT = new Date('2026-12-01T10:00:00Z'); // mardi 1er décembre, 11 h à Paris
 
-test('à plus de deux jours du départ, l’annulation est sans frais', () => {
-  const { fee, refund, palier } = F.fraisEtRemboursement(58, '2026-12-10', MAINTENANT);
+/** Réservation minimale : seule la date et la formule comptent pour le départ. */
+const resa = (startDay, pricingOptionId = 'day') => ({ startDay, payload: { pricingOptionId } });
+
+test('l’instant de départ est la date de début à l’heure de la formule, à Paris', () => {
+  // Hiver : Paris = UTC+1.
+  assert.equal(F.instantDepart(resa('2026-12-05', 'day')).toISOString(), '2026-12-05T08:00:00.000Z');
+  assert.equal(F.instantDepart(resa('2026-12-04', 'weekend')).toISOString(), '2026-12-04T18:00:00.000Z');
+  // Été : Paris = UTC+2.
+  assert.equal(F.instantDepart(resa('2026-07-11', 'half-day')).toISOString(), '2026-07-11T07:00:00.000Z');
+});
+
+test('l’heure de départ suit le changement d’heure', () => {
+  // Passage à l'heure d'été le dimanche 29 mars 2026, à 2 h.
+  assert.equal(F.instantParis('2026-03-28', 9).toISOString(), '2026-03-28T08:00:00.000Z');
+  assert.equal(F.instantParis('2026-03-29', 9).toISOString(), '2026-03-29T07:00:00.000Z');
+  // Retour à l'heure d'hiver le dimanche 25 octobre 2026, à 3 h.
+  assert.equal(F.instantParis('2026-10-25', 19).toISOString(), '2026-10-25T18:00:00.000Z');
+});
+
+test('une formule inconnue ne donne pas d’heure de départ', () => {
+  assert.throws(() => F.instantDepart(resa('2026-12-05', 'inconnue')), /formule inconnue/);
+});
+
+test('la formule est retrouvée par son libellé pour les anciennes réservations', () => {
+  const r = { startDay: '2026-12-05', payload: { pricingLabel: 'Week-end' } };
+  assert.equal(F.instantDepart(r).toISOString(), '2026-12-05T18:00:00.000Z');
+});
+
+test('à plus de 48 heures du départ, l’annulation est sans frais', () => {
+  const depart = F.instantDepart(resa('2026-12-10'));
+  const { fee, refund, palier } = F.fraisEtRemboursement(58, depart, MAINTENANT);
   assert.equal(palier, 'free');
   assert.equal(fee, 0);
   assert.equal(refund, 58);
 });
 
-test('à deux jours ou moins, 50 % sont retenus', () => {
-  const { fee, refund, palier } = F.fraisEtRemboursement(58, '2026-12-03', MAINTENANT);
+test('le cas qui a motivé la règle : départ samedi 9 h, annulation jeudi 8 h', () => {
+  // 49 heures avant le départ. L'ancienne règle en jours retenait 50 %.
+  const depart = F.instantDepart(resa('2026-12-05', 'day'));   // samedi 5 décembre, 9 h
+  const jeudi8h = new Date('2026-12-03T07:00:00Z');            // jeudi 3 décembre, 8 h à Paris
+  assert.equal((depart - jeudi8h) / 3600000, 49);
+  assert.equal(F.palierAnnulation(depart, jeudi8h), 'free');
+});
+
+test('à 47 heures du départ, 50 % sont retenus', () => {
+  const depart = F.instantDepart(resa('2026-12-05', 'day'));
+  const { fee, refund, palier } = F.fraisEtRemboursement(58, depart, new Date('2026-12-03T09:00:00Z'));
   assert.equal(palier, 'partial');
   assert.equal(fee, 29);
   assert.equal(refund, 29);
 });
 
-test('le jour du départ est dans la fenêtre de frais', () => {
-  assert.equal(F.palierAnnulation('2026-12-01', MAINTENANT), 'partial');
+test('à exactement 48 heures, on est dans la fenêtre de frais', () => {
+  const depart = F.instantDepart(resa('2026-12-05', 'day'));
+  assert.equal(F.palierAnnulation(depart, new Date('2026-12-03T08:00:00Z')), 'partial');
+  assert.equal(F.palierAnnulation(depart, new Date('2026-12-03T07:59:59Z')), 'free');
+});
+
+test('le jour du départ, avant l’heure : frais ; à l’heure : location commencée', () => {
+  const depart = F.instantDepart(resa('2026-12-05', 'weekend')); // 19 h à Paris
+  assert.equal(F.palierAnnulation(depart, new Date('2026-12-05T17:59:00Z')), 'partial');
+  assert.equal(F.palierAnnulation(depart, new Date('2026-12-05T18:00:00Z')), 'started');
+});
+
+test('le week-end se compte depuis 19 h : 48 heures plus tôt, c’est le mercredi 19 h', () => {
+  const depart = F.instantDepart(resa('2026-12-04', 'weekend')); // vendredi 4, 19 h
+  assert.equal(F.palierAnnulation(depart, new Date('2026-12-02T17:59:00Z')), 'free');    // mercredi 18 h 59
+  assert.equal(F.palierAnnulation(depart, new Date('2026-12-02T18:00:00Z')), 'partial'); // mercredi 19 h
 });
 
 test('une location commencée ne donne lieu à aucun remboursement', () => {
-  const { fee, refund, palier } = F.fraisEtRemboursement(58, '2026-11-28', MAINTENANT);
+  const depart = F.instantDepart(resa('2026-11-28'));
+  const { fee, refund, palier } = F.fraisEtRemboursement(58, depart, MAINTENANT);
   assert.equal(palier, 'started');
   assert.equal(fee, 58);
   assert.equal(refund, 0);
 });
 
-test('le palier se calcule en jours parisiens, pas en heures UTC', () => {
-  // 2 décembre 00h30 à Paris = 1er décembre 23h30 UTC. Un départ le 4 décembre
-  // est alors à 2 jours : dans la fenêtre de frais.
-  assert.equal(F.joursAvantDepart('2026-12-04', new Date('2026-12-01T23:30:00Z')), 2);
-  assert.equal(F.palierAnnulation('2026-12-04', new Date('2026-12-01T23:30:00Z')), 'partial');
+test('les 48 heures traversent le changement d’heure sans glisser', () => {
+  // Départ lundi 30 mars 2026, 9 h (été). 48 heures avant = samedi 28, 8 h (hiver),
+  // car la nuit du 29 n'a duré que 23 heures.
+  const depart = F.instantDepart(resa('2026-03-30', 'day'));
+  assert.equal(F.palierAnnulation(depart, new Date('2026-03-28T06:59:00Z')), 'free');    // samedi 7 h 59
+  assert.equal(F.palierAnnulation(depart, new Date('2026-03-28T07:00:00Z')), 'partial'); // samedi 8 h
+});
+
+test('le libellé de l’avoir annonce la règle en heures', () => {
+  const lignes = F.lignesAvoir(29, 29);
+  assert.match(lignes[1].label, /50 %, annulation à 48 heures ou moins du départ/);
+  assert.doesNotMatch(lignes[1].label, /jours/);
 });
 
 test('l’avoir porte le remboursement, et les frais en note hors total', () => {

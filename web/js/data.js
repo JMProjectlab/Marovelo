@@ -28,10 +28,14 @@ VB.BIKE = {
      le week-end pour deux, la semaine pour sept. `schedule` est le créneau
      annoncé au client. */
   pricingOptions: [
-    { id: 'half-day', label: 'Demi-journée', schedule: '9h – 13h', billedDays: 1, price: 19 },
-    { id: 'day', label: 'Journée', schedule: '9h – 19h', billedDays: 1, price: 29 },
-    { id: 'weekend', label: 'Week-end', schedule: 'Vendredi 19h au dimanche 19h', billedDays: 2, price: 59 },
-    { id: 'week', label: 'Semaine', schedule: '7 jours consécutifs', billedDays: 7, price: 139 }
+    /* `departHour` : heure de départ, à Paris, le jour du début. Le délai
+       d'annulation de 48 heures se compte à partir de cet instant. Miroir de
+       `heureDepart` (functions/tarifs.js) et `departureHour` (BikeCatalog.swift). */
+    { id: 'half-day', label: 'Demi-journée', schedule: '9h – 13h', departHour: 9, billedDays: 1, price: 19 },
+    { id: 'day', label: 'Journée', schedule: '9h – 19h', departHour: 9, billedDays: 1, price: 29 },
+    { id: 'weekend', label: 'Week-end', schedule: 'Vendredi 19h au dimanche 19h', departHour: 19, billedDays: 2, price: 59 },
+    // La Semaine part à 9 h (décision du 12/12/2026), même si son libellé ne le dit pas.
+    { id: 'week', label: 'Semaine', schedule: '7 jours consécutifs', departHour: 9, billedDays: 7, price: 139 }
   ],
   /* Options facturées par vélo et par jour de location. L'antivol, lui, est
      inclus et n'apparaît donc pas ici. */
@@ -215,9 +219,11 @@ Le locataire est responsable du vélo et des accessoires pendant toute la durée
 [À COMPLÉTER : préciser ce qui reste à la charge du locataire et si sa propre responsabilité civile est requise.]` },
       { heading: '8. Annulation et rétractation', body:
 `Conditions appliquées par l'application :
-• annulation à plus de 2 jours du départ : remboursement intégral ;
-• annulation à 2 jours ou moins du départ, jour du départ inclus : 50 % du montant sont retenus ;
-• location déjà commencée : aucun remboursement.
+• annulation plus de 48 heures avant l'heure de départ : remboursement intégral ;
+• annulation 48 heures ou moins avant l'heure de départ : 50 % du montant sont retenus ;
+• après l'heure de départ, la location est commencée : aucun remboursement.
+
+Heure de départ : 9 h pour la demi-journée et la journée, 19 h pour le week-end, 9 h pour la semaine.
 
 Le remboursement est effectué sur le moyen de paiement d'origine et donne lieu à l'émission d'un avoir.
 

@@ -47,7 +47,7 @@ struct ReservationDetailView: View {
 
                 if reservation.status == .cancelled {
                     cancelledCard(reservation)
-                } else if CancellationPolicy.incursFee(startDate: reservation.startDate) {
+                } else if CancellationPolicy.incursFee(departure: CancellationPolicy.departure(for: reservation)) {
                     feeWarningCard(reservation)
                 }
 
@@ -69,7 +69,7 @@ struct ReservationDetailView: View {
             }
             Button("Conserver ma réservation", role: .cancel) {}
         } message: {
-            Text(CancellationPolicy.warningMessage(amount: reservation.totalPrice, startDate: reservation.startDate))
+            Text(CancellationPolicy.warningMessage(amount: reservation.totalPrice, departure: CancellationPolicy.departure(for: reservation)))
         }
         .alert("Réservation annulée", isPresented: Binding(
             get: { cancellationResultMessage != nil },
@@ -122,10 +122,10 @@ struct ReservationDetailView: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(Theme.Colors.warning)
             VStack(alignment: .leading, spacing: 4) {
-                Text(CancellationPolicy.noticeTitle(startDate: reservation.startDate))
+                Text(CancellationPolicy.noticeTitle(departure: CancellationPolicy.departure(for: reservation)))
                     .font(Theme.Fonts.body(13, weight: .semibold))
                     .foregroundStyle(Theme.Colors.ink)
-                Text(CancellationPolicy.noticeBody(amount: reservation.totalPrice, startDate: reservation.startDate))
+                Text(CancellationPolicy.noticeBody(amount: reservation.totalPrice, departure: CancellationPolicy.departure(for: reservation)))
                     .font(Theme.Fonts.body(12))
                     .foregroundStyle(Theme.Colors.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -219,8 +219,8 @@ struct ReservationDetailView: View {
 
     private func cancel(_ reservation: Reservation) {
         isCancelling = true
-        let fee = CancellationPolicy.fee(amount: reservation.totalPrice, startDate: reservation.startDate)
-        let refund = CancellationPolicy.refund(amount: reservation.totalPrice, startDate: reservation.startDate)
+        let fee = CancellationPolicy.fee(amount: reservation.totalPrice, departure: CancellationPolicy.departure(for: reservation))
+        let refund = CancellationPolicy.refund(amount: reservation.totalPrice, departure: CancellationPolicy.departure(for: reservation))
 
         Task {
             var creditNoteNumber: String?

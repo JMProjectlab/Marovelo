@@ -2,9 +2,15 @@ import Foundation
 
 /// Conditions d'annulation appliquées par Mar'O Velo.
 ///
-/// - Plus de 2 jours avant le départ : remboursement intégral.
-/// - De 2 jours à la veille incluse, et le jour du départ : 50 % retenus.
-/// - Location déjà commencée : aucun remboursement.
+/// Les délais se comptent en HEURES jusqu'à l'instant de départ : la date de
+/// début, à l'heure de départ de la formule (`PricingOption.departureHour`),
+/// à l'heure de Paris.
+/// - Plus de 48 heures avant le départ : remboursement intégral.
+/// - 48 heures ou moins avant le départ : 50 % retenus.
+/// - Heure de départ atteinte : location commencée, aucun remboursement.
+///
+/// Miroir de `functions/facturation.js` (qui fait foi pour l'avoir) et de
+/// `web/js/domain.js`.
 enum CancellationPolicy {
 
     enum Tier {
@@ -24,79 +30,110 @@ enum CancellationPolicy {
         }
     }
 
-    /// Nombre de jours avant le départ à partir duquel les frais s'appliquent.
-    static let feeWindowDays = 2
+    /// Nombre d'heures avant le départ à partir duquel les frais s'appliquent.
+    static let feeWindowHours = 48
 
-    /// Jours pleins restants avant le début de la location (négatif si déjà commencée).
-    static func daysUntilStart(_ startDate: Date, from now: Date = .now) -> Int {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: now)
-        let start = calendar.startOfDay(for: startDate)
-        return calendar.dateComponents([.day], from: today, to: start).day ?? 0
+    private static let paris = TimeZone(identifier: "Europe/Paris")!
+
+    /// Heure de départ de la formule d'une réservation, retrouvée par
+    /// identifiant puis par libellé. Formule inconnue : 9 h, l'heure
+    /// d'ouverture — le serveur, lui, refuse d'émettre l'avoir sans formule.
+    static func departureHour(for reservation: Reservation) -> Int {
+        let options = BikeCatalog.eActv100.pricingOptions
+        let option = options.first(where: { $0.id == reservation.pricingOptionId })
+            ?? options.first(where: { $0.label == reservation.pricingLabel })
+        return option?.departureHour ?? 9
+    }
+
+    /// Instant de départ : le jour calendaire de `startDate`, à `hour` h, à Paris.
+    static func departure(startDate: Date, hour: Int) -> Date {
+        let day = Calendar.current.dateComponents([.year, .month, .day], from: startDate)
+        var parisCalendar = Calendar(identifier: .gregorian)
+        parisCalendar.timeZone = paris
+        var components = DateComponents()
+        components.year = day.year
+        components.month = day.month
+        components.day = day.day
+        components.hour = hour
+        return parisCalendar.date(from: components) ?? startDate
+    }
+
+    static func departure(for reservation: Reservation) -> Date {
+        departure(startDate: reservation.startDate, hour: departureHour(for: reservation))
+    }
+
+    /// « samedi 5 décembre à 9 h », à l'heure de Paris.
+    static func formatted(departure: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "fr_FR")
+        formatter.timeZone = paris
+        formatter.dateFormat = "EEEE d MMMM"
+        var parisCalendar = Calendar(identifier: .gregorian)
+        parisCalendar.timeZone = paris
+        let hour = parisCalendar.component(.hour, from: departure)
+        return "\(formatter.string(from: departure)) à \(hour) h"
     }
 
     /// La location a-t-elle déjà commencé ?
-    static func hasStarted(_ startDate: Date, from now: Date = .now) -> Bool {
-        daysUntilStart(startDate, from: now) < 0
+    static func hasStarted(departure: Date, from now: Date = .now) -> Bool {
+        departure <= now
     }
 
-    static func tier(startDate: Date, from now: Date = .now) -> Tier {
-        let days = daysUntilStart(startDate, from: now)
-        if days < 0 { return .started }
-        if days <= feeWindowDays { return .partial }
+    static func tier(departure: Date, from now: Date = .now) -> Tier {
+        let remaining = departure.timeIntervalSince(now)
+        if remaining <= 0 { return .started }
+        if remaining <= TimeInterval(feeWindowHours * 3600) { return .partial }
         return .free
     }
 
     /// L'annulation entraîne-t-elle une retenue ?
-    static func incursFee(startDate: Date, from now: Date = .now) -> Bool {
-        tier(startDate: startDate, from: now) != .free
+    static func incursFee(departure: Date, from now: Date = .now) -> Bool {
+        tier(departure: departure, from: now) != .free
     }
 
     /// Montant retenu par Mar'O Velo en cas d'annulation.
-    static func fee(amount: Double, startDate: Date, from now: Date = .now) -> Double {
-        (amount * tier(startDate: startDate, from: now).feeRatio).roundedToCents
+    static func fee(amount: Double, departure: Date, from now: Date = .now) -> Double {
+        (amount * tier(departure: departure, from: now).feeRatio).roundedToCents
     }
 
     /// Montant remboursé au client.
-    static func refund(amount: Double, startDate: Date, from now: Date = .now) -> Double {
-        (amount - fee(amount: amount, startDate: startDate, from: now)).roundedToCents
+    static func refund(amount: Double, departure: Date, from now: Date = .now) -> Double {
+        (amount - fee(amount: amount, departure: departure, from: now)).roundedToCents
     }
 
     /// Bandeau affiché dans le détail d'une réservation encore active.
-    static func noticeTitle(startDate: Date, from now: Date = .now) -> String {
-        let days = daysUntilStart(startDate, from: now)
-        switch tier(startDate: startDate, from: now) {
+    static func noticeTitle(departure: Date, from now: Date = .now) -> String {
+        switch tier(departure: departure, from: now) {
         case .started: return "Location en cours"
-        case .partial: return days <= 0 ? "Votre location débute aujourd'hui" : "Départ dans \(days) jour\(days > 1 ? "s" : "")"
-        case .free: return "Départ dans \(days) jours"
+        case .partial: return "Départ dans moins de \(feeWindowHours) heures"
+        case .free: return "Départ \(formatted(departure: departure))"
         }
     }
 
-    static func noticeBody(amount: Double, startDate: Date, from now: Date = .now) -> String {
-        switch tier(startDate: startDate, from: now) {
+    static func noticeBody(amount: Double, departure: Date, from now: Date = .now) -> String {
+        switch tier(departure: departure, from: now) {
         case .started:
             return "La location a commencé : elle ne peut plus être remboursée. Une annulation ne donnera lieu à aucun remboursement."
         case .partial:
-            return "Vous êtes dans la période de frais d'annulation : toute annulation entraîne une retenue de 50 %, soit \(fee(amount: amount, startDate: startDate, from: now).eur)."
+            return "Votre location débute \(formatted(departure: departure)). Vous êtes dans la période de frais d'annulation : toute annulation entraîne une retenue de 50 %, soit \(fee(amount: amount, departure: departure, from: now).eur)."
         case .free:
             return "L'annulation est encore sans frais."
         }
     }
 
     /// Phrase affichée dans la boîte de dialogue de confirmation.
-    static func warningMessage(amount: Double, startDate: Date, from now: Date = .now) -> String {
-        let days = daysUntilStart(startDate, from: now)
-        let feeAmount = fee(amount: amount, startDate: startDate, from: now)
-        let refundAmount = refund(amount: amount, startDate: startDate, from: now)
+    static func warningMessage(amount: Double, departure: Date, from now: Date = .now) -> String {
+        let feeAmount = fee(amount: amount, departure: departure, from: now)
+        let refundAmount = refund(amount: amount, departure: departure, from: now)
+        let when = formatted(departure: departure)
 
-        switch tier(startDate: startDate, from: now) {
+        switch tier(departure: departure, from: now) {
         case .started:
             return "Votre location a déjà commencé : elle ne peut pas être remboursée. En confirmant, la réservation sera annulée et aucun remboursement ne sera effectué (\(amount.eur) restent dus)."
         case .partial:
-            let delay = days <= 0 ? "Votre location débute aujourd'hui" : "Votre location débute dans \(days) jour\(days > 1 ? "s" : "")"
-            return "\(delay). À moins de \(feeWindowDays) jours du départ, des frais d'annulation de 50 % s'appliquent : \(feeAmount.eur) seront retenus et \(refundAmount.eur) vous seront remboursés."
+            return "Votre location débute \(when). À \(feeWindowHours) heures ou moins du départ, des frais d'annulation de 50 % s'appliquent : \(feeAmount.eur) seront retenus et \(refundAmount.eur) vous seront remboursés."
         case .free:
-            return "Votre location débute dans \(days) jours. L'annulation est sans frais : vous serez remboursé de \(amount.eur)."
+            return "Votre location débute \(when). L'annulation est sans frais : vous serez remboursé de \(amount.eur)."
         }
     }
 
