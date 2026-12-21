@@ -399,44 +399,91 @@ VB.Remote = {
     if (!uid) throw new Error('Vous devez être connecté pour réserver.');
 
     const jours = VB.Remote.daysBetween(reservation.start, reservation.end);
-    const availabilityRef = mods.doc(db, 'availability', reservation.variantId);
     const reservationRef = mods.doc(db, 'reservations', reservation.id);
 
+    /* Les ressources rares de cette réservation : les vélos, et chaque
+       accessoire dont le parc n'a pas de quoi servir tout le monde. Un
+       panier n'y figure pas — il y en a toujours assez. */
+    const ressources = (reservation.ressources && reservation.ressources.length)
+      ? reservation.ressources
+      : [{ id: reservation.variantId, quantity: reservation.quantity }];
+
+    const refs = ressources.map(r => ({
+      ...r,
+      ref: mods.doc(db, 'availability', r.id)
+    }));
+
     await mods.runTransaction(db, async tx => {
-      const snap = await tx.get(availabilityRef);
-      if (!snap.exists()) {
-        throw new Error("Ce vélo n'est pas configuré. Contactez le loueur.");
-      }
-      const data = snap.data();
-      const units = Number(data.units) || 0;
-      const days = { ...(data.days || {}) };
+      /* Firestore impose toutes les lectures avant la première écriture :
+         on relit donc l'ensemble des compteurs, puis on vérifie, puis on
+         écrit. C'est cette relecture dans la transaction qui rend la
+         double réservation impossible — si quelqu'un a réservé
+         entre-temps, Firestore rejoue tout avec les valeurs à jour.
 
-      for (const jour of jours) {
-        const pris = Number(days[jour]) || 0;
-        if (pris + reservation.quantity > units) {
-          const reste = Math.max(0, units - pris);
-          const prec = VB.hasSizeChoice() ? ' de cette taille' : '';
-          throw new Error(
-            reste <= 0
-              ? `Plus aucun vélo${prec} n'est disponible sur la période choisie.`
-              : `Il ne reste que ${reste} vélo${reste > 1 ? 's' : ''}${prec} `
-                + `le ${VB.Remote.formatDay(jour)}.`
-          );
+         Et c'est bien UNE transaction pour toutes les ressources : si le
+         vélo passe mais que le siège manque, rien n'est écrit. Une
+         réservation à moitié faite serait pire qu'un refus. */
+      const lus = [];
+      for (const r of refs) lus.push({ ...r, snap: await tx.get(r.ref) });
+
+      for (const r of lus) {
+        if (!r.snap.exists()) {
+          throw new Error(VB.Remote.libelleRessource(r.id)
+            + " n'est pas configuré. Contactez le loueur.");
         }
-        days[jour] = pris + reservation.quantity;
+        const data = r.snap.data();
+        const units = Number(data.units) || 0;
+        r.days = { ...(data.days || {}) };
+
+        for (const jour of jours) {
+          const pris = Number(r.days[jour]) || 0;
+          if (pris + r.quantity > units) {
+            throw new Error(VB.Remote.messageManque(r.id, Math.max(0, units - pris), jour));
+          }
+          r.days[jour] = pris + r.quantity;
+        }
       }
 
-      tx.update(availabilityRef, { days });
+      for (const r of lus) tx.update(r.ref, { days: r.days });
+
       tx.set(reservationRef, {
         uid,
         variantId: reservation.variantId,
         startDay: jours[0],
         endDay: jours[jours.length - 1],
         quantity: reservation.quantity,
+        // Ce que la réservation immobilise, figé par les règles au même
+        // titre que les dates : sans cela, on pourrait s'ajouter un siège
+        // après coup sans repasser par le compteur.
+        ressources: ressources.map(r => `${r.id}:${r.quantity}`),
         status: reservation.status,
         payload: JSON.stringify(reservation)
       });
     });
+  },
+
+  /** Le nom d'une ressource tel qu'on le dit au client. */
+  libelleRessource(id) {
+    const a = VB.accessoireById && VB.accessoireById(id);
+    if (a) return a.label;
+    return 'Ce vélo';
+  },
+
+  /** Le message de refus, qui doit nommer ce qui manque : « plus de
+      vélos » et « plus de siège enfant » n'appellent pas la même
+      réaction du client. */
+  messageManque(id, reste, jour) {
+    const a = VB.accessoireById && VB.accessoireById(id);
+    if (a) {
+      return reste <= 0
+        ? `${a.label} n'est plus disponible sur la période choisie.`
+        : `Il ne reste que ${reste} ${a.label.toLowerCase()} le ${VB.Remote.formatDay(jour)}.`;
+    }
+    const prec = VB.hasSizeChoice() ? ' de cette taille' : '';
+    return reste <= 0
+      ? `Plus aucun vélo${prec} n'est disponible sur la période choisie.`
+      : `Il ne reste que ${reste} vélo${reste > 1 ? 's' : ''}${prec} `
+        + `le ${VB.Remote.formatDay(jour)}.`;
   },
 
   /**
@@ -455,23 +502,36 @@ VB.Remote = {
     });
   },
 
-  /** Annule une réservation et rend les vélos au stock, dans la même transaction. */
+  /** Annule une réservation et rend TOUT au stock — vélos et accessoires
+      rares — dans la même transaction. Une annulation qui ne rendrait que
+      les vélos laisserait un siège immobilisé pour toujours. */
   async cancelReservation(reservation) {
     if (!this.active) throw new Error('Synchronisation indisponible.');
 
     const jours = VB.Remote.daysBetween(reservation.start, reservation.end);
-    const availabilityRef = mods.doc(db, 'availability', reservation.variantId);
     const reservationRef = mods.doc(db, 'reservations', reservation.id);
 
+    const ressources = (reservation.ressources && reservation.ressources.length)
+      ? reservation.ressources
+      : [{ id: reservation.variantId, quantity: reservation.quantity }];
+
+    const refs = ressources.map(r => ({ ...r, ref: mods.doc(db, 'availability', r.id) }));
+
     await mods.runTransaction(db, async tx => {
-      const snap = await tx.get(availabilityRef);
-      const days = { ...((snap.exists() && snap.data().days) || {}) };
-      for (const jour of jours) {
-        // `max(0, …)` : un compteur ne descend jamais sous zéro, même si une
-        // annulation était rejouée deux fois.
-        days[jour] = Math.max(0, (Number(days[jour]) || 0) - reservation.quantity);
+      const lus = [];
+      for (const r of refs) lus.push({ ...r, snap: await tx.get(r.ref) });
+
+      for (const r of lus) {
+        r.days = { ...((r.snap.exists() && r.snap.data().days) || {}) };
+        for (const jour of jours) {
+          // `max(0, …)` : un compteur ne descend jamais sous zéro, même si
+          // une annulation était rejouée deux fois.
+          r.days[jour] = Math.max(0, (Number(r.days[jour]) || 0) - r.quantity);
+        }
       }
-      if (snap.exists()) tx.update(availabilityRef, { days });
+
+      for (const r of lus) if (r.snap.exists()) tx.update(r.ref, { days: r.days });
+
       tx.update(reservationRef, {
         status: 'cancelled',
         payload: JSON.stringify({ ...reservation, status: 'cancelled' })

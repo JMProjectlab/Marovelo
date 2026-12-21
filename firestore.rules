@@ -5,9 +5,14 @@ rules_version = '2';
 // Modèle de données
 // -----------------
 //   reservations/{id}       une réservation. Rattachée à un compte par `uid`.
-//   availability/{variantId} un seul document par taille de vélo :
-//                            { units: 2, days: { "2026-08-14": 1, ... } }
-//                            `days` compte les vélos pris ce jour-là.
+//   availability/{id}        un compteur par ressource rare — les vélos, et
+//                            chaque accessoire dont le parc n'a pas de quoi
+//                            servir tout le monde :
+//                            { units: 4, days: { "2027-07-14": 1, ... } }
+//                            `days` compte ce qui est pris ce jour-là. Les
+//                            paniers et les casques n'y figurent pas : il y en
+//                            a toujours assez, on ne compte pas ce qui ne
+//                            manque jamais.
 //   config/public            capacités et paramètres lisibles par tous.
 //   config/admins            { emails: ["…"] } — les comptes du loueur.
 //   invoices/{id}            une facture ou un avoir. ÉMIS PAR LE SERVEUR SEUL.
@@ -127,6 +132,11 @@ service cloud.firestore {
             && request.resource.data.startDay == resource.data.startDay
             && request.resource.data.endDay == resource.data.endDay
             && request.resource.data.quantity == resource.data.quantity
+            // `ressources` dit ce que la réservation immobilise : les vélos et
+            // les accessoires rares. Le figer est de même nature que figer les
+            // dates — sans cela, un client pourrait s'ajouter un siège enfant
+            // après coup sans repasser par le compteur.
+            && request.resource.data.get('ressources', []) == resource.data.get('ressources', [])
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['status', 'payload'])
             // `invoiceNumber` et `creditNoteNumber` sont posés sur la
