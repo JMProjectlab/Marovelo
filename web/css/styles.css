@@ -1636,3 +1636,60 @@ a.social-tile:hover {
   padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+
+
+/* ---------- Configurateur d'accessoires ----------
+   Un emplacement du vélo ne reçoit qu'un élément : des boutons exclusifs,
+   pas des cases à cocher. La forme dit la règle. */
+
+.cfg-hint { float: right; letter-spacing: 0; text-transform: none; font-size: 11.5px; color: var(--ink-light); }
+
+.cfg-velos { display: grid; gap: 6px; margin-bottom: 16px; }
+.cfg-velo {
+  display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 10px;
+  padding: 10px 13px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-field);
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 14px;
+}
+.cfg-velo:hover { border-color: var(--sage); }
+.cfg-velo[aria-pressed="true"] { border-color: var(--sage); background: var(--mint-soft); box-shadow: inset 0 0 0 1px var(--sage); }
+.cfg-velo-nom { font-family: var(--font-display); font-weight: 600; }
+.cfg-velo-sub { font-size: 12.5px; color: var(--ink-soft); text-align: right; }
+
+.cfg-options { display: grid; gap: 8px; margin-bottom: 18px; }
+.cfg-option {
+  display: grid; grid-template-columns: 20px 1fr auto; align-items: start; gap: 4px 12px;
+  width: 100%; padding: 12px 14px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-field);
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 14px;
+  transition: border-color .14s, background .14s;
+}
+.cfg-option:hover:not(:disabled) { border-color: var(--sage); }
+.cfg-option[aria-pressed="true"] { border-color: var(--sage); background: var(--mint-soft); box-shadow: inset 0 0 0 1px var(--sage); }
+.cfg-option:disabled { cursor: not-allowed; background: transparent; border-style: dashed; }
+.cfg-option:disabled .cfg-nom { color: var(--ink-light); text-decoration: line-through; }
+.cfg-option:disabled .cfg-note { color: var(--ink-light); }
+
+.cfg-tick {
+  grid-row: span 2; width: 18px; height: 18px; margin-top: 2px;
+  border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--surface);
+  display: grid; place-items: center;
+}
+.cfg-option[aria-pressed="true"] .cfg-tick { border-color: var(--sage); background: var(--sage); }
+.cfg-option[aria-pressed="true"] .cfg-tick::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--on-primary); }
+.cfg-option:disabled .cfg-tick { border-style: dashed; }
+
+.cfg-nom { font-weight: 600; }
+.cfg-prix { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cfg-note { grid-column: 2 / -1; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+
+.cfg-alerte {
+  margin: 4px 0 14px; padding: 12px 14px;
+  border-radius: var(--radius-field);
+  background: var(--warning-surface);
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+  font-size: 13px; color: var(--ink);
+}
+.cfg-alerte strong { display: block; margin-bottom: 3px; color: var(--warning); }

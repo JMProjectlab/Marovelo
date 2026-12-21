@@ -43,6 +43,24 @@ const OPTIONS = [
    cette entrée, `taille()` ne trouverait rien et la facturation
    retomberait sur le libellé du client — qui écrirait « Taille unique »
    sur chaque facture. */
+/* Accessoires, QUATRIÈME copie du catalogue après `web/js/data.js`.
+ *
+ * Même raison que pour les formules : la facture est une pièce émise par
+ * le vendeur, et le serveur ne reprend aucun montant du client. Il
+ * recalcule depuis cette grille et n'accepte du navigateur que la liste
+ * des identifiants demandés.
+ *
+ * `parVelo` dit comment la quantité se compte. Un panier se loue par
+ * vélo, donc jours × nombre d'articles. Un porte-vélo s'attache à la
+ * réservation entière : il ne se multiplie pas par les vélos. */
+const ACCESSOIRES = [
+  { id: 'panier-avant',    label: 'Panier avant',          pricePerDay: 1, parVelo: true },
+  { id: 'panier-arriere',  label: 'Panier arrière',        pricePerDay: 1, parVelo: true },
+  { id: 'siege-yepp-maxi', label: 'Siège enfant',          pricePerDay: 4, parVelo: true },
+  { id: 'siege-qibbel',    label: 'Siège grand enfant',    pricePerDay: 4, parVelo: true },
+  { id: 'porte-velo',      label: 'Porte-vélo de voiture', pricePerDay: 2, parVelo: false }
+];
+
 const TAILLES = [
   { id: 'sm',     label: 'S / M' },
   { id: 'lxl',    label: 'L / XL' },
@@ -81,6 +99,12 @@ function option(id) {
   return OPTIONS.find(o => o.id === id) || null;
 }
 
+/** Un accessoire connu du serveur, ou `null` : un identifiant inventé par
+    le client ne devient pas une ligne de facture. */
+function accessoire(id) {
+  return ACCESSOIRES.find(a => a.id === id) || null;
+}
+
 function taille(id) {
   return TAILLES.find(t => t.id === id) || null;
 }
@@ -88,6 +112,6 @@ function taille(id) {
 const centimes = n => Math.round(n * 100) / 100;
 
 module.exports = {
-  FORMULES, OPTIONS, TAILLES, VELO, LIVRAISON, ANNULATION, MENTION_TVA,
-  formule, option, taille, centimes
+  FORMULES, OPTIONS, ACCESSOIRES, TAILLES, VELO, LIVRAISON, ANNULATION, MENTION_TVA,
+  formule, option, accessoire, taille, centimes
 };
