@@ -25,10 +25,27 @@ VB.formatEUR = n => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EU
 VB.round2 = n => Math.round(n * 100) / 100;
 
 /* ---------- Disponibilité ----------
-   Le stock est suivi PAR TAILLE : réserver un S/M ne réduit pas celui des L/XL.
-   `variantId` omis = toutes tailles confondues (vue d'ensemble). */
+   Le stock est suivi PAR VARIANTE : avec plusieurs tailles, réserver l'une ne
+   réduit pas le stock de l'autre. `variantId` omis = toutes variantes
+   confondues (vue d'ensemble).
+
+   Depuis décembre 2026 le parc n'a qu'une variante, donc un seul compteur. */
 
 VB.variantById = id => VB.BIKE.variants.find(v => v.id === id) || VB.BIKE.variants[0];
+
+/* Y a-t-il une taille à choisir ? Tant que le parc est homogène, l'interface
+   n'en parle pas du tout : ni sélecteur, ni ligne « Taille » dans les résumés,
+   ni mention dans les récapitulatifs. Faire entrer une deuxième taille dans
+   `VB.BIKE.variants` suffit à tout faire réapparaître — rien n'est supprimé,
+   tout est mis en veille. */
+VB.hasSizeChoice = () => VB.BIKE.variants.length > 1;
+
+/* Faut-il afficher la taille d'une réservation déjà passée ? Oui si le parc a
+   plusieurs tailles, et oui aussi pour une réservation prise AVANT que le parc
+   devienne homogène : elle porte encore « S / M » ou « L / XL », et masquer
+   cette ligne réécrirait l'histoire du client. Non dans le cas courant. */
+VB.showSizeOf = r =>
+  !!r.variantLabel && (VB.hasSizeChoice() || r.variantId !== VB.BIKE.variants[0].id);
 
 VB.unitsFor = variantId =>
   variantId ? VB.variantById(variantId).units : VB.BIKE.totalUnits;
@@ -249,9 +266,10 @@ VB.validateDraft = (draft, excludeId = null) => {
   VB.state.reservations = previous;
 
   if (quantity > available) {
+    const prec = VB.hasSizeChoice() ? ' de cette taille' : '';
     return available <= 0
-      ? "Plus aucun vélo de cette taille n'est disponible sur la période choisie."
-      : `Il ne reste que ${available} vélo${available > 1 ? 's' : ''} de cette taille `
+      ? `Plus aucun vélo${prec} n'est disponible sur la période choisie.`
+      : `Il ne reste que ${available} vélo${available > 1 ? 's' : ''}${prec} `
         + `sur la période choisie, pour ${quantity} demandé${quantity > 1 ? 's' : ''}.`;
   }
   return null;

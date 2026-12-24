@@ -42,7 +42,7 @@ VB.seedReservations = () => {
   const today = VB.startOfDay(new Date());
   return [
     {
-      id: 'seed-1', accountId: null, variantId: 'sm', variantLabel: 'S / M',
+      id: 'seed-1', accountId: null, variantId: 'unique', variantLabel: 'Taille unique',
       start: VB.addDays(today, 4), end: VB.addDays(today, 6), quantity: 2,
       pricingOptionId: 'day', pricingLabel: 'Journée', pricePerUnit: 29, includesDelivery: false,
       extras: [], deliveryFee: VB.BIKE.deliveryFee, totalPrice: 58,
@@ -55,7 +55,7 @@ VB.seedReservations = () => {
       cancelledAt: null, cancellationFee: null, refundedAmount: null, creditNoteNumber: null
     },
     {
-      id: 'seed-2', accountId: null, variantId: 'lxl', variantLabel: 'L / XL',
+      id: 'seed-2', accountId: null, variantId: 'unique', variantLabel: 'Taille unique',
       start: VB.addDays(today, 9), end: VB.addDays(today, 10), quantity: 2,
       pricingOptionId: 'week', pricingLabel: 'Semaine', pricePerUnit: 139, includesDelivery: true,
       extras: [{ id: 'casque', label: 'Casque', quantity: 14, unitPrice: 1, total: 14 }],
@@ -190,7 +190,9 @@ VB.bootstrapData = () => {
   // Réservations d'avant l'introduction des comptes : elles restent anonymes.
   VB.state.reservations.forEach(r => {
     if (r.accountId === undefined) r.accountId = null;
-    // Réservations d'avant l'introduction des tailles : rattachées à la première.
+    // Réservations d'avant l'introduction des variantes : rattachées à la première.
+    // Celles prises du temps des deux tailles gardent leur `variantId` d'origine :
+    // il ne correspond plus à aucun compteur, mais leur facture reste exacte.
     if (!r.variantId) {
       r.variantId = VB.BIKE.variants[0].id;
       r.variantLabel = VB.BIKE.variants[0].size;

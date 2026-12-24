@@ -41,15 +41,15 @@ fusion dans `main`.
   plus bas
 - **Comptes clients** : inscription, connexion, page compte, changement de mot
   de passe — voir les limites plus bas
-- Catalogue et fiche vélo, avec la grille tarifaire réelle et les photos des deux
-  tailles
-- **Deux tailles, stock indépendant** : S/M (vert sauge) et L/XL (blanc), deux
-  exemplaires chacune. Réserver un S/M ne réduit pas la disponibilité des L/XL ;
-  le calendrier, la quantité maximale et la facture suivent la taille choisie
-- Calendrier de disponibilité : chaque jour indique les vélos restants **dans la
-  taille sélectionnée** (vert disponible / sable places limitées / rouge complet)
-- Réservation : taille, dates, formule, livraison en option, quantité plafonnée à
-  la disponibilité réelle de la taille
+- Catalogue et fiche vélo, avec la grille tarifaire réelle et la photo du vélo
+- **Une seule taille, quatre exemplaires** depuis décembre 2026 : le parc est
+  homogène, un seul compteur de disponibilité (`availability/unique`), et
+  l'interface ne parle plus de taille. Le stock par variante reste codé et
+  reparaît dès qu'une deuxième entre dans `VB.BIKE` — voir `VB.hasSizeChoice`
+- Calendrier de disponibilité : chaque jour indique les vélos restants
+  (vert disponible / sable places limitées / rouge complet)
+- Réservation : dates, formule, livraison en option, quantité plafonnée à
+  la disponibilité réelle
 - Contrôles de saisie : prénom, nom (mis en majuscules), indicatif pays +
   numéro de téléphone, e-mail avec vérification du domaine, acceptation des CGL
   obligatoire
@@ -59,7 +59,7 @@ fusion dans `main`.
   fabrique des documents locaux préfixés `DEMO-` et le signale à l'écran —
   voir `SETUP-FIREBASE.md`, étape 4
 - **Vue loueur** : planning complet tous comptes confondus, chiffres du jour
-  (départs, retours, vélos dehors, disponibilités par taille) et liste à
+  (départs, retours, vélos dehors, disponibilités du jour) et liste à
   préparer le matin. N'apparaît que pour un compte listé dans `config/admins` ;
   ce sont les règles Firestore qui l'autorisent, pas le masquage du menu
 - Annulation avec politique de frais et confirmation explicite

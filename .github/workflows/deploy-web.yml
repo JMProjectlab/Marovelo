@@ -46,10 +46,42 @@ jobs:
                    web/assets/hero-briere.jpg \
                    web/assets/home/velos.jpg web/assets/home/briere.jpg \
                    web/assets/home/cyclistes.jpg \
-                   web/assets/bike-sm.jpg web/assets/bike-lxl.jpg; do
+                   web/assets/bike-crossover-e.jpg; do
             test -f "$f" || { echo "::error::Fichier manquant : $f"; exit 1; }
           done
           echo "Tous les fichiers de l'application web sont présents."
+
+      # Sans numéro de version, un navigateur qui a déjà visité le site garde
+      # l'ancien `styles.css` et l'ancien `views.js` pendant les dix minutes de
+      # `cache-control: max-age=600` que pose GitHub Pages — et rien dans
+      # `index.html` ne lui dit qu'ils ont changé. Résultat : une mise en ligne
+      # qui n'apparaît pas, pour nous comme pour un client qui revient.
+      #
+      # Le tampon est posé ici, sur la copie déployée, jamais dans le dépôt :
+      # les fichiers sources gardent leurs appels nus, donc ouvrir
+      # `web/index.html` en local continue de marcher sans rien installer.
+      - name: Numéroter les scripts et la feuille de style
+        run: |
+          python3 - "$GITHUB_SHA" <<'PY'
+          import pathlib, re, sys
+
+          version = sys.argv[1][:8]
+          page = pathlib.Path('web/index.html')
+          html, posés = re.subn(
+              r'(\s(?:src|href)=")((?:css|js)/[^"?]+\.(?:css|js))(")',
+              rf'\1\2?v={version}\3',
+              page.read_text())
+
+          # Huit appels aujourd'hui : une feuille de style, sept scripts. Si le
+          # compte tombe à zéro, c'est que la forme de `index.html` a changé et
+          # que le tampon ne s'applique plus : mieux vaut que le déploiement
+          # échoue bruyamment qu'un site qui se fige à nouveau en silence.
+          if posés == 0:
+              raise SystemExit("::error::Aucun appel à numéroter dans web/index.html")
+
+          page.write_text(html)
+          print(f"{posés} appels numérotés en v={version}")
+          PY
 
       - name: Configurer Pages
         uses: actions/configure-pages@v5
