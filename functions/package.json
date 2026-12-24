@@ -8,7 +8,7 @@
   },
   "scripts": {
     "lint": "node --check index.js && node --check facturation.js && node --check numerotation.js && node --check tarifs.js",
-    "test": "node --test test/facturation.test.js",
+    "test": "node --test test/*.test.js",
     "serve": "firebase emulators:start --only functions,firestore",
     "deploy": "firebase deploy --only functions"
   },

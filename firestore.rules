@@ -10,6 +10,8 @@ rules_version = '2';
 //                            `days` compte les vélos pris ce jour-là.
 //   config/public            capacités et paramètres lisibles par tous.
 //   config/admins            { emails: ["…"] } — les comptes du loueur.
+//   mail/{id}                file d'envoi de l'extension Trigger Email.
+//                            Serveur seul — voir la règle plus bas.
 //   invoices/{id}            une facture ou un avoir. ÉMIS PAR LE SERVEUR SEUL.
 //   counters/{FA-2026}       le compteur de numérotation d'un type et d'une
 //                            année : { prefix, year, dernier }. Invisible du
@@ -187,6 +189,29 @@ service cloud.firestore {
     // Seules les Cloud Functions y touchent, dans la même transaction que
     // l'écriture de la facture.
     match /counters/{counterId} {
+      allow read, write: if false;
+    }
+
+    // ---- File d'envoi des mails ----
+    //
+    // ⚠️ FERMÉE À TOUT CLIENT, EN LECTURE COMME EN ÉCRITURE — et ce n'est pas
+    // une précaution de principe.
+    //
+    // L'extension « Trigger Email » expédie CHAQUE document créé ici, au
+    // destinataire et avec le contenu qu'il porte. Un client qui pourrait
+    // écrire dans `mail` ferait de l'adresse d'expédition de Mar'O Velo un
+    // relais ouvert : n'importe qui enverrait n'importe quoi à n'importe qui,
+    // au nom du loueur. Le domaine finirait sur liste noire, et les vraies
+    // confirmations dans les spams.
+    //
+    // Seule `emettreFacture` y dépose un message, via l'Admin SDK, qui n'est
+    // pas soumis à ces règles. En lecture aussi : un message porte l'adresse
+    // et la réservation d'un client.
+    //
+    // La règle générale en bas de fichier fermait déjà cette collection. Elle
+    // est écrite ici en clair parce qu'une règle aussi lourde de conséquences
+    // ne doit pas tenir à un attrape-tout qu'on pourrait élargir sans y penser.
+    match /mail/{mailId} {
       allow read, write: if false;
     }
 

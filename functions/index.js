@@ -45,6 +45,7 @@ const { getFirestore, Timestamp } = require('firebase-admin/firestore');
 const F = require('./facturation');
 const T = require('./tarifs');
 const { allouerNumero } = require('./numerotation');
+const { messageConfirmation } = require('./confirmation');
 
 initializeApp();
 const db = getFirestore();
@@ -183,6 +184,10 @@ exports.emettreFacture = onCall(PLAFOND, async request => {
 
   const reservationRef = db.collection('reservations').doc(reservationId);
   const factureRef = db.collection('invoices').doc(reservationId);
+  // Un seul mail de confirmation par réservation : l'identifiant le garantit.
+  // Le jour où l'acompte fera émettre deux pièces pour une même location, la
+  // confirmation partira toujours une fois, au premier encaissement.
+  const mailRef = db.collection('mail').doc(`${reservationId}-confirmation`);
 
   try {
     return await db.runTransaction(async tx => {
@@ -230,10 +235,32 @@ exports.emettreFacture = onCall(PLAFOND, async request => {
         paymentReference: F.referencePaiement(reservation.payload)
       });
 
+      // Le mail de confirmation (article L221-13), construit à partir de la
+      // facture qu'on vient d'établir. S'il ne peut pas être construit —
+      // adresse invalide, identité du vendeur incomplète —, la facture est
+      // émise QUAND MÊME : le paiement a eu lieu, il doit être facturé. Le
+      // défaut est consigné sur la réservation, où le loueur le verra, au lieu
+      // de faire échouer l'encaissement.
+      let mail = null;
+      let statutConfirmation;
+      try {
+        mail = messageConfirmation({ reservation, facture });
+        statutConfirmation = 'en file';
+      } catch (e) {
+        statutConfirmation = `non envoyée : ${e.message}`;
+        console.error('[confirmation]', reservationId, e.message);
+      }
+
       tx.set(factureRef, { ...facture, issuedAtTimestamp: Timestamp.fromDate(maintenant) });
+      if (mail) {
+        // Déposé dans la même transaction que la facture : les deux existent,
+        // ou aucun. L'extension « Trigger Email » l'expédie à sa création.
+        // `reservationId` permet au loueur de retrouver un envoi en échec.
+        tx.set(mailRef, { ...mail, reservationId, creeLe: Timestamp.fromDate(maintenant) });
+      }
       // Le lien comptable est posé par le serveur, pas par le client : c'est
       // lui qui sait quel numéro a été frappé.
-      tx.update(reservationRef, { invoiceNumber: number });
+      tx.update(reservationRef, { invoiceNumber: number, confirmation: statutConfirmation });
 
       return facture;
     });
