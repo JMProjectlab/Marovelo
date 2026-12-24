@@ -11,8 +11,12 @@
  *      chose.
  *   2. La double réservation devient impossible. La vérification du stock et
  *      son incrément se font dans UNE transaction Firestore, sur UN document
- *      par taille (`availability/{variantId}`), donc deux réservations
+ *      par variante (`availability/{variantId}`), donc deux réservations
  *      simultanées ne peuvent pas passer toutes les deux.
+ *
+ *      Depuis décembre 2026 le parc est homogène : une seule variante,
+ *      `availability/unique`, qui porte les quatre vélos. Ce document doit
+ *      exister dans Firestore, sinon toute réservation est refusée.
  *
  * Le point 2 est le seul qui compte vraiment : c'est ce que les vérifications
  * locales de `VB.validateDraft` ne pourront jamais garantir.
@@ -369,7 +373,7 @@ VB.Remote = {
     if (unsubToutesFactures) { unsubToutesFactures(); unsubToutesFactures = null; }
   },
 
-  /** Disponibilités publiques d'une taille, pour le calendrier. */
+  /** Disponibilités publiques d'une variante, pour le calendrier. */
   async availability(variantId) {
     if (!this.active) return null;
     const snap = await mods.getDoc(mods.doc(db, 'availability', variantId));
@@ -401,7 +405,7 @@ VB.Remote = {
     await mods.runTransaction(db, async tx => {
       const snap = await tx.get(availabilityRef);
       if (!snap.exists()) {
-        throw new Error("Cette taille de vélo n'est pas configurée. Contactez le loueur.");
+        throw new Error("Ce vélo n'est pas configuré. Contactez le loueur.");
       }
       const data = snap.data();
       const units = Number(data.units) || 0;
@@ -411,10 +415,11 @@ VB.Remote = {
         const pris = Number(days[jour]) || 0;
         if (pris + reservation.quantity > units) {
           const reste = Math.max(0, units - pris);
+          const prec = VB.hasSizeChoice() ? ' de cette taille' : '';
           throw new Error(
             reste <= 0
-              ? "Plus aucun vélo de cette taille n'est disponible sur la période choisie."
-              : `Il ne reste que ${reste} vélo${reste > 1 ? 's' : ''} de cette taille `
+              ? `Plus aucun vélo${prec} n'est disponible sur la période choisie.`
+              : `Il ne reste que ${reste} vélo${reste > 1 ? 's' : ''}${prec} `
                 + `le ${VB.Remote.formatDay(jour)}.`
           );
         }
