@@ -54,7 +54,7 @@ struct CheckoutView: View {
                     .disabled(isProcessing)
                 }
 
-                Text("Le paiement vaut acceptation des conditions générales de location. En cas d'annulation \(CancellationPolicy.feeWindowHours) heures ou moins avant l'heure de départ (\(CancellationPolicy.departureHour(for: reservation)) h le jour du début), 50 % du montant est retenu ; une location commencée n'est pas remboursable.")
+                Text("Le paiement vaut acceptation des conditions générales de location. En cas d'annulation \(CancellationPolicy.feeWindowHours) heures ou moins avant l'heure de départ (\(CancellationPolicy.departureHour(for: reservation)) h le jour du début), 50 % de l'acompte est retenu ; une location commencée n'est pas remboursable.")
                     .font(Theme.Fonts.body(11))
                     .foregroundStyle(Theme.Colors.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
@@ -138,13 +138,33 @@ struct CheckoutView: View {
             Divider()
 
             HStack {
-                Text("Total à payer")
-                    .font(Theme.Fonts.body(15, weight: .semibold))
+                Text("Prix total")
+                    .font(Theme.Fonts.body(14))
                     .foregroundStyle(Theme.Colors.ink)
                 Spacer()
                 Text(reservation.totalPrice.eur)
+                    .font(Theme.Fonts.body(14))
+                    .foregroundStyle(Theme.Colors.ink)
+            }
+
+            HStack {
+                Text("Acompte à régler maintenant (\(DepositPolicy.percent) %)")
+                    .font(Theme.Fonts.body(15, weight: .semibold))
+                    .foregroundStyle(Theme.Colors.ink)
+                Spacer()
+                Text(DepositPolicy.deposit(for: reservation.totalPrice).eur)
                     .font(Theme.Fonts.body(18, weight: .bold))
                     .foregroundStyle(Theme.Colors.primaryStrong)
+            }
+
+            HStack {
+                Text("Solde à la remise du vélo")
+                    .font(Theme.Fonts.body(14))
+                    .foregroundStyle(Theme.Colors.inkSoft)
+                Spacer()
+                Text(DepositPolicy.balance(for: reservation.totalPrice).eur)
+                    .font(Theme.Fonts.body(14))
+                    .foregroundStyle(Theme.Colors.inkSoft)
             }
         }
         .padding(Theme.Spacing.md)
@@ -196,7 +216,7 @@ struct CheckoutView: View {
             }
 
             PrimaryButton(
-                title: isProcessing && processingMethod == .card ? "Paiement en cours…" : "Payer \(reservation.totalPrice.eur)",
+                title: isProcessing && processingMethod == .card ? "Paiement en cours…" : "Payer l'acompte de \(DepositPolicy.deposit(for: reservation.totalPrice).eur)",
                 isDisabled: !isCardFormValid || isProcessing
             ) {
                 pay(with: .card)
@@ -224,7 +244,7 @@ struct CheckoutView: View {
         processingMethod = method
         Task {
             do {
-                let result = try await paymentService.charge(amount: reservation.totalPrice, method: method)
+                let result = try await paymentService.charge(amount: DepositPolicy.deposit(for: reservation.totalPrice), method: method)
                 isProcessing = false
                 processingMethod = nil
                 onPaid(result)

@@ -145,6 +145,7 @@ final class ReservationStore: ObservableObject {
         reservations[index].paymentMethod = result.method
         reservations[index].paymentReference = result.transactionReference
         reservations[index].paidAt = result.processedAt
+        reservations[index].depositPaid = result.amount
         reservations[index].invoiceNumber = invoiceNumber
         reservations[index].status = .confirmed
         save()

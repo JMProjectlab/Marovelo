@@ -150,6 +150,24 @@ enum CancellationPolicy {
     }
 }
 
+/// Acompte de 30 % à la réservation, solde à la remise du vélo (décision du
+/// 01/12/2026). Arrondi au centime SUPÉRIEUR, en centimes entiers : 30 % est un
+/// minimum. Miroir de `functions/acompte.js` (qui fait foi pour l'encaissement)
+/// et de `VB.depositAmount` (web).
+enum DepositPolicy {
+    static let percent = 30
+
+    static func deposit(for total: Double) -> Double {
+        let cents = Int((total * 100).rounded())
+        guard cents > 0 else { return 0 }
+        return Double((cents * percent + 99) / 100) / 100
+    }
+
+    static func balance(for total: Double) -> Double {
+        Double(Int((total * 100).rounded()) - Int((deposit(for: total) * 100).rounded())) / 100
+    }
+}
+
 extension Double {
     var roundedToCents: Double { (self * 100).rounded() / 100 }
     var eur: String { formatted(.currency(code: "EUR")) }

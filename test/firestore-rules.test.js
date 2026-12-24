@@ -26,7 +26,7 @@ const {
   initializeTestEnvironment, assertFails, assertSucceeds
 } = require('@firebase/rules-unit-testing');
 const {
-  doc, getDoc, setDoc, deleteDoc, collection, query, where, getDocs
+  doc, getDoc, setDoc, deleteDoc, collection, query, where, getDocs, updateDoc
 } = require('firebase/firestore');
 
 const LOUEUR = 'loueuse@example.com';
@@ -226,4 +226,29 @@ test("PERSONNE ne lit la file d'envoi, loueur compris", async () => {
 
 test('le calendrier est lisible sans compte', async () => {
   await assertSucceeds(getDoc(doc(visiteur(), 'availability/sm')));
+});
+
+/* ---------- Encaissements ---------- */
+
+test('PERSONNE ne se déclare payé : aucun client n’écrit un encaissement, loueur compris', async () => {
+  const paye = { uid: 'u-cliente', reservationId: 'r-cliente', statut: 'payé', montant: 41.1 };
+  await assertFails(setDoc(doc(cliente(), 'paiements/r-cliente-acompte'), paye));
+  await assertFails(setDoc(doc(loueur(), 'paiements/r-cliente-acompte'), paye));
+  await assertFails(setDoc(doc(usurpateur(), 'paiements/r-cliente-acompte'), paye));
+});
+
+test('un client lit son encaissement, pas celui d’un autre ; le loueur lit tout', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), 'paiements/r-cliente-acompte'), { uid: 'u-cliente', statut: 'payé' });
+    await setDoc(doc(ctx.firestore(), 'paiements/r-autre-acompte'), { uid: 'u-autre', statut: 'payé' });
+  });
+  await assertSucceeds(getDoc(doc(cliente(), 'paiements/r-cliente-acompte')));
+  await assertFails(getDoc(doc(cliente(), 'paiements/r-autre-acompte')));
+  await assertSucceeds(getDoc(doc(loueur(), 'paiements/r-autre-acompte')));
+  await assertFails(getDoc(doc(visiteur(), 'paiements/r-cliente-acompte')));
+});
+
+test('un client ne s’attribue ni acompte réglé ni solde', async () => {
+  await assertFails(updateDoc(doc(cliente(), 'reservations/r-cliente'), { acompteRegle: 999 }));
+  await assertFails(updateDoc(doc(cliente(), 'reservations/r-cliente'), { soldeDu: 0 }));
 });

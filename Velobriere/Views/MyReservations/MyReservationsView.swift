@@ -91,7 +91,7 @@ struct MyReservationsView: View {
             } message: {
                 if let reservation = reservationToCancel {
                     Text(CancellationPolicy.warningMessage(
-                        amount: reservation.totalPrice,
+                        amount: reservation.paidAmount,
                         departure: CancellationPolicy.departure(for: reservation)
                     ))
                 }
@@ -126,8 +126,8 @@ struct MyReservationsView: View {
     }
 
     private func cancel(_ reservation: Reservation) {
-        let fee = CancellationPolicy.fee(amount: reservation.totalPrice, departure: CancellationPolicy.departure(for: reservation))
-        let refund = CancellationPolicy.refund(amount: reservation.totalPrice, departure: CancellationPolicy.departure(for: reservation))
+        let fee = CancellationPolicy.fee(amount: reservation.paidAmount, departure: CancellationPolicy.departure(for: reservation))
+        let refund = CancellationPolicy.refund(amount: reservation.paidAmount, departure: CancellationPolicy.departure(for: reservation))
 
         Task {
             var creditNoteNumber: String?

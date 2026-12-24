@@ -88,6 +88,30 @@ VB.levelFor = (n, total) => (n <= 0 ? 'full' : n < total ? 'limited' : 'good');
 
 VB.CANCELLATION = { feeWindowHours: 48, feeRatio: 0.5 };
 
+/* ---------- Acompte ----------
+   30 % minimum à la réservation, le solde à la remise du vélo (décision du
+   01/12/2026). Arrondi au centime SUPÉRIEUR, en centimes entiers : 30 % est un
+   minimum, et 0,3 × 19 ne doit pas donner 5,699999… Miroir de
+   `functions/acompte.js` (qui fait foi pour l'encaissement) et de
+   `DepositPolicy` (iOS). Le calcul est ici parce que le montant à payer doit
+   s'afficher avant le paiement, sans aller-retour réseau. */
+
+VB.DEPOSIT = { percent: 30 };
+
+VB.depositAmount = total => {
+  const c = Math.round(total * 100);
+  return c > 0 ? Math.ceil((c * VB.DEPOSIT.percent) / 100) / 100 : 0;
+};
+
+VB.depositSplit = total => {
+  const deposit = VB.depositAmount(total);
+  return { total: VB.round2(total), deposit, balance: (Math.round(total * 100) - Math.round(deposit * 100)) / 100 };
+};
+
+/* Ce que le client a réellement payé, donc ce qu'une annulation peut lui
+   rendre : l'acompte. Une réservation d'avant l'acompte a été payée en entier. */
+VB.paidAmount = r => (typeof r.depositPaid === 'number' ? r.depositPaid : r.totalPrice);
+
 /* Décalage de Paris sur UTC, en millisecondes, à l'instant donné. Le calcul se
    fait à l'heure de Paris quel que soit le fuseau du navigateur : la location
    commence à Saint-Lyphard. */
@@ -361,6 +385,16 @@ VB.invoiceLines = reservation => {
   return lines;
 };
 
+/** Lignes de la facture d'acompte. Miroir de `lignesFactureAcompte`
+    (functions/acompte.js). */
+VB.depositInvoiceLines = reservation => {
+  const d = VB.depositSplit(VB.invoiceTotal({ lines: VB.invoiceLines(reservation) }));
+  return [
+    { label: `Acompte de ${VB.DEPOSIT.percent} % à la réservation — location ${reservation.pricingLabel}`, quantity: 1, unitPrice: d.deposit },
+    { label: `Prix total de la location : ${VB.formatEUR(d.total)}. Solde de ${VB.formatEUR(d.balance)} à régler à la remise du vélo.`, quantity: 0, unitPrice: 0 }
+  ];
+};
+
 VB.invoiceTotal = inv => VB.round2(inv.lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0));
 
 VB.invoicesFor = reservationId =>
@@ -391,7 +425,10 @@ VB.issueInvoice = async (reservation, method) => {
     reservationId: reservation.id,
     customerName: `${reservation.firstName} ${reservation.lastName}`,
     customerEmail: reservation.email,
-    lines: VB.invoiceLines(reservation),
+    // Facture d'acompte, comme celle du serveur : la somme encaissée, et en
+    // note hors total le prix complet et le solde.
+    part: 'acompte',
+    lines: VB.depositInvoiceLines(reservation),
     relatedInvoiceNumber: null,
     paymentMethodLabel: method === 'applePay' ? 'Apple Pay' : 'Carte bancaire',
     // Pointeur vers l'encaissement, jamais un montant : l'app n'enregistre pas
