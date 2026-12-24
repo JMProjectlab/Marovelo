@@ -34,12 +34,22 @@ const OPTIONS = [
   { id: 'panier', label: 'Panier', pricePerDay: 1 }
 ];
 
+/* Les deux tailles d'avant décembre 2026 restent listées : les
+   réservations prises à cette époque doivent continuer de porter leur
+   taille sur leur facture et sur leur avoir.
+
+   `unique` y figure avec un libellé vide, et ce n'est pas un oubli :
+   le parc n'a plus qu'une taille, donc il n'y a rien à mentionner. Sans
+   cette entrée, `taille()` ne trouverait rien et la facturation
+   retomberait sur le libellé du client — qui écrirait « Taille unique »
+   sur chaque facture. */
 const TAILLES = [
-  { id: 'sm',  label: 'S / M' },
-  { id: 'lxl', label: 'L / XL' }
+  { id: 'sm',     label: 'S / M' },
+  { id: 'lxl',    label: 'L / XL' },
+  { id: 'unique', label: '' }
 ];
 
-const VELO = { name: 'E-ACTV 100 LF C2' };
+const VELO = { name: 'Nakamura Crossover E' };
 
 const LIVRAISON = { label: 'Livraison à domicile', fee: 15 };
 
