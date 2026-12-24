@@ -13,6 +13,7 @@ rules_version = '2';
 //   mail/{id}                file d'envoi de l'extension Trigger Email.
 //                            Serveur seul — voir la règle plus bas.
 //   invoices/{id}            une facture ou un avoir. ÉMIS PAR LE SERVEUR SEUL.
+//   paiements/{id}           un encaissement (l'acompte). ÉCRIT PAR LE SERVEUR SEUL.
 //   counters/{FA-2026}       le compteur de numérotation d'un type et d'une
 //                            année : { prefix, year, dernier }. Invisible du
 //                            client, dans les deux sens.
@@ -176,6 +177,23 @@ service cloud.firestore {
 
       // Une pièce comptable ne se crée pas, ne se modifie pas et ne s'efface
       // pas depuis un navigateur. Une erreur se corrige par un avoir.
+      allow create, update, delete: if false;
+    }
+
+    // ---- Encaissements ----
+    //
+    // `paiements/{reservationId}-acompte` : l'encaissement de l'acompte, tel
+    // que le serveur l'a créé chez le fournisseur et relu. C'est sur lui que
+    // `emettreFacture` vérifie que l'acompte est réglé avant de facturer.
+    //
+    // Écriture : JAMAIS par un client. Un client qui pourrait écrire ici se
+    // déclarerait payé. Seules `creerPaiementAcompte` et `emettreFacture`
+    // l'écrivent, via l'Admin SDK.
+    //
+    // Lecture : son client et le loueur — le loueur y retrouve la référence
+    // de transaction à rapprocher du relevé SumUp.
+    match /paiements/{paiementId} {
+      allow read: if proprietaire(resource.data.uid) || estLoueur();
       allow create, update, delete: if false;
     }
 

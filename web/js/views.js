@@ -339,12 +339,13 @@ VB.viewCheckout = draft => {
   const option = VB.currentOption(draft);
   const base = VB.round2(option.price * draft.quantity);
   const total = VB.computeTotal(draft);
+  const split = VB.depositSplit(total);
 
   return `
     <button class="back-link" data-action="back-to-booking">‹ Modifier ma réservation</button>
     <div class="page-head">
       <h1>Paiement</h1>
-      <p class="lede">Dernière étape : réglez votre location pour la confirmer.</p>
+      <p class="lede">Dernière étape : réglez l'acompte de ${VB.DEPOSIT.percent} % pour confirmer votre location. Le solde se règle à la remise du vélo.</p>
     </div>
 
     <div class="split">
@@ -378,7 +379,7 @@ VB.viewCheckout = draft => {
             </div>
           </div>
           <button class="btn btn-primary btn-block" id="payCardBtn" style="margin-top:16px;" data-pay="card" disabled>
-            Payer ${VB.formatEUR(total)}
+            Payer l'acompte de ${VB.formatEUR(split.deposit)}
           </button>
           <p class="fine-print">Aucune donnée de carte n'est transmise ni conservée : ce formulaire est une maquette.
           En production, la saisie doit être confiée au SDK du prestataire de paiement.</p>
@@ -393,10 +394,12 @@ VB.viewCheckout = draft => {
           <div class="summary-line"><span>${VB.esc(option.label)} × ${draft.quantity}</span><span class="amt">${VB.formatEUR(base)}</span></div>
           ${VB.renderExtraLines(draft)}
           ${draft.includesDelivery ? `<div class="summary-line"><span>Livraison</span><span class="amt">${VB.formatEUR(VB.BIKE.deliveryFee)}</span></div>` : ''}
-          <div class="summary-total"><span>Total à payer</span><span class="amt">${VB.formatEUR(total)}</span></div>
+          <div class="summary-line"><span><strong>Prix total</strong></span><span class="amt"><strong>${VB.formatEUR(total)}</strong></span></div>
+          <div class="summary-total"><span>Acompte à payer (${VB.DEPOSIT.percent} %)</span><span class="amt">${VB.formatEUR(split.deposit)}</span></div>
+          <div class="summary-line"><span>Solde à régler à la remise du vélo</span><span class="amt">${VB.formatEUR(split.balance)}</span></div>
           <p class="fine-print">Le paiement vaut acceptation des conditions générales de location.
           En cas d'annulation ${VB.CANCELLATION.feeWindowHours} heures ou moins avant l'heure de départ
-          (${option.departHour} h le jour du début), ${VB.feePercent()} % du montant est retenu ;
+          (${option.departHour} h le jour du début), ${VB.feePercent()} % de l'acompte est retenu ;
           une location commencée n'est pas remboursable.</p>
         </div>
       </div>
@@ -412,6 +415,7 @@ VB.viewConfirmation = (reservation, invoice) => `
     <h1>Réservation confirmée</h1>
     <p>${VB.esc(VB.BIKE.name)} · du ${VB.formatLong(reservation.start)} au ${VB.formatLong(reservation.end)}</p>
     <p class="amount-line">${VB.esc(reservation.pricingLabel)} · Total ${VB.formatEUR(reservation.totalPrice)}</p>
+    ${typeof reservation.depositPaid === 'number' ? `<p>Acompte réglé : <strong>${VB.formatEUR(reservation.depositPaid)}</strong> · solde de ${VB.formatEUR(reservation.balanceDue)} à régler à la remise du vélo.</p>` : ''}
     ${invoice ? `<p>Facture <strong>${VB.esc(invoice.number)}</strong> — disponible dans « Mes réservations ».</p>` : ''}
     <div class="actions">
       <button class="btn btn-primary" data-action="go-reservations">Voir mes réservations</button>
@@ -512,7 +516,11 @@ VB.viewReservationDetail = id => {
           <div class="detail-row"><span class="k">Vélos</span><span class="v">${r.quantity}</span></div>
           ${(r.extras || []).map(x => `<div class="detail-row"><span class="k">${VB.esc(x.label)}</span><span class="v">× ${x.quantity}</span></div>`).join('')}
           ${r.includesDelivery ? '<div class="detail-row"><span class="k">Livraison</span><span class="v">Incluse</span></div>' : ''}
-          <div class="summary-total"><span>Montant payé</span><span class="amt">${VB.formatEUR(r.totalPrice)}</span></div>
+          ${typeof r.depositPaid === 'number' ? `
+          <div class="detail-row"><span class="k">Prix total</span><span class="v">${VB.formatEUR(r.totalPrice)}</span></div>
+          <div class="summary-total"><span>Acompte payé</span><span class="amt">${VB.formatEUR(r.depositPaid)}</span></div>
+          <div class="detail-row"><span class="k">Solde à la remise du vélo</span><span class="v">${VB.formatEUR(r.balanceDue)}</span></div>` : `
+          <div class="summary-total"><span>Montant payé</span><span class="amt">${VB.formatEUR(r.totalPrice)}</span></div>`}
           ${r.paymentMethod ? `<p class="fine-print">Réglé par ${r.paymentMethod === 'applePay' ? 'Apple Pay' : 'carte bancaire'}.</p>` : ''}
         </div>
 
@@ -538,7 +546,7 @@ VB.viewReservationDetail = id => {
         <div class="notice notice-warning">
           <span aria-hidden="true">⚠</span>
           <span><strong>${VB.esc(VB.cancellationNoticeTitle(VB.departureInstant(r)))}.</strong>
-          ${VB.esc(VB.cancellationNoticeBody(r.totalPrice, VB.departureInstant(r)))}</span>
+          ${VB.esc(VB.cancellationNoticeBody(VB.paidAmount(r), VB.departureInstant(r)))}</span>
         </div>` : ''}
 
         <div class="card">
@@ -618,7 +626,7 @@ VB.viewLoueur = () => {
                   <button class="reservation-open" data-reservation="${r.id}">
                     <span class="reservation-title">${VB.esc(r.lastName || '')} ${VB.esc(r.firstName || '')}</span>
                     <span class="reservation-dates">${VB.formatShort(r.start)} → ${VB.formatShort(r.end)} · ${r.quantity} vélo${r.quantity > 1 ? 's' : ''} · taille ${VB.esc(r.variantLabel || '—')}${r.includesDelivery ? ' · livraison' : ''}</span>
-                    <span class="reservation-amount">${VB.esc(r.pricingLabel || '')} · ${VB.formatEUR(r.totalPrice)}${r.invoiceNumber ? ' · ' + VB.esc(r.invoiceNumber) : ''}</span>
+                    <span class="reservation-amount">${VB.esc(r.pricingLabel || '')} · ${VB.formatEUR(r.totalPrice)}${typeof r.depositPaid === 'number' && r.status !== 'cancelled' ? ' · solde ' + VB.formatEUR(r.balanceDue) + ' à encaisser' : ''}${r.invoiceNumber ? ' · ' + VB.esc(r.invoiceNumber) : ''}</span>
                   </button>
                   <span class="status-badge ${r.status}">${r.status === 'cancelled' ? 'Annulée' : 'Payée'}</span>
                 </div>`).join('')}

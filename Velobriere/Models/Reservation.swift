@@ -95,7 +95,17 @@ struct Reservation: Identifiable, Codable {
     var paymentMethod: PaymentMethod?
     var paymentReference: String?
     var paidAt: Date?
+    /// Acompte encaissé à la réservation. Absent sur les réservations d'avant
+    /// l'acompte, payées en entier.
+    var depositPaid: Double?
     var invoiceNumber: String?
+
+    /// Ce que le client a réellement payé, donc ce qu'une annulation peut lui
+    /// rendre : l'acompte, ou le prix complet pour une réservation d'avant.
+    var paidAmount: Double { depositPaid ?? totalPrice }
+
+    /// Solde à encaisser à la remise du vélo.
+    var balanceDue: Double { depositPaid == nil ? 0 : (totalPrice - (depositPaid ?? 0)).roundedToCents }
 
     // MARK: - Annulation
 

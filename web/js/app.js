@@ -212,7 +212,7 @@ VB.askCancel = id => {
   if (!r) return;
   VB.openDialog({
     title: 'Annuler cette réservation ?',
-    message: VB.cancellationWarning(r.totalPrice, VB.departureInstant(r)),
+    message: VB.cancellationWarning(VB.paidAmount(r), VB.departureInstant(r)),
     confirmLabel: "Confirmer l'annulation",
     cancelLabel: 'Conserver ma réservation',
     danger: true,
@@ -239,8 +239,10 @@ VB.doCancel = async id => {
   }
 
   const departure = VB.departureInstant(r);
-  const fee = VB.cancellationFee(r.totalPrice, departure);
-  const refund = VB.cancellationRefund(r.totalPrice, departure);
+  // L'annulation porte sur ce qui a été PAYÉ — l'acompte —, pas sur le prix
+  // complet : le solde n'est réglé qu'à la remise du vélo.
+  const fee = VB.cancellationFee(VB.paidAmount(r), departure);
+  const refund = VB.cancellationRefund(VB.paidAmount(r), departure);
   // Rien à rembourser (location commencée) : pas d'avoir à émettre.
   const creditNote = refund > 0 ? await VB.issueCreditNote(r, refund, fee) : null;
 
@@ -317,9 +319,11 @@ VB.pay = async method => {
   if (method === 'applePay' && applePayBtn) applePayBtn.innerHTML = '<span class="spinner"></span>';
   else if (cardBtn) cardBtn.textContent = 'Paiement en cours…';
 
-  const result = await VB.chargePayment(VB.computeTotal(VB.draft), method);
   const d = VB.draft;
   const option = VB.currentOption(d);
+  const total = VB.computeTotal(d);
+  const split = VB.depositSplit(total);
+  const enLigne = !!(VB.Remote?.active && VB.Accounts.currentId());
 
   const reservation = {
     id: 'r-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
@@ -333,34 +337,72 @@ VB.pay = async method => {
     pricingLabel: option.label, pricePerUnit: option.price,
     extras: VB.selectedExtras(d),
     includesDelivery: d.includesDelivery, deliveryFee: VB.BIKE.deliveryFee,
-    totalPrice: VB.computeTotal(d),
+    totalPrice: total,
     firstName: d.firstName.trim(), lastName: d.lastName.trim().toUpperCase(),
     countryCode: d.countryCode, phone: d.phone.trim(), email: d.email.trim(),
     notes: d.notes.trim(),
     createdAt: new Date(), acceptedTermsAt: new Date(),
-    status: 'confirmed', paymentStatus: 'paid', paymentMethod: method,
-    paymentReference: result.transactionReference, paidAt: result.processedAt,
+    status: 'confirmed', paymentStatus: 'deposit_pending', paymentMethod: method,
+    // L'acompte et le solde. Indicatifs ici : le serveur les recalcule, et ce
+    // sont ses valeurs qui reviennent de `creerPaiementAcompte`.
+    depositPaid: null, balanceDue: split.balance,
+    paymentReference: null, paidAt: null,
     invoiceNumber: null,
     cancelledAt: null, cancellationFee: null, refundedAmount: null, creditNoteNumber: null
   };
 
   reservation.accountId = VB.Accounts.currentId();
 
-  // Enregistrement. En mode Firebase, c'est la transaction qui fait autorité :
-  // elle relit le stock au moment de l'écriture, donc deux réservations
-  // simultanées ne peuvent pas passer toutes les deux. Le contrôle local
-  // ci-dessous ne sert qu'à donner un message immédiat en mode hors-ligne.
-  if (VB.Remote?.active && VB.Accounts.currentId()) {
+  // 1. Enregistrement, AVANT l'encaissement : le serveur calcule l'acompte
+  //    depuis la réservation enregistrée, et les vélos sont tenus pendant le
+  //    paiement. En mode Firebase, c'est la transaction qui fait autorité :
+  //    elle relit le stock au moment de l'écriture, donc deux réservations
+  //    simultanées ne peuvent pas passer toutes les deux.
+  if (enLigne) {
     try {
       await VB.Remote.commitReservation(reservation);
     } catch (error) {
       VB.showPaymentProblem(
         (error?.message || 'Enregistrement impossible.')
-        + " Aucune réservation n'a été enregistrée et aucune facture n'a été émise."
+        + " Aucune réservation n'a été enregistrée et rien n'a été débité."
       );
       return;
     }
-  } else {
+  }
+
+  // 2. L'acompte. Demandé au serveur, qui fixe le montant. S'il ne répond pas
+  //    (fonctions pas déployées), repli sur le paiement simulé du navigateur,
+  //    pour le même montant.
+  let encaissement = null;
+  if (enLigne) {
+    try {
+      encaissement = await VB.Remote.creerPaiementAcompte(reservation.id);
+    } catch (error) {
+      await VB.releaseUnpaid(reservation);
+      VB.showPaymentProblem(`${error.message} La réservation n'a pas été conservée et rien n'a été débité.`);
+      return;
+    }
+    if (encaissement && encaissement.statut !== 'payé') {
+      // Avec SumUp, l'encaissement revient « en attente » : c'est au widget de
+      // paiement de le régler. Ce branchement est celui de janvier ; tant
+      // qu'il n'est pas fait, on ne tient pas la réservation.
+      await VB.releaseUnpaid(reservation);
+      VB.showPaymentProblem("Le paiement en ligne n'est pas encore disponible. La réservation n'a pas été conservée et rien n'a été débité.");
+      return;
+    }
+  }
+  if (!encaissement) {
+    const result = await VB.chargePayment(split.deposit, method);
+    encaissement = { montant: split.deposit, solde: split.balance, transactionCode: result.transactionReference };
+  }
+
+  reservation.paymentStatus = 'deposit_paid';
+  reservation.depositPaid = encaissement.montant;
+  reservation.balanceDue = encaissement.solde;
+  reservation.paymentReference = encaissement.transactionCode || encaissement.checkoutId || null;
+  reservation.paidAt = new Date();
+
+  if (!enLigne) {
     // Dernier contrôle, après l'attente du paiement : c'est pendant cette
     // attente que le stock peut avoir été pris. Aucune facture n'est émise si
     // la réservation n'est pas enregistrable.
@@ -385,6 +427,18 @@ VB.pay = async method => {
     VB.Remote.updateReservation(reservation).catch(e => console.warn('[VB] Facture non synchronisée :', e));
   }
   VB.navigate({ name: 'confirmation', reservation, invoice });
+};
+
+/** Rend les vélos d'une réservation enregistrée mais pas payée. Sans cela, un
+    paiement refusé laisserait le stock pris pour rien. */
+VB.releaseUnpaid = async reservation => {
+  reservation.status = 'cancelled';
+  reservation.cancelledAt = new Date();
+  try {
+    await VB.Remote.cancelReservation(reservation);
+  } catch (e) {
+    console.warn('[VB] Réservation impayée non libérée :', e);
+  }
 };
 
 /** Affiche un refus au-dessus des boutons de paiement et les réactive. */

@@ -64,20 +64,24 @@ final class InvoiceStore: ObservableObject {
     /// Document de démonstration, fabriqué par l'appareil. Sans valeur
     /// comptable : le préfixe `DEMO-` le dit, et l'écran l'affiche.
     private func issueDemoInvoice(for reservation: Reservation, method: PaymentMethod) -> Invoice {
-        var lines: [Invoice.Line] = [
+        // Facture d'acompte, comme celle du serveur (`lignesFactureAcompte`) :
+        // la somme encaissée, et en note hors total le prix complet et le solde.
+        let deposit = DepositPolicy.deposit(for: reservation.totalPrice)
+        let balance = DepositPolicy.balance(for: reservation.totalPrice)
+        let lines: [Invoice.Line] = [
             .init(
-                id: "location",
-                label: "Location \(reservation.bikeName)\(reservation.variantLabel.map { " \($0)" } ?? "") — \(reservation.pricingLabel)",
-                quantity: reservation.quantity,
-                unitPrice: reservation.pricePerUnit
+                id: "acompte",
+                label: "Acompte de \(DepositPolicy.percent) % à la réservation — location \(reservation.pricingLabel)",
+                quantity: 1,
+                unitPrice: deposit
+            ),
+            .init(
+                id: "solde",
+                label: "Prix total de la location : \(reservation.totalPrice.eur). Solde de \(balance.eur) à régler à la remise du vélo.",
+                quantity: 0,
+                unitPrice: 0
             )
         ]
-        for extra in reservation.extras ?? [] {
-            lines.append(.init(id: extra.id, label: "\(extra.label) (par jour et par vélo)", quantity: extra.quantity, unitPrice: extra.unitPrice))
-        }
-        if reservation.includesDelivery {
-            lines.append(.init(id: "livraison", label: "Livraison à domicile", quantity: 1, unitPrice: reservation.deliveryFee))
-        }
 
         let invoice = Invoice(
             id: UUID(),

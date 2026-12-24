@@ -181,9 +181,11 @@ enum LegalContent {
                 id: "reservation",
                 heading: "2. Réservation",
                 body: """
-                Une demande effectuée dans l'application ne vaut pas confirmation. Mar'O Velo vous recontacte pour valider la disponibilité et arrêter les modalités de retrait ou de livraison.
+                Le contrat est formé au paiement de l'acompte. Un acompte de 30 % du prix total est réglé en ligne à la réservation ; le solde est réglé à la remise du vélo.
 
-                Le contrat est formé à la confirmation expresse par Mar'O Velo.
+                [À COMPLÉTER : qualification de la somme versée à la réservation — « acompte » ou « arrhes » (article L214-1 du Code de la consommation), à faire valider par un juriste. Le terme n'est pas indifférent : il fixe ce que chaque partie peut faire en cas de désistement.]
+
+                Mar'O Velo vous recontacte pour arrêter les modalités de retrait ou de livraison.
 
                 Âge minimum du locataire : [À COMPLÉTER : âge requis]
                 Pièces à présenter au retrait : [À COMPLÉTER : pièce d'identité, justificatif de domicile…]
@@ -257,9 +259,11 @@ enum LegalContent {
                 heading: "8. Annulation et rétractation",
                 body: """
                 Conditions appliquées par l'application :
-                • annulation plus de 48 heures avant l'heure de départ : remboursement intégral ;
-                • annulation 48 heures ou moins avant l'heure de départ : 50 % du montant sont retenus ;
+                • annulation plus de 48 heures avant l'heure de départ : l'acompte est remboursé intégralement, sans frais ;
+                • annulation 48 heures ou moins avant l'heure de départ : 50 % de l'acompte sont retenus ;
                 • après l'heure de départ, la location est commencée : aucun remboursement.
+
+                Aucun frais de dossier n'est retenu sur un remboursement.
 
                 Heure de départ : 9 h pour la demi-journée et la journée, 19 h pour le week-end, 9 h pour la semaine.
 

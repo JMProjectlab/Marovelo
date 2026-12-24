@@ -97,6 +97,6 @@ test('le texte annonce le jour et l’heure de départ', () => {
 
 test('les CGL affichées disent 48 heures, plus « 2 jours »', () => {
   const cgl = JSON.stringify(VB);
-  assert.match(cgl, /plus de 48 heures avant l'heure de départ : remboursement intégral/);
+  assert.match(cgl, /plus de 48 heures avant l'heure de départ : l'acompte est remboursé intégralement/);
   assert.doesNotMatch(cgl, /2 jours (ou moins )?du départ/);
 });

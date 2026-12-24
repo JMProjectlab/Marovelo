@@ -30,7 +30,8 @@ chez le client.
 
 | Fonction | Appel | Ce qu'elle garantit |
 |---|---|---|
-| `emettreFacture` | `{ reservationId, paymentMethod }` | numéro `FA-AAAA-NNNN` alloué dans une transaction Firestore, lignes recalculées depuis la grille du serveur |
+| `creerPaiementAcompte` | `{ reservationId }` | acompte de 30 % calculé depuis la grille du serveur, encaissement créé chez le fournisseur (simulation ou SumUp) et enregistré dans `paiements/` |
+| `emettreFacture` | `{ reservationId, paymentMethod }` | facture **d'acompte**, émise seulement si l'encaissement est payé et couvre l'acompte dû ; numéro `FA-AAAA-NNNN` alloué dans une transaction Firestore |
 | `emettreAvoir` | `{ reservationId }` | numéro `AV-AAAA-NNNN`, montant déduit de la facture déjà émise et de l'horloge du serveur |
 
 Les deux :
@@ -44,8 +45,9 @@ Les deux :
 3. **allouent le numéro dans la même transaction que l'écriture du document.**
    Pas de numéro consommé sans facture, pas de facture sans numéro ;
 4. **sont idempotentes.** L'identifiant du document est dérivé de la
-   réservation (`{reservationId}`, `{reservationId}-AV`). Un double clic ou un
-   réseau qui repart renvoie la facture déjà émise, sans consommer de numéro.
+   réservation et de la pièce (`{reservationId}-acompte`, `{reservationId}-AV`).
+   Un double clic ou un réseau qui repart renvoie la facture déjà émise, sans
+   consommer de numéro.
 
 Pas de TVA : Mar'O Velo est en franchise en base (article 293 B du CGI). Aucun
 taux, aucune ligne de TVA, aucun total hors taxes nulle part.
@@ -53,8 +55,12 @@ taux, aucune ligne de TVA, aucun total hors taxes nulle part.
 ## Le modèle de données ajouté
 
 ```
-invoices/{reservationId}        la facture de location
-invoices/{reservationId}-AV     l'avoir d'annulation
+paiements/{reservationId}-acompte  l'encaissement de l'acompte (serveur seul)
+invoices/{reservationId}-acompte   la facture d'acompte, à la réservation
+invoices/{reservationId}-solde     la facture du solde, à la remise — À VENIR
+invoices/{reservationId}-AV        l'avoir d'annulation
+invoices/{reservationId}           ANCIEN schéma (facture unique) : encore lu,
+                                   plus jamais écrit
 counters/FA-2026                { prefix: "FA", year: 2026, dernier: 12 }
 counters/AV-2026                { prefix: "AV", year: 2026, dernier: 3 }
 mail/{reservationId}-confirmation  le mail de confirmation — voir plus bas
@@ -128,7 +134,7 @@ cd functions && npm install
 ```bash
 cd functions
 npm run lint     # node --check sur chaque fichier
-npm test         # 28 tests : numérotation, lignes, paliers d'annulation, référence d'encaissement
+npm test         # numérotation, lignes, paliers d'annulation, acompte, encaissement à blanc, mail
 ```
 
 Avec l'émulateur, pour voir une facture naître sans toucher à la production :
@@ -144,7 +150,10 @@ firebase deploy --only firestore:rules
 firebase deploy --only functions
 ```
 
-Dans cet ordre. Les règles ferment `invoices` et `counters` : les déployer en
+Avant le premier déploiement des fonctions, créer le secret SumUp (voir
+« L'acompte de 30 % » : une valeur quelconque suffit en simulation).
+
+Dans cet ordre. Les règles ferment `invoices`, `counters` et `paiements` : les déployer en
 premier évite une fenêtre pendant laquelle les fonctions écrivent déjà alors
 que les clients pourraient encore écrire aussi.
 
@@ -178,6 +187,78 @@ la numérotation `DEMO-`.
 | `permission-denied` | la réservation appartient à un autre compte |
 | « La formule de location n'est pas reconnue » | la réservation porte une formule absente de `functions/tarifs.js` — c'est volontaire : on refuse d'émettre plutôt que de facturer au hasard |
 | Numéro encore préfixé `DEMO-` | l'appel a échoué et le client est retombé en local. Le détail est dans la console du navigateur. |
+
+## L'acompte de 30 %
+
+Décision du 01/12/2026 : 30 % minimum à la réservation, le solde à la remise du
+vélo. Le montant varie avec la commande — 5,70 € sur une demi-journée, 41,70 €
+sur une semaine, 92,10 € sur deux vélos en semaine avec casque et livraison.
+
+### Le parcours
+
+1. Le client enregistre sa réservation : les vélos sont tenus.
+2. `creerPaiementAcompte` calcule l'acompte **depuis la grille du serveur** et
+   crée l'encaissement chez le fournisseur.
+3. Le client règle. En simulation, c'est déjà fait. Avec SumUp, le client
+   règle le checkout (widget de paiement — **branchement de janvier, pas
+   encore écrit côté site**).
+4. `emettreFacture` relit l'encaissement (chez SumUp s'il est « en attente »),
+   vérifie qu'il est payé et qu'il **couvre l'acompte dû recalculé**, puis émet
+   la facture d'acompte et dépose le mail de confirmation.
+
+Sans la vérification du point 4, un client pourrait régler l'acompte d'une
+demi-journée puis changer de formule dans son `payload` et se faire facturer
+une semaine. Le test d'intégration le vérifie.
+
+L'arrondi est au **centime supérieur** : 30 % est un minimum.
+
+### Brancher SumUp, en janvier — un réglage, pas une réécriture
+
+Tout ce qui dépend de SumUp est dans `functions/paiement.js`, objet `sumup`.
+
+⚠️ **À relire contre la documentation SumUp avant le premier encaissement
+réel.** `developer.sumup.com` n'était pas joignable quand ce code a été écrit,
+et le compte ne peut pas s'ouvrir avant le SIRET : ni clé, ni bac à sable. URL,
+noms de champs et statuts viennent de la connaissance générale de l'API
+Checkouts, pas d'une lecture de la doc. Les tests à blanc vérifient notre
+contrat (montant exact, référence, en-tête, relecture), pas celui de SumUp.
+
+Les trois valeurs, **jamais dans le dépôt** :
+
+```bash
+# La clé : dans Secret Manager.
+firebase functions:secrets:set SUMUP_API_KEY
+
+# Le fournisseur et le code marchand (non secret) : dans functions/.env.kervelobriere
+PAIEMENT_FOURNISSEUR=sumup
+SUMUP_MERCHANT_CODE=<code marchand du compte>
+```
+
+Sans `PAIEMENT_FOURNISSEUR=sumup`, le paiement reste **simulé**. Réglé sur
+`sumup` mais sans code marchand ou sans clé, il est **refusé** — jamais simulé
+en silence.
+
+⚠️ `creerPaiementAcompte` et `emettreFacture` déclarent le secret
+`SUMUP_API_KEY`. **Le secret doit exister avant le premier déploiement des
+fonctions**, même en simulation : `firebase functions:secrets:set
+SUMUP_API_KEY` avec une valeur quelconque suffit tant que le fournisseur est la
+simulation.
+
+### Ce qui reste à faire, et n'est pas dans ce lot
+
+- **Le widget de paiement côté site** (SumUp Card Widget, monté sur le
+  `checkoutId`). Tant qu'il manque, un encaissement « en attente » fait
+  renoncer le site à la réservation, proprement : les vélos sont rendus.
+- **L'expiration des réservations impayées.** Avec un paiement qui n'est plus
+  instantané, une réservation peut rester tenue sans être payée si le client
+  ferme l'onglet. Il faudra la libérer après un délai.
+- **Le remboursement réel chez SumUp.** L'avoir est émis ; le virement retour
+  n'est pas déclenché par le code.
+- **La facture du solde**, à la remise du vélo (Tap to Pay), et son lien avec
+  la facture d'acompte.
+- **L'app iOS** calcule et affiche l'acompte, et le débite en simulation,
+  mais n'appelle pas `creerPaiementAcompte` : le SDK Firebase n'est pas encore
+  dans le projet Xcode.
 
 ## Le mail de confirmation
 

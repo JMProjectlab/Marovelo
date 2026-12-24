@@ -495,6 +495,33 @@ VB.Remote = {
     return this.active && !!fns && !!this.uid();
   },
 
+  /** Demande au serveur l'encaissement de l'acompte d'une réservation.
+   *
+   *  Le serveur calcule le montant depuis sa grille. En simulation, il revient
+   *  « payé ». Avec SumUp, il revient « en attente » avec un `checkoutId` que
+   *  le widget de paiement réglera — branchement de janvier.
+   *
+   *  @returns {Promise<object|null>} l'encaissement, ou `null` si le serveur
+   *           n'a pas répondu (fonctions pas déployées : repli local).
+   *  @throws  si le serveur a répondu par un refus : le client ne doit pas
+   *           alors simuler un paiement à la place.
+   */
+  async creerPaiementAcompte(reservationId) {
+    if (!this.canIssueInvoices()) return null;
+    try {
+      const appel = mods.httpsCallable(fns, 'creerPaiementAcompte');
+      const { data } = await appel({ reservationId });
+      return data || null;
+    } catch (error) {
+      const code = error?.code || '';
+      if (code === 'functions/not-found' || code === 'functions/unavailable' || code === 'functions/internal') {
+        console.warn('[VB] Acompte non préparé par le serveur :', this.messageFonction(error));
+        return null;
+      }
+      throw new Error(this.messageFonction(error));
+    }
+  },
+
   /** Demande la facture de location d'une réservation.
    *  @returns {Promise<object|null>} la facture émise, ou `null` si le serveur
    *           n'a pas répondu (l'appelant fait alors son repli local).

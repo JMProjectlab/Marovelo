@@ -69,7 +69,7 @@ struct ReservationDetailView: View {
             }
             Button("Conserver ma réservation", role: .cancel) {}
         } message: {
-            Text(CancellationPolicy.warningMessage(amount: reservation.totalPrice, departure: CancellationPolicy.departure(for: reservation)))
+            Text(CancellationPolicy.warningMessage(amount: reservation.paidAmount, departure: CancellationPolicy.departure(for: reservation)))
         }
         .alert("Réservation annulée", isPresented: Binding(
             get: { cancellationResultMessage != nil },
@@ -101,13 +101,24 @@ struct ReservationDetailView: View {
             }
             Divider()
             HStack {
-                Text("Montant payé")
+                Text(reservation.depositPaid == nil ? "Montant payé" : "Acompte payé")
                     .font(Theme.Fonts.body(15, weight: .semibold))
                     .foregroundStyle(Theme.Colors.ink)
                 Spacer()
-                Text(reservation.totalPrice.eur)
+                Text(reservation.paidAmount.eur)
                     .font(Theme.Fonts.body(17, weight: .bold))
                     .foregroundStyle(Theme.Colors.primaryStrong)
+            }
+            if reservation.depositPaid != nil {
+                HStack {
+                    Text("Solde à la remise du vélo")
+                        .font(Theme.Fonts.body(14))
+                        .foregroundStyle(Theme.Colors.inkSoft)
+                    Spacer()
+                    Text(reservation.balanceDue.eur)
+                        .font(Theme.Fonts.body(14))
+                        .foregroundStyle(Theme.Colors.inkSoft)
+                }
             }
             if let method = reservation.paymentMethod {
                 Text("Réglé par \(method.label)")
@@ -125,7 +136,7 @@ struct ReservationDetailView: View {
                 Text(CancellationPolicy.noticeTitle(departure: CancellationPolicy.departure(for: reservation)))
                     .font(Theme.Fonts.body(13, weight: .semibold))
                     .foregroundStyle(Theme.Colors.ink)
-                Text(CancellationPolicy.noticeBody(amount: reservation.totalPrice, departure: CancellationPolicy.departure(for: reservation)))
+                Text(CancellationPolicy.noticeBody(amount: reservation.paidAmount, departure: CancellationPolicy.departure(for: reservation)))
                     .font(Theme.Fonts.body(12))
                     .foregroundStyle(Theme.Colors.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -219,8 +230,8 @@ struct ReservationDetailView: View {
 
     private func cancel(_ reservation: Reservation) {
         isCancelling = true
-        let fee = CancellationPolicy.fee(amount: reservation.totalPrice, departure: CancellationPolicy.departure(for: reservation))
-        let refund = CancellationPolicy.refund(amount: reservation.totalPrice, departure: CancellationPolicy.departure(for: reservation))
+        let fee = CancellationPolicy.fee(amount: reservation.paidAmount, departure: CancellationPolicy.departure(for: reservation))
+        let refund = CancellationPolicy.refund(amount: reservation.paidAmount, departure: CancellationPolicy.departure(for: reservation))
 
         Task {
             var creditNoteNumber: String?
