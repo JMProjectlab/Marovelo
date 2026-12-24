@@ -21,15 +21,20 @@
 /** Formules de location. `billedDays` = jours facturés pour les options au
     jour (casque, panier). */
 const FORMULES = [
-  { id: 'half-day', label: 'Demi-journée', billedDays: 1, price: 19, horaire: '9h – 13h' },
-  { id: 'day',      label: 'Journée',      billedDays: 1, price: 29, horaire: '9h – 19h' },
-  { id: 'weekend',  label: 'Week-end',     billedDays: 2, price: 59, horaire: 'Vendredi 19h au dimanche 19h' },
-  { id: 'week',     label: 'Semaine',      billedDays: 7, price: 139, horaire: '7 jours consécutifs' }
+  { id: 'half-day', label: 'Demi-journée', billedDays: 1, price: 19, horaire: '9h – 13h', heureDepart: 9 },
+  { id: 'day',      label: 'Journée',      billedDays: 1, price: 29, horaire: '9h – 19h', heureDepart: 9 },
+  { id: 'weekend',  label: 'Week-end',     billedDays: 2, price: 59, horaire: 'Vendredi 19h au dimanche 19h', heureDepart: 19 },
+  // La Semaine part à 9 h, comme les autres retraits de jour (décision du
+  // 12/12/2026) — son libellé « 7 jours consécutifs » ne le dit pas.
+  { id: 'week',     label: 'Semaine',      billedDays: 7, price: 139, horaire: '7 jours consécutifs', heureDepart: 9 }
 ];
 // `horaire` est un texte d'affichage, recopié de `schedule` dans web/js/data.js.
 // Il sert au mail de confirmation : le client doit savoir quand venir chercher
-// son vélo. Ce n'est PAS une donnée de calcul — la règle d'annulation à 48 h
-// demandera une heure structurée, à part.
+// son vélo.
+// `heureDepart` est la donnée de calcul : l'heure, à Paris, où la location
+// commence le jour du départ. La règle d'annulation à 48 heures se compte à
+// partir de cet instant. Miroir de `departHour` (web/js/data.js) et de
+// `departureHour` (BikeCatalog.swift).
 
 /** Options facturées par vélo et par jour. L'antivol est inclus : il n'est pas
     une option et n'apparaît donc pas ici. */
@@ -47,9 +52,16 @@ const VELO = { name: 'E-ACTV 100 LF C2' };
 
 const LIVRAISON = { label: 'Livraison à domicile', fee: 15 };
 
-/** Fenêtre de frais d'annulation, en jours avant le départ. Miroir de
-    `VB.CANCELLATION` et de `CancellationPolicy`. */
-const ANNULATION = { feeWindowDays: 2, feeRatio: 0.5 };
+/** Fenêtre de frais d'annulation, en HEURES avant l'heure de départ. Miroir de
+    `VB.CANCELLATION` et de `CancellationPolicy`.
+
+    Décision du 01/12/2026 : « plus de 48 heures avant le départ, remboursement
+    intégral ». L'ancienne règle comptait en jours calendaires (« à plus de
+    2 jours ») et donnait un résultat faux à la marge : pour un départ le samedi
+    à 9 h, une annulation le jeudi à 8 h — 49 heures avant — tombait dans les
+    frais. On compte désormais en heures, de l'instant d'annulation à l'instant
+    de départ. */
+const ANNULATION = { feeWindowHours: 48, feeRatio: 0.5 };
 
 /** Mention obligatoire en franchise en base. Posée par la PR #24, reprise à
     l'identique : elle ne se réécrit pas ici. */

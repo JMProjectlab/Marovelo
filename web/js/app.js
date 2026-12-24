@@ -212,7 +212,7 @@ VB.askCancel = id => {
   if (!r) return;
   VB.openDialog({
     title: 'Annuler cette réservation ?',
-    message: VB.cancellationWarning(r.totalPrice, r.start),
+    message: VB.cancellationWarning(r.totalPrice, VB.departureInstant(r)),
     confirmLabel: "Confirmer l'annulation",
     cancelLabel: 'Conserver ma réservation',
     danger: true,
@@ -238,8 +238,9 @@ VB.doCancel = async id => {
     }
   }
 
-  const fee = VB.cancellationFee(r.totalPrice, r.start);
-  const refund = VB.cancellationRefund(r.totalPrice, r.start);
+  const departure = VB.departureInstant(r);
+  const fee = VB.cancellationFee(r.totalPrice, departure);
+  const refund = VB.cancellationRefund(r.totalPrice, departure);
   // Rien à rembourser (location commencée) : pas d'avoir à émettre.
   const creditNote = refund > 0 ? await VB.issueCreditNote(r, refund, fee) : null;
 

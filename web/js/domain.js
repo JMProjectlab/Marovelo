@@ -78,62 +78,106 @@ VB.availableRange = (start, end, variantId) => {
 VB.levelFor = (n, total) => (n <= 0 ? 'full' : n < total ? 'limited' : 'good');
 
 /* ---------- Annulation ----------
-   > 2 jours avant le départ : sans frais.
-   De 2 jours au jour du départ : 50 % retenus.
-   Location déjà commencée : aucun remboursement. */
+   Les délais se comptent en HEURES, jusqu'à l'instant de départ : la date de
+   début de la location, à l'heure de départ de sa formule (`departHour`), à Paris.
+   Plus de 48 heures avant le départ : sans frais.
+   48 heures ou moins avant le départ : 50 % retenus.
+   Heure de départ atteinte : location commencée, aucun remboursement.
+   Miroir de `functions/facturation.js` (qui fait foi pour l'avoir) et de
+   CancellationPolicy.swift. */
 
-VB.CANCELLATION = { feeWindowDays: 2 };
+VB.CANCELLATION = { feeWindowHours: 48, feeRatio: 0.5 };
 
-VB.daysUntilStart = startDate =>
-  Math.round((VB.startOfDay(startDate).getTime() - VB.startOfDay(new Date()).getTime()) / 86400000);
+/* Décalage de Paris sur UTC, en millisecondes, à l'instant donné. Le calcul se
+   fait à l'heure de Paris quel que soit le fuseau du navigateur : la location
+   commence à Saint-Lyphard. */
+VB.parisOffset = date => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Paris', hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
+  }).formatToParts(date);
+  const v = type => Number(parts.find(p => p.type === type).value);
+  const local = Date.UTC(v('year'), v('month') - 1, v('day'), v('hour'), v('minute'), v('second'));
+  return local - Math.floor(date.getTime() / 1000) * 1000;
+};
 
-VB.hasStarted = startDate => VB.daysUntilStart(startDate) < 0;
+/* Instant « jour `day` (date calendaire), `hour` h, à Paris ». */
+VB.parisInstant = (day, hour) => {
+  const naive = Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), hour);
+  return new Date(naive - VB.parisOffset(new Date(naive)));
+};
 
-VB.cancellationTier = startDate => {
-  const d = VB.daysUntilStart(startDate);
-  if (d < 0) return 'started';
-  if (d <= VB.CANCELLATION.feeWindowDays) return 'partial';
+/* Heure de départ de la formule d'une réservation. Retrouvée par identifiant,
+   puis par libellé pour les réservations antérieures à `pricingOptionId`. */
+VB.departHourFor = r => {
+  const options = VB.BIKE.pricingOptions;
+  const o = options.find(x => x.id === r.pricingOptionId)
+    || options.find(x => x.label === r.pricingLabel);
+  // Formule inconnue : 9 h, l'heure d'ouverture. Le serveur, lui, refuse
+  // d'émettre l'avoir sans formule — c'est lui qui fait foi pour l'argent.
+  return o ? o.departHour : 9;
+};
+
+VB.departureInstant = r => VB.parisInstant(r.start, VB.departHourFor(r));
+
+VB.formatDeparture = departure => {
+  const jour = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long'
+  }).format(departure);
+  const heure = new Intl.DateTimeFormat('fr-FR', {
+    timeZone: 'Europe/Paris', hour: 'numeric', hourCycle: 'h23'
+  }).format(departure).replace(/\D/g, '');
+  return `${jour} à ${Number(heure)} h`;
+};
+
+VB.msUntilDeparture = (departure, now = new Date()) => departure.getTime() - now.getTime();
+
+VB.hasStarted = (departure, now) => VB.msUntilDeparture(departure, now) <= 0;
+
+VB.cancellationTier = (departure, now) => {
+  const ms = VB.msUntilDeparture(departure, now);
+  if (ms <= 0) return 'started';
+  if (ms <= VB.CANCELLATION.feeWindowHours * 3600000) return 'partial';
   return 'free';
 };
 
-VB.tierRatio = tier => (tier === 'started' ? 1 : tier === 'partial' ? 0.5 : 0);
-VB.incursCancellationFee = startDate => VB.cancellationTier(startDate) !== 'free';
-VB.cancellationFee = (amount, startDate) => VB.round2(amount * VB.tierRatio(VB.cancellationTier(startDate)));
-VB.cancellationRefund = (amount, startDate) => VB.round2(amount - VB.cancellationFee(amount, startDate));
+VB.tierRatio = tier => (tier === 'started' ? 1 : tier === 'partial' ? VB.CANCELLATION.feeRatio : 0);
+VB.feePercent = () => Math.round(VB.CANCELLATION.feeRatio * 100);
+VB.incursCancellationFee = departure => VB.cancellationTier(departure) !== 'free';
+VB.cancellationFee = (amount, departure) => VB.round2(amount * VB.tierRatio(VB.cancellationTier(departure)));
+VB.cancellationRefund = (amount, departure) => VB.round2(amount - VB.cancellationFee(amount, departure));
 
-VB.cancellationNoticeTitle = startDate => {
-  const d = VB.daysUntilStart(startDate);
-  switch (VB.cancellationTier(startDate)) {
+VB.cancellationNoticeTitle = departure => {
+  switch (VB.cancellationTier(departure)) {
     case 'started': return 'Location en cours';
-    case 'partial': return d <= 0 ? 'Votre location débute aujourd’hui' : `Départ dans ${d} jour${d > 1 ? 's' : ''}`;
-    default: return `Départ dans ${d} jours`;
+    case 'partial': return `Départ dans moins de ${VB.CANCELLATION.feeWindowHours} heures`;
+    default: return `Départ ${VB.formatDeparture(departure)}`;
   }
 };
 
-VB.cancellationNoticeBody = (amount, startDate) => {
-  switch (VB.cancellationTier(startDate)) {
+VB.cancellationNoticeBody = (amount, departure) => {
+  switch (VB.cancellationTier(departure)) {
     case 'started':
       return "La location a commencé : elle ne peut plus être remboursée. Une annulation ne donnera lieu à aucun remboursement.";
     case 'partial':
-      return `Vous êtes dans la période de frais d'annulation : toute annulation entraîne une retenue de 50 %, soit ${VB.formatEUR(VB.cancellationFee(amount, startDate))}.`;
+      return `Votre location débute ${VB.formatDeparture(departure)}. Vous êtes dans la période de frais d'annulation : toute annulation entraîne une retenue de ${VB.feePercent()} %, soit ${VB.formatEUR(VB.cancellationFee(amount, departure))}.`;
     default:
       return "L'annulation est encore sans frais.";
   }
 };
 
-VB.cancellationWarning = (amount, startDate) => {
-  const d = VB.daysUntilStart(startDate);
-  const fee = VB.cancellationFee(amount, startDate);
-  const refund = VB.cancellationRefund(amount, startDate);
-  switch (VB.cancellationTier(startDate)) {
+VB.cancellationWarning = (amount, departure) => {
+  const fee = VB.cancellationFee(amount, departure);
+  const refund = VB.cancellationRefund(amount, departure);
+  const h = VB.CANCELLATION.feeWindowHours;
+  switch (VB.cancellationTier(departure)) {
     case 'started':
       return `Votre location a déjà commencé : elle ne peut pas être remboursée. En confirmant, la réservation sera annulée et aucun remboursement ne sera effectué (${VB.formatEUR(amount)} restent dus).`;
-    case 'partial': {
-      const delay = d <= 0 ? 'Votre location débute aujourd’hui' : `Votre location débute dans ${d} jour${d > 1 ? 's' : ''}`;
-      return `${delay}. À moins de ${VB.CANCELLATION.feeWindowDays} jours du départ, des frais d'annulation de 50 % s'appliquent : ${VB.formatEUR(fee)} seront retenus et ${VB.formatEUR(refund)} vous seront remboursés.`;
-    }
+    case 'partial':
+      return `Votre location débute ${VB.formatDeparture(departure)}. À ${h} heures ou moins du départ, des frais d'annulation de ${VB.feePercent()} % s'appliquent : ${VB.formatEUR(fee)} seront retenus et ${VB.formatEUR(refund)} vous seront remboursés.`;
     default:
-      return `Votre location débute dans ${d} jours. L'annulation est sans frais : vous serez remboursé de ${VB.formatEUR(amount)}.`;
+      return `Votre location débute ${VB.formatDeparture(departure)}. L'annulation est sans frais : vous serez remboursé de ${VB.formatEUR(amount)}.`;
   }
 };
 
@@ -385,7 +429,7 @@ VB.issueCreditNote = async (reservation, refundAmount, feeAmount) => {
   }];
   if (feeAmount > 0) {
     lines.push({
-      label: `Frais d'annulation retenus (50 %, annulation à moins de ${VB.CANCELLATION.feeWindowDays} jours) : ${VB.formatEUR(feeAmount)} — non remboursés`,
+      label: `Frais d'annulation retenus (${VB.feePercent()} %, annulation à ${VB.CANCELLATION.feeWindowHours} heures ou moins du départ) : ${VB.formatEUR(feeAmount)} — non remboursés`,
       quantity: 0,
       unitPrice: 0
     });
