@@ -25,7 +25,7 @@ VB.BIKE = {
     'Jusqu\'à 60 km d\'autonomie, batterie intégrée au cadre',
     'Freins à disque hydrauliques, éclairage et garde-boue',
     'Taille unique : quatre vélos identiques, aucun choix à faire',
-    'Antivol inclus avec chaque vélo',
+    'Antivol et support téléphone inclus avec chaque vélo',
     'Casque et panier en option, 1 € par jour'
   ],
   /* `billedDays` est le nombre de jours facturés pour les options casque et
@@ -33,10 +33,14 @@ VB.BIKE = {
      le week-end pour deux, la semaine pour sept. `schedule` est le créneau
      annoncé au client. */
   pricingOptions: [
+    /* `surDemande` : la formule existe toujours, mais elle ne se réserve plus en
+       ligne — le client appelle (demande du loueur, 27/12/2026). Elle reste dans
+       cette liste parce que `VB.departHourFor` y retrouve l'heure de départ des
+       réservations déjà prises. Voir `VB.formulesEnLigne`. */
     /* `departHour` : heure de départ, à Paris, le jour du début. Le délai
        d'annulation de 48 heures se compte à partir de cet instant. Miroir de
        `heureDepart` (functions/tarifs.js) et `departureHour` (BikeCatalog.swift). */
-    { id: 'half-day', label: 'Demi-journée', schedule: '9h – 13h', departHour: 9, billedDays: 1, price: 19 },
+    { id: 'half-day', label: 'Demi-journée', schedule: '9h – 13h', departHour: 9, billedDays: 1, price: 19, surDemande: true },
     { id: 'day', label: 'Journée', schedule: '9h – 19h', departHour: 9, billedDays: 1, price: 29 },
     { id: 'weekend', label: 'Week-end', schedule: 'Vendredi 19h au dimanche 19h', departHour: 19, billedDays: 2, price: 59 },
     // La Semaine part à 9 h (décision du 12/12/2026), même si son libellé ne le dit pas.
@@ -57,8 +61,65 @@ VB.BIKE = {
   deliveryFee: 15,
   deliveryRadiusKm: 15,
   totalUnits: 4, // = somme des exemplaires de chaque variante
-  productURL: 'https://www.intersport.fr/beige-vtc_electrique_crossover_e-nakamura-p-YJ60W9~TVQ/'
+
+  /* Ce qui part avec chaque vélo sans supplément. Lu par le site et par
+     l'affiche (`brand/affiche/`). */
+  inclus: ['Antivol', 'Support téléphone'],
+
+  /* La fiche technique vit ici, et plus chez Intersport : le client ne quitte
+     pas le site. Contrepartie : si le parc change de vélo, elle se met à jour
+     à la main. Valeurs annoncées par le constructeur (réf. YJ60W9). */
+  ficheTechnique: [
+    { titre: 'Assistance', lignes: [
+      ['Moteur', 'Moyeu arrière, 42 Nm'],
+      ['Niveaux d\'assistance', '5, réglables au guidon'],
+      ['Vitesse assistée', 'Jusqu\'à 25 km/h'],
+      ['Batterie', '375 Wh, intégrée au cadre'],
+      ['Autonomie annoncée', 'Jusqu\'à 60 km'],
+      ['Temps de charge', '6 h environ']
+    ] },
+    { titre: 'Cadre et roulage', lignes: [
+      ['Cadre', 'Aluminium, cadre bas'],
+      ['Taille', 'Unique'],
+      ['Roues', '27,5 pouces'],
+      ['Fourche', 'Suspendue, 65 mm'],
+      ['Vitesses', '6'],
+      ['Freins', 'À disque, hydrauliques']
+    ] },
+    { titre: 'Équipement', lignes: [
+      ['Porte-bagages', 'Fixation MIK, 27 kg maximum'],
+      ['Éclairage', 'LED, avant et arrière'],
+      ['De série', 'Garde-boue, béquille, sonnette'],
+      ['Inclus à la location', 'Antivol et support téléphone']
+    ] }
+  ]
 };
+
+/* Les formules que le client réserve lui-même. */
+VB.formulesEnLigne = () => VB.BIKE.pricingOptions.filter(o => !o.surDemande);
+
+/* ---------- Balades ----------
+ *
+ * Des liens, pas des copies : l'office de tourisme et la mairie tiennent leurs
+ * tracés à jour, un résumé recopié ici ne le serait plus au bout d'une saison.
+ */
+VB.BALADES = [
+  { nom: 'Circuit des Ker', detail: 'De Kerhinet à Bréca · boucle de 8,8 km',
+    source: 'Office de tourisme La Baule-Guérande',
+    url: 'https://www.labaule-guerande.com/circuit-des-ker-de-kerhinet-a-breca-itineraire.html' },
+  { nom: 'Entre eaux douces et eaux salées', detail: 'De Saint-Lyphard à Mesquer · 20 km',
+    source: 'Office de tourisme La Baule-Guérande',
+    url: 'https://www.labaule-guerande.com/entre-eaux-douces-et-eaux-salees-itineraire.html' },
+  { nom: 'Entre chaumières et marais', detail: 'D\'Herbignac à Kerhinet',
+    source: 'Cirkwi',
+    url: 'https://www.cirkwi.com/fr/circuit/49090-entre-chaumieres-et-marais-a-velo-d-herbignac-a-kerhinet' },
+  { nom: 'Tous les circuits de Saint-Lyphard', detail: 'À vélo ou à pied, au départ de la commune',
+    source: 'Mairie de Saint-Lyphard',
+    url: 'https://www.mairie-saintlyphard.fr/decouvrir/decouvrir-saint-lyphard/les-randonnees-a-velo-ou-a-pieds' },
+  { nom: 'Tous les circuits vélo en Brière', detail: 'Le choix complet, de la petite boucle à la journée',
+    source: 'Office de tourisme La Baule-Guérande',
+    url: 'https://www.labaule-guerande.com/randonnee-circuits-velo-en-briere.html' }
+];
 
 /* ---------- Accessoires ----------
  *
@@ -264,12 +325,12 @@ Toute réservation implique l'acceptation sans réserve des présentes condition
 Âge minimum du locataire : 18 ans
 Pièces à présenter au retrait : pièce d'identité, dont Mar'O Velo prend une photo.` },
       { heading: '3. Tarifs', body:
-`• Demi-journée (9h – 13h) : 19 €
+`• Demi-journée (9h – 13h) : 19 €, sur demande par téléphone
 • Journée (9h – 19h) : 29 €
 • Week-end (du vendredi 19h au dimanche 19h) : 59 €
 • Semaine (7 jours consécutifs) : 139 €
 
-L'antivol est inclus avec chaque vélo.
+L'antivol et le support téléphone sont inclus avec chaque vélo.
 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
 Le siège enfant est proposé à 4 € par jour et par vélo, le porte-vélo de voiture à 2 € par jour et par réservation.
 La livraison est proposée en option à 15 €, dans un rayon de 15 km.

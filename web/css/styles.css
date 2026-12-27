@@ -436,50 +436,6 @@ h2 {
 }
 .btn-link:hover { text-decoration: underline; color: var(--ink); }
 
-/* ---------- Catalogue ---------- */
-
-.catalog-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 22px;
-  margin-top: 28px;
-}
-
-.bike-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  padding: 14px 14px 20px;
-  transition: box-shadow .18s, transform .18s;
-}
-.bike-card:hover {
-  box-shadow: 0 8px 20px rgba(var(--shadow), .18);
-  transform: translateY(-3px);
-}
-@media (prefers-reduced-motion: reduce) { .bike-card:hover { transform: none; } }
-
-.bike-thumb {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 14px;
-  margin-bottom: 10px;
-  display: block;
-}
-.bike-card .eyebrow { font-size: 11.5px; padding: 5px 11px; align-self: flex-start; }
-.bike-sizes { font-size: 13px; color: var(--ink-soft); }
-.bike-name { font: 700 20px/1.2 var(--font-display); letter-spacing: -.02em; margin: 0; }
-.bike-tagline { font-size: 14.5px; color: var(--ink-soft); margin: 0; }
-.bike-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
-.price { font: 700 16px/1 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-
 /* La disponibilité est une pastille à fond plein, pas un simple point. */
 .avail-pill {
   display: inline-flex; align-items: center; gap: 7px;
@@ -541,6 +497,10 @@ h2 {
 .size-color { font-size: 13px; color: var(--ink-soft); }
 .size-option .avail-pill { margin-top: 4px; }
 .visual-note { font-size: 13px; color: var(--ink-soft); margin: 12px 0 0; }
+
+.fiche { margin: 0; }
+.fiche dt { font-size: 15px; color: var(--ink-soft); }
+.fiche dd { margin: 0; font-size: 15px; font-weight: 600; text-align: right; }
 
 .highlights { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .highlights li { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; }

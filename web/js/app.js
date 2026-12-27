@@ -13,7 +13,7 @@ VB.newDraft = () => {
     selectingEnd: false,
     quantity: 1,
     variantId: VB.selectedVariantId || VB.BIKE.variants[0].id,
-    pricingOptionId: VB.BIKE.pricingOptions[0].id,
+    pricingOptionId: VB.formulesEnLigne()[0].id,
     extraIds: [],
     // Une combinaison d'accessoires par vélo loué, plus celui qu'on est
     // en train de configurer. Voir `VB.ajusterLignes`.
@@ -34,7 +34,7 @@ VB.newDraft = () => {
 VB.draft = null;
 /** Taille retenue sur la fiche vélo, reprise à l'ouverture du formulaire. */
 VB.selectedVariantId = VB.BIKE.variants[0].id;
-VB.currentOption = d => VB.BIKE.pricingOptions.find(o => o.id === d.pricingOptionId) || VB.BIKE.pricingOptions[0];
+VB.currentOption = d => VB.BIKE.pricingOptions.find(o => o.id === d.pricingOptionId) || VB.formulesEnLigne()[0];
 
 /* Casque et panier sont facturés au jour et par vélo : le nombre d'unités est
    donc le nombre de vélos multiplié par les jours facturés de la formule. La
@@ -132,10 +132,84 @@ VB.libererIndisponibles = d => {
 
 /* ---------- Routage ---------- */
 
-VB.navigate = route => {
+/* Le site tient dans une seule page. Sans entrée d'historique par écran, le
+   bouton Précédent du navigateur ne revenait pas à l'écran d'avant : il
+   quittait le site. Chaque écran a donc son adresse, derrière un `#`, parce
+   que GitHub Pages ne sert que des fichiers et répondrait 404 à un vrai
+   chemin.
+
+   L'historique ne garde que des noms et des identifiants, jamais une
+   réservation entière : elle porte un nom et un téléphone. */
+VB.adresseDe = r => '#/' + (r.name === 'home' ? '' : r.name + (r.id ? '/' + encodeURIComponent(r.id) : ''));
+
+VB.etatDe = r => ({
+  name: r.name, id: r.id,
+  reservationId: r.reservation?.id, invoiceId: r.invoice?.id
+});
+
+/* Écrans qu'on peut ouvrir par leur adresse. Les autres supposent une saisie
+   en cours ou une session, qu'un rechargement a perdue. */
+VB.ROUTES_DIRECTES = ['home', 'bike', 'fiche', 'reservations', 'legal', 'legalDoc'];
+
+VB.etatDepuisAdresse = () => {
+  const [name, id] = location.hash.replace(/^#\/?/, '').split('/');
+  if (!VB.ROUTES_DIRECTES.includes(name)) return { name: 'home' };
+  try { return { name, id: id && decodeURIComponent(id) }; } catch (e) { return { name: 'home' }; }
+};
+
+/** L'écran à montrer pour un état d'historique, s'il a encore un sens. */
+VB.routeDepuis = etat => {
+  const connecte = Boolean(VB.Accounts.currentId());
+  switch (etat.name) {
+    // Pas de brouillon : la réservation est payée, ou la page a été rechargée.
+    // Rouvrir le paiement ferait payer deux fois.
+    case 'booking': case 'checkout':
+      return VB.draft ? { name: etat.name } : { name: 'bike' };
+    case 'confirmation': {
+      const reservation = VB.reservationById(etat.reservationId);
+      const invoice = VB.state.invoices.find(i => i.id === etat.invoiceId);
+      return reservation ? { name: 'confirmation', reservation, invoice } : { name: 'reservations' };
+    }
+    case 'signin': case 'signup':
+      return connecte ? { name: 'account' } : { name: etat.name };
+    case 'account': case 'completeProfile':
+      return connecte ? { name: etat.name } : { name: 'signin' };
+    case 'loueur':
+      return VB.state.loueur ? { name: 'loueur' } : { name: 'home' };
+    default:
+      return { name: etat.name, id: etat.id };
+  }
+};
+
+/** `remplacer` : l'écran prend la place du précédent dans l'historique. */
+VB.navigate = (route, { remplacer = false } = {}) => {
+  const adresse = VB.adresseDe(route);
+  if (remplacer || adresse === VB.adresseDe(VB.state.route)) {
+    history.replaceState(VB.etatDe(route), '', adresse);
+  } else {
+    // On note où en était la lecture, pour y revenir avec Précédent.
+    history.replaceState({ ...history.state, y: window.scrollY }, '');
+    history.pushState(VB.etatDe(route), '', adresse);
+  }
   VB.state.route = route;
   VB.render();
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+};
+
+VB.suivreHistorique = () => {
+  history.scrollRestoration = 'manual';
+  const ouvrir = etat => {
+    const route = VB.routeDepuis(etat);
+    VB.state.route = route;
+    history.replaceState({ ...VB.etatDe(route), y: etat.y }, '', VB.adresseDe(route));
+  };
+  ouvrir(VB.etatDepuisAdresse());
+  window.addEventListener('popstate', e => {
+    VB.closeDialog();
+    ouvrir(e.state?.name ? e.state : VB.etatDepuisAdresse());
+    VB.render();
+    window.scrollTo(0, e.state?.y || 0);
+  });
 };
 
 VB.render = () => {
@@ -144,8 +218,8 @@ VB.render = () => {
 
   switch (r.name) {
     case 'home': root.innerHTML = VB.viewHome(); break;
-    case 'catalog': root.innerHTML = VB.viewCatalog(); break;
     case 'bike': root.innerHTML = VB.viewBike(); break;
+    case 'fiche': root.innerHTML = VB.viewFiche(); break;
     case 'booking': root.innerHTML = VB.viewBooking(VB.draft); break;
     case 'checkout': root.innerHTML = VB.viewCheckout(VB.draft); break;
     case 'confirmation': root.innerHTML = VB.viewConfirmation(r.reservation, r.invoice); break;
@@ -159,13 +233,13 @@ VB.render = () => {
     case 'signup': root.innerHTML = VB.viewAuth('signup'); break;
     case 'account': root.innerHTML = VB.viewAccount(); break;
     case 'completeProfile': root.innerHTML = VB.viewCompleteProfile(); break;
-    default: root.innerHTML = VB.viewCatalog();
+    default: root.innerHTML = VB.viewHome();
   }
 
   // Onglet actif : les écrans enfants restent rattachés à leur section.
   const section =
     r.name === 'home' ? 'home'
-    : ['catalog', 'bike', 'booking', 'checkout', 'confirmation'].includes(r.name) ? 'catalog'
+    : ['bike', 'fiche', 'booking', 'checkout', 'confirmation'].includes(r.name) ? 'bike'
     : r.name === 'loueur' ? 'loueur'
     : ['reservations', 'reservation', 'invoice'].includes(r.name) ? 'reservations'
     : ['signin', 'signup', 'account', 'completeProfile'].includes(r.name) ? 'account'
@@ -481,7 +555,10 @@ VB.pay = async method => {
   if (VB.Remote?.active && VB.Accounts.currentId()) {
     VB.Remote.updateReservation(reservation).catch(e => console.warn('[VB] Facture non synchronisée :', e));
   }
-  VB.navigate({ name: 'confirmation', reservation, invoice });
+  // La confirmation prend la place du paiement, et le brouillon s'efface :
+  // Précédent ne doit pas rouvrir un paiement déjà fait.
+  VB.draft = null;
+  VB.navigate({ name: 'confirmation', reservation, invoice }, { remplacer: true });
 };
 
 /** Affiche un refus au-dessus des boutons de paiement et les réactive. */
@@ -668,7 +745,7 @@ VB.handleSignOut = () => VB.openDialog({
   onConfirm: () => {
     VB.closeDialog();
     VB.Accounts.clearSession();
-    VB.navigate({ name: 'catalog' });
+    VB.navigate({ name: 'home' });
   }
 });
 
@@ -726,7 +803,7 @@ VB.bindEvents = () => {
     if (t.dataset.nav) {
       const map = {
         home: { name: 'home' },
-        catalog: { name: 'catalog' },
+        bike: { name: 'bike' },
         reservations: { name: 'reservations' },
         loueur: { name: 'loueur' },
         legal: { name: 'legal' },
@@ -737,7 +814,7 @@ VB.bindEvents = () => {
 
     switch (t.dataset.action) {
       case 'open-bike': return VB.navigate({ name: 'bike' });
-      case 'go-catalog': return VB.navigate({ name: 'catalog' });
+      case 'go-fiche': return VB.navigate({ name: 'fiche' });
       case 'go-home': return VB.navigate({ name: 'home' });
       case 'go-reservations': return VB.navigate({ name: 'reservations' });
       case 'go-legal': return VB.navigate({ name: 'legal' });
@@ -939,6 +1016,7 @@ VB.boot = () => {
   VB.applyTheme(stored === 'dark' ? 'dark' : 'light');
   VB.bootstrapData();
   VB.bindEvents();
+  VB.suivreHistorique();
   VB.render();
 
   // Sans `firebase-config.js` renseigné, cet appel ne télécharge rien et ne
