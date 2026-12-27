@@ -1207,15 +1207,6 @@ body:has(.home) .brand-mark { border-color: rgba(255, 255, 255, .4); }
 .home-card .avail-pill.good i { background: #8FC9A3; }
 .home-card .home-muted { color: rgba(255, 255, 255, .86); }
 
-.home-contact {
-  text-align: center;
-  font-size: 14px;
-  color: var(--ink-soft);
-  margin: clamp(32px, 5vw, 48px) 0 0;
-}
-.home-contact a { font-weight: 600; text-decoration: none; white-space: nowrap; }
-.home-contact a:hover { text-decoration: underline; }
-
 /* ---------- Le bloc « notre app mobile » ---------- */
 
 /* Un panneau teal posé après la rangée de cartes, comme chez le modèle : le
@@ -1544,7 +1535,6 @@ a.social-tile:hover {
   color: var(--ink-soft);
   margin: 0;
 }
-.home-social-note a { color: var(--ink); font-weight: 600; white-space: nowrap; }
 
 /* ---------- Comptes ---------- */
 
