@@ -196,7 +196,8 @@ VB.CONTACT = {
   address: '135 Kermouraud',
   postal: '44410 Saint-Lyphard',
   phone: '06 07 34 37 97',
-  phoneHref: 'tel:+33607343797'
+  phoneHref: 'tel:+33607343797',
+  email: 'marovelo.location@gmail.com'
 };
 
 /* L'app mobile n'est pas encore publiée. Tant que les deux adresses restent
@@ -247,7 +248,7 @@ Capital social : [À COMPLÉTER : montant, si société]
 SIRET : [À COMPLÉTER : numéro SIRET]
 RCS : [À COMPLÉTER : ville et numéro d'immatriculation]
 TVA : non applicable, article 293 B du CGI (franchise en base)
-Adresse e-mail : [À COMPLÉTER : adresse de contact]
+Adresse e-mail : marovelo.location@gmail.com
 Directeur de la publication : [À COMPLÉTER : nom et prénom]` },
       { heading: 'Hébergement des données', body:
 `Dans cette version, les demandes de réservation sont enregistrées uniquement dans le navigateur de l'utilisateur. Aucune donnée n'est transmise à un serveur distant.
@@ -261,7 +262,7 @@ Les marques et visuels des vélos présentés appartiennent à leurs titulaires 
       { heading: 'Nous contacter', body:
 `Pour toute question relative à l'application ou à une réservation :
 Téléphone : 06 07 34 37 97
-E-mail : [À COMPLÉTER : adresse de contact]` }
+E-mail : marovelo.location@gmail.com` }
     ]
   },
   {

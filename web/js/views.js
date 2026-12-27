@@ -858,6 +858,7 @@ VB.viewLegalIndex = () => `
 ${VB.esc(VB.CONTACT.address)}
 ${VB.esc(VB.CONTACT.postal)}</p>
     <p style="margin:10px 0 0;"><a href="${VB.CONTACT.phoneHref}" style="font-weight:600;">${VB.esc(VB.CONTACT.phone)}</a></p>
+    <p style="margin:6px 0 0;"><a href="mailto:${VB.CONTACT.email}" style="font-weight:600;">${VB.esc(VB.CONTACT.email)}</a></p>
   </div>
 `;
 
