@@ -134,6 +134,61 @@ test('une réservation d’avant le changement garde sa taille', () => {
   assert.match(lignes[0].label, /^Location Nakamura Crossover E L \/ XL — Journée$/);
 });
 
+/* ---------- Accessoires ----------
+   Le client envoie des identifiants et un nombre d'articles ; le serveur
+   recalcule la quantité et le prix depuis sa propre grille. */
+
+test('un siège enfant est facturé 4 € par jour, selon la formule', () => {
+  const lignes = F.lignesFacture(reservation({
+    quantity: 1,
+    accessoires: [{ id: 'siege-yepp-maxi', quantity: 1 }]
+  }, { quantity: 1 }));
+  const siege = lignes.find(l => l.label.startsWith('Siège enfant'));
+  assert.ok(siege, 'la ligne du siège doit exister');
+  assert.equal(siege.quantity, 1);        // une journée = 1 jour facturé
+  assert.equal(siege.unitPrice, 4);
+});
+
+test('deux paniers sur deux vélos, à la semaine : 7 jours × 2 articles', () => {
+  const lignes = F.lignesFacture(reservation({
+    pricingOptionId: 'week', pricingLabel: 'Semaine',
+    accessoires: [{ id: 'panier-avant', quantity: 14 }]
+  }));
+  const panier = lignes.find(l => l.label.startsWith('Panier avant'));
+  assert.equal(panier.quantity, 14);
+  assert.equal(panier.unitPrice, 1);
+});
+
+/* Le porte-vélo s'attache à la réservation, pas au vélo : deux vélos
+   loués n'en font pas deux. C'est le seul article de la grille qui ne se
+   multiplie pas, et c'est pour ça qu'il est testé à part. */
+test('le porte-vélo ne se multiplie pas par le nombre de vélos', () => {
+  const lignes = F.lignesFacture(reservation({
+    pricingOptionId: 'week', pricingLabel: 'Semaine',
+    accessoires: [{ id: 'porte-velo', quantity: 7 }]
+  }));
+  const pv = lignes.find(l => l.label.startsWith('Porte-vélo'));
+  assert.equal(pv.quantity, 7);           // 7 jours × 1, et non × 2 vélos
+  assert.equal(pv.unitPrice, 2);
+  assert.match(pv.label, /par jour\)$/);
+});
+
+test('un accessoire inconnu du serveur ne devient pas une ligne', () => {
+  const lignes = F.lignesFacture(reservation({
+    accessoires: [{ id: 'remorque-inventee', quantity: 1, unitPrice: 999 }]
+  }));
+  assert.equal(lignes.length, 1);         // la location seule
+  assert.ok(!lignes.some(l => /remorque/i.test(l.label)));
+});
+
+test('aucun montant d’accessoire n’est repris du client', () => {
+  const lignes = F.lignesFacture(reservation({
+    accessoires: [{ id: 'siege-yepp-maxi', quantity: 1, unitPrice: 0 }]
+  }, { quantity: 1 }));
+  const siege = lignes.find(l => l.label.startsWith('Siège enfant'));
+  assert.equal(siege.unitPrice, 4);       // la grille serveur, pas le client
+});
+
 test('les options sont facturées 1 € par jour et par vélo, selon la formule', () => {
   const lignes = F.lignesFacture(reservation({
     pricingOptionId: 'week', pricingLabel: 'Semaine',

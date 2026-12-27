@@ -38,6 +38,106 @@ VB.variantById = id => VB.BIKE.variants.find(v => v.id === id) || VB.BIKE.varian
    ni mention dans les récapitulatifs. Faire entrer une deuxième taille dans
    `VB.BIKE.variants` suffit à tout faire réapparaître — rien n'est supprimé,
    tout est mis en veille. */
+/* ---------- Accessoires ----------
+ *
+ * Une réservation n'est pas plate : chaque vélo loué porte sa propre
+ * combinaison. `draft.lignes` en tient une par vélo, et c'est elle qui
+ * décide des compteurs à décrémenter.
+ */
+
+VB.accessoireById = id => VB.ACCESSOIRES.find(a => a.id === id) || null;
+
+VB.accessoiresDe = emplacement => VB.ACCESSOIRES.filter(a => a.emplacement === emplacement);
+
+/** Une ligne neuve : un vélo sans rien dessus. */
+VB.ligneVide = () => ({ avant: null, arriere: null });
+
+/** Aligne le nombre de lignes sur le nombre de vélos, sans perdre les
+    combinaisons déjà choisies. */
+VB.ajusterLignes = draft => {
+  if (!Array.isArray(draft.lignes)) draft.lignes = [];
+  while (draft.lignes.length < draft.quantity) draft.lignes.push(VB.ligneVide());
+  while (draft.lignes.length > draft.quantity) draft.lignes.pop();
+  if (draft.ligneActive == null || draft.ligneActive >= draft.lignes.length) draft.ligneActive = 0;
+  return draft.lignes;
+};
+
+/** Combien d'exemplaires d'un accessoire cette réservation demande déjà,
+    en excluant éventuellement une ligne — celle qu'on est en train de
+    configurer. C'est la règle qu'on oublie : avec un seul siège au parc,
+    le poser sur le vélo 1 l'interdit sur les vélos 2 à 4, sans qu'aucun
+    autre client ne soit en cause. */
+VB.demandeInterne = (draft, id, saufLigne) => {
+  let n = 0;
+  (draft.lignes || []).forEach((l, i) => {
+    if (i === saufLigne) return;
+    if (l.avant === id || l.arriere === id) n++;
+  });
+  if (id === 'porte-velo' && draft.porteVelo && saufLigne !== -1) n++;
+  return n;
+};
+
+/** Ce qui reste d'un accessoire sur la période, une fois retiré ce que
+    les autres clients ont pris ET ce que la réservation en cours a déjà
+    posé sur ses autres vélos. */
+VB.accessoireDisponible = (draft, id, saufLigne) => {
+  const a = VB.accessoireById(id);
+  if (!a) return 0;
+  const auParc = a.compteur
+    ? VB.availableRange(draft.start, draft.end, id)
+    : a.units;
+  return auParc - VB.demandeInterne(draft, id, saufLigne);
+};
+
+/** Les ressources rares à décrémenter pour cette réservation, vélos
+    compris. C'est exactement ce que la transaction Firestore doit
+    réussir ou refuser d'un bloc. */
+VB.ressourcesDe = draft => {
+  const compte = {};
+  const ajoute = (id, n) => { compte[id] = (compte[id] || 0) + n; };
+  ajoute(draft.variantId, draft.quantity);
+  for (const l of (draft.lignes || [])) {
+    for (const id of [l.avant, l.arriere]) {
+      const a = id && VB.accessoireById(id);
+      if (a && a.compteur) ajoute(id, 1);
+    }
+  }
+  if (draft.porteVelo) ajoute('porte-velo', 1);
+  return Object.keys(compte).map(id => ({ id, quantity: compte[id] }));
+};
+
+/** Les lignes facturables, accessoires de vélo et de réservation
+    confondus : le client paie une ligne par article, pas une par vélo. */
+VB.accessoiresFactures = draft => {
+  const compte = {};
+  for (const l of (draft.lignes || []))
+    for (const id of [l.avant, l.arriere]) if (id) compte[id] = (compte[id] || 0) + 1;
+  if (draft.porteVelo) compte['porte-velo'] = 1;
+
+  const jours = VB.currentOption(draft).billedDays;
+  return Object.keys(compte).map(id => {
+    const a = VB.accessoireById(id);
+    // Le porte-vélo est au jour mais pour la réservation entière : il ne
+    // se multiplie pas par le nombre de vélos, contrairement aux autres.
+    const quantity = jours * compte[id];
+    return { id, label: a.label, quantity, unitPrice: a.pricePerDay,
+             total: VB.round2(quantity * a.pricePerDay) };
+  });
+};
+
+/** Les sièges choisis qui réclament un casque enfant que le parc n'a
+    pas. Tant que la liste n'est pas vide, on le dit au client. */
+VB.casquesManquants = draft => {
+  const manque = [];
+  for (const l of (draft.lignes || []))
+    for (const id of [l.avant, l.arriere]) {
+      const a = id && VB.accessoireById(id);
+      if (a && a.casque && !VB.CASQUES_ENFANT.includes(a.casque) && !manque.includes(a.label))
+        manque.push(a.label);
+    }
+  return manque;
+};
+
 VB.hasSizeChoice = () => VB.BIKE.variants.length > 1;
 
 /* Faut-il afficher la taille d'une réservation déjà passée ? Oui si le parc a
@@ -47,16 +147,33 @@ VB.hasSizeChoice = () => VB.BIKE.variants.length > 1;
 VB.showSizeOf = r =>
   !!r.variantLabel && (VB.hasSizeChoice() || r.variantId !== VB.BIKE.variants[0].id);
 
-VB.unitsFor = variantId =>
-  variantId ? VB.variantById(variantId).units : VB.BIKE.totalUnits;
+/* `id` désigne indifféremment une variante de vélo ou un accessoire rare :
+   les deux se comptent de la même façon, et c'est volontaire. Un siège
+   enfant est une ressource du parc exactement comme un vélo, et tout ce
+   qui vaut pour l'un doit valoir pour l'autre — sans quoi on retombe sur
+   la double réservation. */
+VB.unitsFor = id => {
+  const a = VB.accessoireById ? VB.accessoireById(id) : null;
+  if (a) return a.units;
+  return id ? VB.variantById(id).units : VB.BIKE.totalUnits;
+};
 
-VB.reservedQuantity = (day, variantId) => {
+VB.reservedQuantity = (day, id) => {
   const d = VB.startOfDay(day).getTime();
+  const accessoire = VB.accessoireById ? VB.accessoireById(id) : null;
+
   return VB.state.reservations
     .filter(r => r.status !== 'cancelled')
-    .filter(r => !variantId || r.variantId === variantId)
     .filter(r => VB.startOfDay(r.start).getTime() <= d && d <= VB.startOfDay(r.end).getTime())
-    .reduce((sum, r) => sum + r.quantity, 0);
+    .reduce((sum, r) => {
+      if (accessoire) {
+        // Ce qu'une réservation immobilise est écrit dans `ressources`.
+        const pris = (r.ressources || []).find(x => x && x.id === id);
+        return sum + (pris ? Number(pris.quantity) || 0 : 0);
+      }
+      if (id && r.variantId !== id) return sum;
+      return sum + r.quantity;
+    }, 0);
 };
 
 VB.availableOn = (day, variantId) =>

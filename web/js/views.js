@@ -185,7 +185,7 @@ VB.renderCalendar = draft => {
 /* ---------- Résumé tarifaire ---------- */
 
 /** Une ligne de résumé par option retenue : « Casque × 14 ». */
-VB.renderExtraLines = draft => VB.selectedExtras(draft).map(x => `
+VB.renderExtraLines = draft => VB.selectedExtras(draft).concat(VB.accessoiresFactures(draft)).map(x => `
     <div class="summary-line"><span>${VB.esc(x.label)} × ${x.quantity}</span><span class="amt">${VB.formatEUR(x.total)}</span></div>`).join('');
 
 VB.renderSummary = draft => {
@@ -209,6 +209,93 @@ VB.renderStepper = draft => {
     <button type="button" class="stepper-btn" data-qty="1" ${draft.quantity >= max ? 'disabled' : ''} aria-label="Ajouter un vélo">+</button>
     <span class="stepper-label">vélo${draft.quantity > 1 ? 's' : ''}</span>
   `;
+};
+
+/* ---------- Configurateur d'accessoires ----------
+ *
+ * Une réservation n'est pas plate : chaque vélo porte sa combinaison.
+ * Quand on en loue plusieurs, un onglet par vélo apparaît — sans lui, on
+ * ne pourrait exprimer qu'« un siège quelque part », ce qui n'est pas
+ * une réservation.
+ */
+
+VB.renderSlot = (draft, emplacement) => {
+  const def = VB.EMPLACEMENTS.find(e => e.id === emplacement);
+  const ligne = draft.lignes[draft.ligneActive];
+  const choisi = ligne[emplacement];
+
+  const choix = [{ id: null, label: def.vide, note: '', pricePerDay: 0 }]
+    .concat(VB.accessoiresDe(emplacement)
+      // Ce que le loueur ne possède pas n'apparaît pas : proposer puis
+      // refuser est une promesse rompue.
+      .filter(a => a.units > 0));
+
+  return `
+    <p class="section-label">${VB.esc(def.label)}<span class="cfg-hint">un seul élément</span></p>
+    <div class="cfg-options" role="group" aria-label="${VB.esc(def.label)}">
+      ${choix.map(a => {
+        const reste = a.id ? VB.accessoireDisponible(draft, a.id, draft.ligneActive) : null;
+        const indispo = reste !== null && reste <= 0;
+        // Deux refus différents, qui n'appellent pas la même réaction :
+        // changer de dates, ou changer de vélo.
+        const parAutreClient = indispo && VB.availableRange(draft.start, draft.end, a.id) <= 0;
+        const note = indispo
+          ? (parAutreClient ? 'Déjà loué sur ces dates'
+                            : 'Déjà monté sur un autre vélo de votre réservation')
+          : a.note;
+        return `
+        <button type="button" class="cfg-option" data-slot="${emplacement}" data-acc="${a.id || ''}"
+                aria-pressed="${choisi === a.id}" ${indispo ? 'disabled' : ''}>
+          <span class="cfg-tick" aria-hidden="true"></span>
+          <span class="cfg-nom">${VB.esc(a.label)}</span>
+          <span class="cfg-prix">${a.id ? '+' + VB.formatEUR(a.pricePerDay) + ' / jour' : ''}</span>
+          ${note ? `<span class="cfg-note">${VB.esc(note)}</span>` : ''}
+        </button>`;
+      }).join('')}
+    </div>`;
+};
+
+VB.renderConfigurateur = draft => {
+  VB.ajusterLignes(draft);
+  const manquants = VB.casquesManquants(draft);
+  const pvReste = VB.accessoireDisponible(draft, 'porte-velo', -1);
+  const pv = VB.accessoireById('porte-velo');
+
+  return `
+    ${draft.lignes.length > 1 ? `
+    <div class="cfg-velos" role="group" aria-label="Vélo à équiper">
+      ${draft.lignes.map((l, i) => {
+        const pieces = [l.avant, l.arriere].filter(Boolean)
+          .map(id => VB.accessoireById(id).label);
+        return `
+        <button type="button" class="cfg-velo" data-ligne="${i}" aria-pressed="${i === draft.ligneActive}">
+          <span class="cfg-velo-nom">Vélo ${i + 1}</span>
+          <span class="cfg-velo-sub">${pieces.length ? VB.esc(pieces.join(' + ')) : 'sans accessoire'}</span>
+        </button>`;
+      }).join('')}
+    </div>` : ''}
+
+    ${VB.renderSlot(draft, 'avant')}
+    ${VB.renderSlot(draft, 'arriere')}
+
+    <p class="fine-print">Le porte-bagages n'a qu'une fixation : un siège et un panier
+      ne peuvent pas y tenir ensemble.</p>
+
+    ${manquants.length ? `
+    <div class="cfg-alerte" role="alert">
+      <strong>Casque enfant à prévoir</strong>
+      Le casque est obligatoire pour tout enfant de moins de douze ans, passager compris.
+      Nous n'en avons pas encore à la location : merci d'apporter le vôtre pour
+      ${VB.esc(manquants.join(' et '))}.
+    </div>` : ''}
+
+    <label class="toggle-row">
+      <input type="checkbox" id="fieldPorteVelo" ${draft.porteVelo ? 'checked' : ''}
+             ${pvReste <= 0 && !draft.porteVelo ? 'disabled' : ''}>
+      <span class="toggle-track"></span>
+      <span class="toggle-label">${VB.esc(pv.label)} (+${VB.formatEUR(pv.pricePerDay)} par jour)${
+        pvReste <= 0 && !draft.porteVelo ? ' — déjà loué sur ces dates' : ''}</span>
+    </label>`;
 };
 
 /* ---------- Réservation ---------- */
@@ -278,6 +365,8 @@ VB.viewBooking = draft => {
             Complet sur cette période. Merci de choisir d'autres dates.
           </p>
         </div>
+
+        <div class="card" id="configurateur">${VB.renderConfigurateur(draft)}</div>
 
         <div class="card">
           <p class="section-label">Vos coordonnées</p>

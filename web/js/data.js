@@ -38,17 +38,77 @@ VB.BIKE = {
     { id: 'weekend', label: 'Week-end', schedule: 'Vendredi 19h au dimanche 19h', billedDays: 2, price: 59 },
     { id: 'week', label: 'Semaine', schedule: '7 jours consécutifs', billedDays: 7, price: 139 }
   ],
-  /* Options facturées par vélo et par jour de location. L'antivol, lui, est
-     inclus et n'apparaît donc pas ici. */
+  /* Options facturées par vélo et par jour de location, valables pour
+     toute la réservation. L'antivol, lui, est inclus et n'apparaît donc
+     pas ici.
+
+     Le panier a quitté cette liste pour `VB.ACCESSOIRES` : il se choisit
+     maintenant par emplacement, à l'avant ou à l'arrière, et il n'y a pas
+     de sens à en louer un sans dire où on le met. Les réservations
+     d'avant ce changement gardent leur ligne « Panier » — la grille
+     serveur la connaît toujours. */
   extras: [
-    { id: 'casque', label: 'Casque', pricePerDay: 1 },
-    { id: 'panier', label: 'Panier', pricePerDay: 1 }
+    { id: 'casque', label: 'Casque', pricePerDay: 1 }
   ],
   deliveryFee: 15,
   deliveryRadiusKm: 15,
   totalUnits: 4, // = somme des exemplaires de chaque variante
   productURL: 'https://www.intersport.fr/beige-vtc_electrique_crossover_e-nakamura-p-YJ60W9~TVQ/'
 };
+
+/* ---------- Accessoires ----------
+ *
+ * Le vélo a deux emplacements, et chacun ne reçoit qu'une chose : à
+ * l'avant la potence, à l'arrière l'unique fixation MIK du
+ * porte-bagages. Un siège arrière et un panier arrière ne peuvent donc
+ * pas y tenir ensemble. S'y ajoute un article qui ne s'accroche pas au
+ * vélo mais à la réservation : le porte-vélo de voiture.
+ *
+ * `units` est le nombre d'exemplaires au parc.
+ *
+ * `compteur` est la distinction qui tient tout le reste. À `false`, il
+ * y en a toujours assez pour quatre vélos — quatre paniers avant pour
+ * quatre vélos ne manqueront jamais — donc on ne compte pas. À `true`,
+ * la ressource est rare : elle a son document `availability/{id}` et
+ * elle est décrémentée dans la MÊME transaction que les vélos. Sans
+ * cela, deux familles repartiraient avec le même siège enfant.
+ *
+ * Le parc n'a pas de siège enfant à l'avant : le loueur n'en propose
+ * pas, et l'emplacement avant ne reçoit donc qu'un panier.
+ */
+VB.ACCESSOIRES = [
+  { id: 'panier-avant',    emplacement: 'avant',   label: 'Panier avant',
+    note: 'Pour les courses et les sacs',
+    pricePerDay: 1, units: 4, compteur: false },
+
+  { id: 'panier-arriere',  emplacement: 'arriere', label: 'Panier arrière',
+    note: 'Sur le porte-bagages',
+    pricePerDay: 1, units: 4, compteur: false },
+
+  { id: 'siege-yepp-maxi', emplacement: 'arriere', label: 'Siège enfant',
+    note: 'Thule Yepp Maxi — enfant de 22 kg au plus, 3 à 6 ans',
+    pricePerDay: 4, units: 1, compteur: true, casque: 'enfant-s' },
+
+  { id: 'siege-qibbel',    emplacement: 'arriere', label: 'Siège grand enfant',
+    note: 'Qibbel Junior — 6 à 10 ans',
+    pricePerDay: 4, units: 1, compteur: true, casque: 'enfant-m' },
+
+  { id: 'porte-velo',      emplacement: 'reservation', label: 'Porte-vélo de voiture',
+    note: 'Un seul au parc, pour la réservation entière',
+    pricePerDay: 2, units: 1, compteur: true }
+];
+
+/* Les emplacements du vélo, dans l'ordre où on les propose. */
+VB.EMPLACEMENTS = [
+  { id: 'avant',   label: "À l'avant",   vide: "Rien à l'avant" },
+  { id: 'arriere', label: "À l'arrière", vide: "Rien à l'arrière" }
+];
+
+/* Les casques enfants ne sont pas encore au parc. Tant que ce tableau
+   reste vide, choisir un siège affiche l'avertissement : le casque est
+   obligatoire pour tout enfant de moins de douze ans, passager compris,
+   et louer le siège sans lui met le loueur en défaut. */
+VB.CASQUES_ENFANT = [];
 
 VB.COUNTRY_CODES = [
   { code: '+33', flag: '🇫🇷', label: 'France' },

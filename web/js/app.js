@@ -15,6 +15,11 @@ VB.newDraft = () => {
     variantId: VB.selectedVariantId || VB.BIKE.variants[0].id,
     pricingOptionId: VB.BIKE.pricingOptions[0].id,
     extraIds: [],
+    // Une combinaison d'accessoires par vélo loué, plus celui qu'on est
+    // en train de configurer. Voir `VB.ajusterLignes`.
+    lignes: [VB.ligneVide()],
+    ligneActive: 0,
+    porteVelo: false,
     includesDelivery: false,
     firstName: account ? account.firstName : '',
     lastName: account ? account.lastName : '',
@@ -42,10 +47,51 @@ VB.selectedExtras = d => VB.BIKE.extras
     return { id: x.id, label: x.label, quantity, unitPrice: x.pricePerDay, total: VB.round2(quantity * x.pricePerDay) };
   });
 VB.extrasTotal = d => VB.round2(VB.selectedExtras(d).reduce((sum, x) => sum + x.total, 0));
-VB.computeTotal = d => VB.round2(VB.currentOption(d).price * d.quantity + VB.extrasTotal(d) + (d.includesDelivery ? VB.BIKE.deliveryFee : 0));
+
+/* Les accessoires suivent la même convention que le casque : facturés au
+   jour, le nombre de jours venant de la formule et non du calendrier. Ce
+   qui change, c'est qu'ils sont comptés par article et non par vélo —
+   deux paniers sur deux vélos font une ligne de deux, pas deux lignes. */
+VB.accessoiresTotal = d => VB.round2(VB.accessoiresFactures(d).reduce((sum, x) => sum + x.total, 0));
+
+VB.computeTotal = d => VB.round2(
+  VB.currentOption(d).price * d.quantity
+  + VB.extrasTotal(d)
+  + VB.accessoiresTotal(d)
+  + (d.includesDelivery ? VB.BIKE.deliveryFee : 0));
+/* Le configurateur se redessine en entier : un choix sur un vélo change
+   ce qui reste disponible sur les autres, et le total avec. */
+VB.redessinerConfigurateur = () => {
+  const hote = document.getElementById('configurateur');
+  if (hote) hote.innerHTML = VB.renderConfigurateur(VB.draft);
+  VB.refreshSummary();
+  VB.refreshValidation();
+};
+
 VB.clampQuantity = d => {
   const avail = VB.availableRange(d.start, d.end, d.variantId);
   d.quantity = avail > 0 ? Math.min(d.quantity, avail) : 1;
+  VB.ajusterLignes(d);
+};
+
+/* Un changement de dates peut retirer un accessoire sous le vélo qui le
+   portait : on le décroche partout, et on le dit. Renvoie le libellé de
+   ce qui a été retiré, ou null. */
+VB.libererIndisponibles = d => {
+  let perdu = null;
+  for (const l of (d.lignes || [])) {
+    for (const emplacement of ['avant', 'arriere']) {
+      const id = l[emplacement];
+      const a = id && VB.accessoireById(id);
+      if (a && a.compteur && VB.availableRange(d.start, d.end, id) <= 0) {
+        perdu = a.label; l[emplacement] = null;
+      }
+    }
+  }
+  if (d.porteVelo && VB.availableRange(d.start, d.end, 'porte-velo') <= 0) {
+    perdu = VB.accessoireById('porte-velo').label; d.porteVelo = false;
+  }
+  return perdu;
 };
 
 /* ---------- Routage ---------- */
@@ -331,6 +377,13 @@ VB.pay = async method => {
     pricingOptionId: option.id,
     pricingLabel: option.label, pricePerUnit: option.price,
     extras: VB.selectedExtras(d),
+    // La combinaison de chaque vélo, et le relevé des ressources rares
+    // qu'elle immobilise. Le second se déduit de la première, mais il
+    // part avec la réservation : c'est lui que la transaction décrémente
+    // et que les règles Firestore figent.
+    lignes: (d.lignes || []).map(l => ({ avant: l.avant, arriere: l.arriere })),
+    accessoires: VB.accessoiresFactures(d),
+    ressources: VB.ressourcesDe(d),
     includesDelivery: d.includesDelivery, deliveryFee: VB.BIKE.deliveryFee,
     totalPrice: VB.computeTotal(d),
     firstName: d.firstName.trim(), lastName: d.lastName.trim().toUpperCase(),
@@ -621,7 +674,7 @@ VB.toggleTheme = () => {
 
 VB.bindEvents = () => {
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-action], [data-nav], [data-legal], [data-reservation], [data-invoice], [data-cancel], [data-remove], [data-option], [data-day], [data-month], [data-qty], [data-pay], [data-auth], [data-variant], [data-loueur-filtre]');
+    const t = e.target.closest('[data-action], [data-nav], [data-legal], [data-reservation], [data-invoice], [data-cancel], [data-remove], [data-option], [data-day], [data-month], [data-qty], [data-pay], [data-auth], [data-variant], [data-loueur-filtre], [data-slot], [data-ligne]');
     if (!t) return;
 
     // Navigation principale
@@ -698,6 +751,19 @@ VB.bindEvents = () => {
     }
 
     // Formulaire de réservation
+    /* Un emplacement ne reçoit qu'une chose : choisir remplace, il n'y a
+       donc rien à décocher. `data-acc` vide veut dire « rien ici ». */
+    if (t.dataset.slot) {
+      const ligne = VB.draft.lignes[VB.draft.ligneActive];
+      ligne[t.dataset.slot] = t.dataset.acc || null;
+      return VB.redessinerConfigurateur();
+    }
+
+    if (t.dataset.ligne !== undefined) {
+      VB.draft.ligneActive = Number(t.dataset.ligne);
+      return VB.redessinerConfigurateur();
+    }
+
     if (t.dataset.option) {
       VB.draft.pricingOptionId = t.dataset.option;
       document.querySelectorAll('[data-option]').forEach(b =>
@@ -750,6 +816,11 @@ VB.bindEvents = () => {
   document.addEventListener('change', e => {
     if (!VB.draft) return;
     if (e.target.id === 'fieldCountryCode') { VB.draft.countryCode = e.target.value; VB.refreshValidation(); }
+    if (e.target.id === 'fieldPorteVelo') {
+      VB.draft.porteVelo = e.target.checked;
+      return VB.redessinerConfigurateur();
+    }
+
     if (e.target.id === 'fieldDelivery') { VB.draft.includesDelivery = e.target.checked; VB.refreshSummary(); VB.refreshValidation(); }
     if (e.target.classList.contains('field-extra')) {
       const id = e.target.dataset.extra;

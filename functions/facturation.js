@@ -85,6 +85,24 @@ function lignesFacture(reservation) {
     });
   }
 
+  /* Accessoires. Le client envoie des identifiants et un nombre
+     d'articles ; le serveur en déduit lui-même la quantité facturée à
+     partir des jours de la formule, et le prix depuis sa propre grille.
+     Un accessoire inconnu, ou un compte absurde, ne devient pas une
+     ligne. */
+  const accessoires = Array.isArray(payload.accessoires) ? payload.accessoires : [];
+  for (const a of T.ACCESSOIRES) {
+    const demande = accessoires.find(x => x && x.id === a.id);
+    if (!demande) continue;
+    const articles = Math.max(1, Math.min(quantite, Math.round(Number(demande.quantity) / f.billedDays) || 1));
+    const nombre = a.parVelo ? articles : 1;
+    lignes.push({
+      label: a.parVelo ? `${a.label} (par jour et par vélo)` : `${a.label} (par jour)`,
+      quantity: f.billedDays * nombre,
+      unitPrice: a.pricePerDay
+    });
+  }
+
   if (payload.includesDelivery === true) {
     lignes.push({ label: T.LIVRAISON.label, quantity: 1, unitPrice: T.LIVRAISON.fee });
   }
