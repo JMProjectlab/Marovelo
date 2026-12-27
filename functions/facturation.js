@@ -114,12 +114,15 @@ function lignesFacture(reservation) {
  *  La ligne de frais retenus porte `quantity: 0` : elle s'affiche comme une
  *  note et n'entre pas dans le total remboursé — même convention que le client.
  */
-function lignesAvoir(refund, fee) {
+function lignesAvoir(refund, fee, solde = 0) {
   const lignes = [{
     label: 'Remboursement — annulation de la réservation',
     quantity: 1,
     unitPrice: T.centimes(refund)
   }];
+  if (solde > 0) {
+    lignes.push({ label: 'Solde non réglé, annulé', quantity: 1, unitPrice: T.centimes(solde) });
+  }
   if (fee > 0) {
     const montant = T.centimes(fee).toFixed(2).replace('.', ',') + ' €';
     lignes.push({
@@ -130,6 +133,15 @@ function lignesAvoir(refund, fee) {
     });
   }
   return lignes;
+}
+
+/** Part réglée à la réservation : la totalité, ou un acompte de 30 %. Le
+    montant est recalculé ici ; seul le CHOIX vient du client. Le paiement est
+    encore simulé : avec Revolut, c'est lui qui fera foi. */
+const PART_ACOMPTE = 0.3;
+function montantVerse(payload, montant) {
+  return payload && payload.paymentPlan === 'deposit'
+    ? T.centimes(montant * PART_ACOMPTE) : montant;
 }
 
 function total(lignes) {
@@ -186,14 +198,16 @@ function palierAnnulation(depart, maintenant) {
 
 /** Frais retenus et montant remboursé, à partir du total de la facture
  *  déjà émise — jamais d'un montant envoyé par le client. */
-function fraisEtRemboursement(montantFacture, depart, maintenant) {
+function fraisEtRemboursement(montantFacture, depart, maintenant, verse = montantFacture) {
   const palier = palierAnnulation(depart, maintenant);
   const ratio = palier === 'started' ? 1 : palier === 'partial' ? T.ANNULATION.feeRatio : 0;
-  const fee = T.centimes(montantFacture * ratio);
-  return { palier, fee, refund: T.centimes(montantFacture - fee) };
+  // Avec un acompte : la retenue ne dépasse pas ce qui a été versé, et
+  // l'avoir (`credit`) annule aussi le solde non réglé.
+  const fee = T.centimes(Math.min(montantFacture * ratio, verse));
+  return { palier, fee, refund: T.centimes(verse - fee), credit: T.centimes(montantFacture - fee) };
 }
 
 module.exports = {
   libellePaiement, referencePaiement, lignesFacture, lignesAvoir, total,
-  palierAnnulation, fraisEtRemboursement, instantParis, instantDepart
+  palierAnnulation, fraisEtRemboursement, instantParis, instantDepart, montantVerse
 };

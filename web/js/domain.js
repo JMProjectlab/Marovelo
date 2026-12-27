@@ -262,8 +262,19 @@ VB.cancellationTier = (departure, now) => {
 VB.tierRatio = tier => (tier === 'started' ? 1 : tier === 'partial' ? VB.CANCELLATION.feeRatio : 0);
 VB.feePercent = () => Math.round(VB.CANCELLATION.feeRatio * 100);
 VB.incursCancellationFee = departure => VB.cancellationTier(departure) !== 'free';
-VB.cancellationFee = (amount, departure) => VB.round2(amount * VB.tierRatio(VB.cancellationTier(departure)));
-VB.cancellationRefund = (amount, departure) => VB.round2(amount - VB.cancellationFee(amount, departure));
+// La retenue se calcule sur le total, sans jamais dépasser ce qui a été versé
+// (`paid`) : avec un acompte, on ne réclame pas le solde.
+VB.cancellationFee = (amount, departure, paid = amount) =>
+  VB.round2(Math.min(amount * VB.tierRatio(VB.cancellationTier(departure)), paid));
+VB.cancellationRefund = (amount, departure, paid = amount) =>
+  VB.round2(paid - VB.cancellationFee(amount, departure, paid));
+
+/* ---------- Acompte ---------- */
+VB.DEPOSIT_RATIO = 0.3;
+VB.dueNow = (total, plan) => (plan === 'deposit' ? VB.round2(total * VB.DEPOSIT_RATIO) : total);
+/** Les réservations antérieures à l'acompte ont été payées en entier. */
+VB.amountPaid = r => r.amountPaid ?? r.totalPrice;
+VB.balanceDue = r => VB.round2(r.totalPrice - VB.amountPaid(r));
 
 VB.cancellationNoticeTitle = departure => {
   switch (VB.cancellationTier(departure)) {
@@ -273,28 +284,28 @@ VB.cancellationNoticeTitle = departure => {
   }
 };
 
-VB.cancellationNoticeBody = (amount, departure) => {
+VB.cancellationNoticeBody = (amount, departure, paid = amount) => {
   switch (VB.cancellationTier(departure)) {
     case 'started':
       return "La location a commencé : elle ne peut plus être remboursée. Une annulation ne donnera lieu à aucun remboursement.";
     case 'partial':
-      return `Votre location débute ${VB.formatDeparture(departure)}. Vous êtes dans la période de frais d'annulation : toute annulation entraîne une retenue de ${VB.feePercent()} %, soit ${VB.formatEUR(VB.cancellationFee(amount, departure))}.`;
+      return `Votre location débute ${VB.formatDeparture(departure)}. Vous êtes dans la période de frais d'annulation : toute annulation entraîne une retenue de ${VB.feePercent()} %, soit ${VB.formatEUR(VB.cancellationFee(amount, departure, paid))} (dans la limite des sommes versées).`;
     default:
       return "L'annulation est encore sans frais.";
   }
 };
 
-VB.cancellationWarning = (amount, departure) => {
-  const fee = VB.cancellationFee(amount, departure);
-  const refund = VB.cancellationRefund(amount, departure);
+VB.cancellationWarning = (amount, departure, paid = amount) => {
+  const fee = VB.cancellationFee(amount, departure, paid);
+  const refund = VB.cancellationRefund(amount, departure, paid);
   const h = VB.CANCELLATION.feeWindowHours;
   switch (VB.cancellationTier(departure)) {
     case 'started':
-      return `Votre location a déjà commencé : elle ne peut pas être remboursée. En confirmant, la réservation sera annulée et aucun remboursement ne sera effectué (${VB.formatEUR(amount)} restent dus).`;
+      return `Votre location a déjà commencé : elle ne peut pas être remboursée. En confirmant, la réservation sera annulée et aucun remboursement ne sera effectué (${VB.formatEUR(paid)} versés sont conservés).`;
     case 'partial':
-      return `Votre location débute ${VB.formatDeparture(departure)}. À ${h} heures ou moins du départ, des frais d'annulation de ${VB.feePercent()} % s'appliquent : ${VB.formatEUR(fee)} seront retenus et ${VB.formatEUR(refund)} vous seront remboursés.`;
+      return `Votre location débute ${VB.formatDeparture(departure)}. À ${h} heures ou moins du départ, des frais d'annulation de ${VB.feePercent()} % s'appliquent, dans la limite des sommes versées : ${VB.formatEUR(fee)} seront retenus et ${VB.formatEUR(refund)} vous seront remboursés.`;
     default:
-      return `Votre location débute ${VB.formatDeparture(departure)}. L'annulation est sans frais : vous serez remboursé de ${VB.formatEUR(amount)}.`;
+      return `Votre location débute ${VB.formatDeparture(departure)}. L'annulation est sans frais : vous serez remboursé de ${VB.formatEUR(paid)}.`;
   }
 };
 
@@ -514,6 +525,8 @@ VB.issueInvoice = async (reservation, method) => {
     // Pointeur vers l'encaissement, jamais un montant : l'app n'enregistre pas
     // les règlements, le prestataire de paiement fait foi pour l'argent.
     paymentReference: reservation.paymentReference || null,
+    amountPaid: VB.amountPaid(reservation),
+    balanceDue: VB.balanceDue(reservation),
     source: 'local'
   };
   VB.state.invoices.push(invoice);
@@ -544,6 +557,8 @@ VB.issueCreditNote = async (reservation, refundAmount, feeAmount) => {
     quantity: 1,
     unitPrice: refundAmount
   }];
+  const unpaid = VB.round2(reservation.totalPrice - feeAmount - refundAmount);
+  if (unpaid > 0) lines.push({ label: 'Solde non réglé, annulé', quantity: 1, unitPrice: unpaid });
   if (feeAmount > 0) {
     lines.push({
       label: `Frais d'annulation retenus (${VB.feePercent()} %, annulation à ${VB.CANCELLATION.feeWindowHours} heures ou moins du départ) : ${VB.formatEUR(feeAmount)} — non remboursés`,

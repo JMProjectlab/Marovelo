@@ -402,3 +402,12 @@ test('le libellé de paiement est repris à l’identique du client', () => {
   assert.equal(F.libellePaiement('applePay'), 'Apple Pay');
   assert.equal(F.libellePaiement(undefined), null);
 });
+
+test("avec un acompte, la retenue ne dépasse pas le versé et l'avoir annule le solde", () => {
+  const verse = F.montantVerse({ paymentPlan: 'deposit' }, 100);
+  assert.equal(verse, 30);
+  const depart = F.instantDepart(resa('2026-12-01'));
+  const r = F.fraisEtRemboursement(100, depart, new Date('2026-12-01T08:00:00Z'), verse);
+  assert.deepEqual([r.fee, r.refund, r.credit], [30, 0, 70]);
+  assert.equal(F.total(F.lignesAvoir(r.refund, r.fee, r.credit - r.refund)), 70);
+});

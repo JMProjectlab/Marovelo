@@ -125,7 +125,8 @@ enum LegalContent {
                 body: """
                 Vos données sont destinées aux seules personnes habilitées de Mar'O Velo chargées de la gestion des locations. Elles ne sont ni vendues, ni cédées, ni transmises à des tiers à des fins commerciales.
 
-                [À COMPLÉTER : lister les éventuels sous-traitants — outil d'e-mailing, prestataire de paiement, logiciel de gestion.]
+                Revolut, pour le paiement et la caution.
+                [À COMPLÉTER : lister les autres sous-traitants — outil d'e-mailing, prestataire de paiement, logiciel de gestion.]
                 """
             ),
             .init(
@@ -166,7 +167,7 @@ enum LegalContent {
         id: "cgl",
         title: "Conditions générales de location",
         summary: "Réservation, tarifs, garantie, responsabilité, annulation et restitution.",
-        lastUpdated: "[À COMPLÉTER : date de mise à jour]",
+        lastUpdated: "1er janvier 2027",
         sections: [
             .init(
                 id: "objet",
@@ -185,8 +186,8 @@ enum LegalContent {
 
                 Le contrat est formé à la confirmation expresse par Mar'O Velo.
 
-                Âge minimum du locataire : [À COMPLÉTER : âge requis]
-                Pièces à présenter au retrait : [À COMPLÉTER : pièce d'identité, justificatif de domicile…]
+                Âge minimum du locataire : 18 ans
+                Pièces à présenter au retrait : pièce d'identité, dont Mar'O Velo prend une photo.
                 """
             ),
             .init(
@@ -204,14 +205,22 @@ enum LegalContent {
 
                 Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
 
-                Modalités de paiement : [À COMPLÉTER : moment du paiement et moyens acceptés.]
+                Modalités de paiement : à la réservation, directement sur le site, par carte bancaire via Revolut, au choix un acompte de 30 % ou la totalité du montant.
+                En cas d'acompte, le solde est réglé au retrait du vélo.
                 """
             ),
             .init(
                 id: "garantie",
                 heading: "4. Dépôt de garantie",
                 body: """
-                [À COMPLÉTER : montant du dépôt de garantie, forme — empreinte bancaire, chèque non encaissé —, et délai de restitution après retour du vélo.]
+                Une caution de 500 € par vélo est demandée avant la remise du vélo. Elle est gérée via Revolut.
+
+                • Location de moins de 7 jours : une empreinte bancaire est prise. Aucun débit n'est effectué, sauf mise en œuvre de la caution.
+                • Location de 7 jours ou plus : le locataire enregistre sa carte avec authentification forte (3D Secure) et autorise Mar'O Velo à renouveler l'empreinte ou à débiter les sommes dues au titre de la caution jusqu'à la clôture du contrat.
+
+                La carte doit être une carte physique Visa ou Mastercard au nom du locataire, valable jusqu'à la fin de la location. Les cartes virtuelles, prépayées ou rechargeables sont refusées. Sans carte conforme ou sans plafond suffisant, Mar'O Velo peut refuser de remettre le vélo.
+
+                Après un retour sans dégât, la caution est libérée sous 48 heures. La banque peut mettre quelques jours de plus à faire réapparaître le montant.
                 """
             ),
             .init(
@@ -238,8 +247,37 @@ enum LegalContent {
 
                 Le locataire est responsable du vélo et des accessoires pendant toute la durée de la location.
 
-                [À COMPLÉTER : conditions de prise en charge en cas de vol — dépôt de plainte, franchise applicable, restitution de l'antivol.]
-                [À COMPLÉTER : conditions de facturation en cas de casse ou de détérioration, et grille de refacturation le cas échéant.]
+                En cas de vol, le locataire dépose plainte sous 48 heures et transmet le récépissé à Mar'O Velo. La somme de 500 € reste due.
+
+                En cas de dégât, de perte ou de vol imputable au locataire, sont dus :
+                • le coût réel de remise en état ou de remplacement, sur devis, facture ou selon le barème ci-dessous ;
+                • 25 € de frais de dossier ;
+                • une indemnité d'immobilisation de 14,50 € par jour (50 % du tarif journée), dans la limite de 7 jours.
+
+                L'usure normale et les pannes dues à un défaut d'entretien ne sont pas facturées.
+
+                Barème indicatif (le montant retenu ne dépasse pas le coût réel justifié) :
+                • Vol ou non-restitution du vélo : 500 €
+                • Cadre plié, fissuré ou cassé : 500 €
+                • Batterie volée, perdue ou détruite : 450 à 500 €
+                • Moteur endommagé (choc ou immersion) : 400 à 500 €
+                • Écran ou console : 130 €
+                • Chargeur : 80 €
+                • Câblage ou capteur arraché : 65 €
+                • Antivol : 40 €
+                • Clé : 25 €
+                • Casque, panier, porte-bagages ou siège enfant : 30 à 60 €
+                • Porte-vélo de voiture : prix de remplacement, sur justificatif
+                • Roue hors d'usage : 80 à 130 €
+                • Roue voilée : 25 €
+                • Dérailleur ou patte de dérailleur : 55 €
+                • Pneu, selle, levier ou disque de frein : 35 €
+                • Chaîne : 30 €
+                • Éclairage : 25 €
+                • Pédale, poignée ou béquille : 20 €
+                • Crevaison : 15 €
+
+                Avant tout prélèvement, le locataire reçoit par e-mail le détail des sommes et les justificatifs. Si le montant dépasse la caution, le solde est à payer sous 15 jours après réception du devis ou de la facture.
                 """
             ),
             .init(
@@ -249,7 +287,7 @@ enum LegalContent {
                 Mar'O Velo est couvert par une assurance responsabilité civile professionnelle :
                 [À COMPLÉTER : nom de l'assureur, numéro de contrat et étendue géographique.]
 
-                [À COMPLÉTER : préciser ce qui reste à la charge du locataire et si sa propre responsabilité civile est requise.]
+                Le locataire doit disposer de sa propre assurance responsabilité civile.
                 """
             ),
             .init(
@@ -263,6 +301,8 @@ enum LegalContent {
 
                 Heure de départ : 9 h pour la demi-journée et la journée, 19 h pour le week-end, 9 h pour la semaine.
 
+                En cas d'acompte, la somme retenue ne dépasse pas le montant déjà versé.
+
                 Le remboursement est effectué sur le moyen de paiement d'origine et donne lieu à l'émission d'un avoir.
 
                 [À COMPLÉTER : clause de rétractation, à faire rédiger ou valider par un juriste. La réservation à distance ouvre en principe un droit de rétractation de 14 jours. L'article L221-28, 12° du Code de la consommation en excepte les activités de loisirs qui doivent être fournies à une date ou une période déterminée, ce qui est susceptible de s'appliquer ici — mais l'exception ne joue que si elle est portée à la connaissance du client avant qu'il valide sa réservation.]
@@ -274,7 +314,10 @@ enum LegalContent {
                 body: """
                 Le vélo est restitué à la date, à l'heure et au lieu convenus, dans l'état où il a été remis.
 
-                [À COMPLÉTER : pénalité applicable en cas de retard et conditions de restitution anticipée.]
+                • Retard non signalé : au-delà de 30 minutes de tolérance, 10 € par heure entamée.
+                • Vélo rendu anormalement sale (boue épaisse, sable incrusté) : 20 €.
+
+                Une restitution anticipée ne donne lieu à aucun remboursement.
                 """
             ),
             .init(
@@ -288,7 +331,7 @@ enum LegalContent {
                 id: "litiges",
                 heading: "11. Réclamations et litiges",
                 body: """
-                Toute réclamation peut être adressée à [À COMPLÉTER : adresse e-mail de contact].
+                Toute réclamation peut être adressée à marovelo.location@gmail.com.
 
                 Conformément au Code de la consommation, le client peut recourir gratuitement à un médiateur de la consommation :
                 [À COMPLÉTER : nom, adresse et site du médiateur auquel Mar'O Velo adhère — l'adhésion à un dispositif de médiation est obligatoire pour les professionnels vendant à des particuliers.]

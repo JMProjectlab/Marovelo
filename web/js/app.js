@@ -295,7 +295,7 @@ VB.askCancel = id => {
   if (!r) return;
   VB.openDialog({
     title: 'Annuler cette réservation ?',
-    message: VB.cancellationWarning(r.totalPrice, VB.departureInstant(r)),
+    message: VB.cancellationWarning(r.totalPrice, VB.departureInstant(r), VB.amountPaid(r)),
     confirmLabel: "Confirmer l'annulation",
     cancelLabel: 'Conserver ma réservation',
     danger: true,
@@ -322,10 +322,14 @@ VB.doCancel = async id => {
   }
 
   const departure = VB.departureInstant(r);
-  const fee = VB.cancellationFee(r.totalPrice, departure);
-  const refund = VB.cancellationRefund(r.totalPrice, departure);
-  // Rien à rembourser (location commencée) : pas d'avoir à émettre.
-  const creditNote = refund > 0 ? await VB.issueCreditNote(r, refund, fee) : null;
+  const paid = VB.amountPaid(r);
+  const fee = VB.cancellationFee(r.totalPrice, departure, paid);
+  const refund = VB.cancellationRefund(r.totalPrice, departure, paid);
+  // Location commencée : pas d'avoir. Sinon l'avoir couvre aussi le solde
+  // non réglé, même quand rien n'est remboursé.
+  const credit = VB.round2(r.totalPrice - fee);
+  const creditNote = !VB.hasStarted(departure) && credit > 0
+    ? await VB.issueCreditNote(r, refund, fee) : null;
 
   // Le serveur recalcule les frais et le remboursement depuis la facture qu'il
   // a émise et depuis SON horloge. Quand il a répondu, ses montants
@@ -339,7 +343,7 @@ VB.doCancel = async id => {
   r.cancellationFee = fraisRetenus;
   r.refundedAmount = rembourse;
   r.creditNoteNumber = creditNote ? creditNote.number : null;
-  if (r.paymentStatus === 'paid') r.paymentStatus = 'refunded';
+  if (['paid', 'deposit'].includes(r.paymentStatus) && rembourse > 0) r.paymentStatus = 'refunded';
   VB.saveReservations();
   if (VB.Remote?.active && VB.Accounts.currentId()) {
     // Le détail comptable de l'annulation (frais, avoir) rejoint le serveur.
@@ -400,7 +404,9 @@ VB.pay = async method => {
   if (method === 'applePay' && applePayBtn) applePayBtn.innerHTML = '<span class="spinner"></span>';
   else if (cardBtn) cardBtn.textContent = 'Paiement en cours…';
 
-  const result = await VB.chargePayment(VB.computeTotal(VB.draft), method);
+  const plan = VB.draft.paymentPlan === 'deposit' ? 'deposit' : 'full';
+  const dueNow = VB.dueNow(VB.computeTotal(VB.draft), plan);
+  const result = await VB.chargePayment(dueNow, method);
   const d = VB.draft;
   const option = VB.currentOption(d);
 
@@ -428,7 +434,8 @@ VB.pay = async method => {
     countryCode: d.countryCode, phone: d.phone.trim(), email: d.email.trim(),
     notes: d.notes.trim(),
     createdAt: new Date(), acceptedTermsAt: new Date(),
-    status: 'confirmed', paymentStatus: 'paid', paymentMethod: method,
+    status: 'confirmed', paymentStatus: plan === 'deposit' ? 'deposit' : 'paid', paymentMethod: method,
+    paymentPlan: plan, amountPaid: dueNow,
     paymentReference: result.transactionReference, paidAt: result.processedAt,
     invoiceNumber: null,
     cancelledAt: null, cancellationFee: null, refundedAmount: null, creditNoteNumber: null
@@ -712,7 +719,7 @@ VB.toggleTheme = () => {
 
 VB.bindEvents = () => {
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-action], [data-nav], [data-legal], [data-reservation], [data-invoice], [data-cancel], [data-remove], [data-option], [data-day], [data-month], [data-qty], [data-pay], [data-auth], [data-variant], [data-loueur-filtre], [data-slot], [data-ligne], [data-vue3d]');
+    const t = e.target.closest('[data-action], [data-nav], [data-legal], [data-reservation], [data-invoice], [data-cancel], [data-remove], [data-option], [data-day], [data-month], [data-qty], [data-pay], [data-plan], [data-auth], [data-variant], [data-loueur-filtre], [data-slot], [data-ligne], [data-vue3d]');
     if (!t) return;
 
     // Navigation principale
@@ -763,6 +770,19 @@ VB.bindEvents = () => {
     if (t.dataset.invoice) return VB.navigate({ name: 'invoice', id: t.dataset.invoice });
     if (t.dataset.cancel) return VB.askCancel(t.dataset.cancel);
     if (t.dataset.remove) return VB.askRemove(t.dataset.remove);
+    // Changement de formule de paiement : mise à jour sur place, pour ne pas
+    // effacer la saisie de carte en cours.
+    if (t.dataset.plan) {
+      VB.draft.paymentPlan = t.dataset.plan;
+      document.querySelectorAll('[data-plan]').forEach(b =>
+        b.setAttribute('aria-pressed', b.dataset.plan === t.dataset.plan));
+      const total = VB.computeTotal(VB.draft);
+      const due = VB.dueNow(total, t.dataset.plan);
+      document.getElementById('payCardBtn').textContent = `Payer ${VB.formatEUR(due)}`;
+      document.getElementById('dueNow').textContent = VB.formatEUR(due);
+      document.getElementById('balanceLater').textContent = VB.formatEUR(VB.round2(total - due));
+      return;
+    }
     if (t.dataset.pay) return VB.pay(t.dataset.pay);
     if (t.dataset.auth) {
       switch (t.dataset.auth) {
