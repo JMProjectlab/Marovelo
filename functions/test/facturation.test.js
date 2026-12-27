@@ -84,7 +84,11 @@ test('l’année retenue est l’année parisienne, pas l’année UTC', () => {
 
 /* ---------- Lignes de facture ---------- */
 
-function reservation(extra = {}) {
+/* `extra` surcharge le `payload` — ce que le client a demandé — et
+   `racine` ce que les règles Firestore figent à la création, dont la
+   taille. Les deux ne se mélangent pas : la facturation lit la taille
+   à la racine, précisément pour ne pas la prendre du client. */
+function reservation(extra = {}, racine = {}) {
   return {
     uid: 'u1',
     variantId: 'sm',
@@ -101,7 +105,8 @@ function reservation(extra = {}) {
       lastName: 'DUPONT',
       email: 'marie@example.com',
       ...extra
-    }
+    },
+    ...racine
   };
 }
 
@@ -111,7 +116,22 @@ test('une journée pour deux vélos : une ligne, 2 × 29 €', () => {
   assert.equal(lignes[0].quantity, 2);
   assert.equal(lignes[0].unitPrice, 29);
   assert.equal(F.total(lignes), 58);
-  assert.match(lignes[0].label, /^Location E-ACTV 100 LF C2 S \/ M — Journée$/);
+  assert.match(lignes[0].label, /^Location Nakamura Crossover E S \/ M — Journée$/);
+});
+
+/* Le parc est passé au Crossover E en taille unique le 13/12/2026. Deux
+   exigences se croisent ici, et c'est pour ça qu'elles sont testées :
+   une réservation d'aujourd'hui ne mentionne plus aucune taille, et une
+   réservation prise du temps des deux tailles garde la sienne — une
+   facture déjà émise ne se réécrit pas. */
+test('une réservation en taille unique ne mentionne aucune taille', () => {
+  const lignes = F.lignesFacture(reservation({ variantLabel: 'Taille unique' }, { variantId: 'unique' }));
+  assert.match(lignes[0].label, /^Location Nakamura Crossover E — Journée$/);
+});
+
+test('une réservation d’avant le changement garde sa taille', () => {
+  const lignes = F.lignesFacture(reservation({ variantLabel: 'L / XL' }, { variantId: 'lxl' }));
+  assert.match(lignes[0].label, /^Location Nakamura Crossover E L \/ XL — Journée$/);
 });
 
 test('les options sont facturées 1 € par jour et par vélo, selon la formule', () => {
