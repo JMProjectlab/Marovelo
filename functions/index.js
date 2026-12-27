@@ -307,9 +307,15 @@ exports.emettreAvoir = onCall(PLAFOND, async request => {
       // Le montant crédité se déduit de la facture déjà émise et de l'horloge
       // du serveur — jamais d'un montant envoyé par le client.
       const montantFacture = F.total(factureSnap.data().lines || []);
-      const { fee, refund, palier } = F.fraisEtRemboursement(
-        montantFacture, reservation.startDay, maintenant
-      );
+      // Le palier se compte en heures jusqu'à l'instant de départ : la date de
+      // début, à l'heure de départ de la formule (grille du serveur).
+      let depart;
+      try {
+        depart = F.instantDepart(reservation);
+      } catch (e) {
+        throw new HttpsError('failed-precondition', "Formule inconnue : impossible de dater le départ.");
+      }
+      const { fee, refund, palier } = F.fraisEtRemboursement(montantFacture, depart, maintenant);
 
       if (refund <= 0) {
         // Location déjà commencée : rien à rembourser, donc pas d'avoir.

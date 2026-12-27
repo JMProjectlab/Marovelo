@@ -71,15 +71,15 @@ function jourLong(cle) {
  *
  *  Écrites à partir de `T.ANNULATION`, la même constante que le calcul du
  *  remboursement : le texte promis au client ne peut pas diverger de la règle
- *  exécutée. Quand la règle des 48 heures arrivera, c'est ici et dans le calcul
- *  qu'elle changera — à un seul endroit pour le serveur. */
+ *  exécutée. Les délais se comptent en heures, jusqu'à l'heure de départ de la
+ *  formule (`heureDepart`). */
 function conditionsAnnulation() {
-  const n = T.ANNULATION.feeWindowDays;
+  const h = T.ANNULATION.feeWindowHours;
   const pct = Math.round(T.ANNULATION.feeRatio * 100);
   return [
-    `Annulation à plus de ${n} jours du départ : remboursement intégral.`,
-    `Annulation à ${n} jours ou moins du départ, jour du départ inclus : ${pct} % du montant sont retenus.`,
-    'Location déjà commencée : aucun remboursement.',
+    `Annulation plus de ${h} heures avant l'heure de départ : remboursement intégral.`,
+    `Annulation ${h} heures ou moins avant l'heure de départ : ${pct} % du montant sont retenus.`,
+    "Après l'heure de départ, la location est commencée : aucun remboursement.",
     "Le remboursement est effectué sur le moyen de paiement d'origine."
   ];
 }

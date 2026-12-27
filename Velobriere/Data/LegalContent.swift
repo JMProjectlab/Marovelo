@@ -257,9 +257,11 @@ enum LegalContent {
                 heading: "8. Annulation et rétractation",
                 body: """
                 Conditions appliquées par l'application :
-                • annulation à plus de 2 jours du départ : remboursement intégral ;
-                • annulation à 2 jours ou moins du départ, jour du départ inclus : 50 % du montant sont retenus ;
-                • location déjà commencée : aucun remboursement.
+                • annulation plus de 48 heures avant l'heure de départ : remboursement intégral ;
+                • annulation 48 heures ou moins avant l'heure de départ : 50 % du montant sont retenus ;
+                • après l'heure de départ, la location est commencée : aucun remboursement.
+
+                Heure de départ : 9 h pour la demi-journée et la journée, 19 h pour le week-end, 9 h pour la semaine.
 
                 Le remboursement est effectué sur le moyen de paiement d'origine et donne lieu à l'émission d'un avoir.
 

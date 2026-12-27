@@ -92,8 +92,9 @@ test('un montant envoyé par le client n’atteint pas le mail', () => {
 test('les conditions d’annulation sont celles que le code applique', () => {
   const { text } = message().message;
   for (const ligne of C.conditionsAnnulation()) assert.ok(text.includes(ligne), ligne);
-  const n = T.ANNULATION.feeWindowDays;
-  assert.match(text, new RegExp(`plus de ${n} jours du départ : remboursement intégral`));
+  const h = T.ANNULATION.feeWindowHours;
+  assert.match(text, new RegExp(`plus de ${h} heures avant l'heure de départ : remboursement intégral`));
+  assert.doesNotMatch(text, /jours du départ/);
 });
 
 test('l’identité du loueur figure dans le mail', () => {

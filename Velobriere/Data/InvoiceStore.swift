@@ -126,7 +126,7 @@ final class InvoiceStore: ObservableObject {
         if feeAmount > 0 {
             lines.append(.init(
                 id: "frais",
-                label: "Frais d'annulation retenus (50 %, annulation à moins de \(CancellationPolicy.feeWindowDays) jours) : \(feeAmount.eur) — non remboursés",
+                label: "Frais d'annulation retenus (50 %, annulation à \(CancellationPolicy.feeWindowHours) heures ou moins du départ) : \(feeAmount.eur) — non remboursés",
                 quantity: 0,
                 unitPrice: 0
             ))
