@@ -79,12 +79,24 @@ VB.redessinerConfigurateur = () => {
 VB.monterScene3D = () => {
   const hote = document.getElementById('scene3d');
   if (!hote) { if (VB.Scene3D && VB.Scene3D.monte) VB.Scene3D.demonter(); return; }
-  if (!VB.Scene3D || !VB.Scene3D.monter(hote)) { hote.classList.add('sans-3d'); return; }
+  if (!VB.Scene3D || !VB.Scene3D.monter(hote)) {
+    hote.classList.add('sans-3d');
+    hote.classList.remove('avec-3d');     // la photo reprend sa place
+    return;
+  }
   hote.classList.remove('sans-3d');
+  hote.classList.add('avec-3d');
   VB.rafraichirScene3D();
 };
 
 /** Montre au client le vélo qu'il est en train de composer. */
+/* Si un modèle ne répond pas après coup, la scène se démonte : on
+   remontre la photo plutôt que de laisser un cadre vide. */
+document.addEventListener('vb:scene3d-indisponible', () => {
+  const hote = document.getElementById('scene3d');
+  if (hote) { hote.classList.remove('avec-3d'); hote.classList.add('sans-3d'); }
+});
+
 VB.rafraichirScene3D = () => {
   if (!VB.Scene3D || !VB.Scene3D.monte) return;
   const d = VB.draft;

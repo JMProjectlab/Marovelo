@@ -1710,6 +1710,12 @@ a.social-tile:hover {
 }
 #scene3d.sans-3d .vues-3d { display: none; }
 
+/* Le canvas est transparent : sans cette règle, la photo de repli reste
+   visible DERRIÈRE le vélo en 3D et les deux se superposent. Elle est
+   masquée plutôt que retirée du document — c'est elle qui donne sa
+   hauteur au bloc, et c'est elle qu'on remontre si la 3D s'en va. */
+#scene3d.avec-3d img { visibility: hidden; }
+
 .hero-visual-compact { aspect-ratio: 16 / 11; overflow: hidden; border-radius: var(--radius-card); margin-bottom: 18px; }
 .hero-visual-compact img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
