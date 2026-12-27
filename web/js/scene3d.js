@@ -56,7 +56,7 @@ VB.Scene3D = (() => {
     'siege-qibbel':    { osier: false, x: RACK.x + 0.055, y: RACK.y - 0.700 }
   };
 
-  let renderer, scene, camera, groupe, accessoires = {}, raf = null, hote = null;
+  let renderer, scene, camera, groupe, accessoires = {}, raf = null, hote = null, observateur = null;
   let yawCible = -34, yawCourant = -34, pret = false, dernierFrame = -1e9;
 
   /* Un vélo qui tourne tout seul est une animation : on ne l'impose pas
@@ -298,10 +298,14 @@ VB.Scene3D = (() => {
     peindre();
   }
 
+  let derniereTaille = '';
   function dimensionner() {
     if (!renderer || !hote) return;
     const w = hote.clientWidth, h = hote.clientHeight;
     if (!w || !h) return;
+    const cle = w + 'x' + h;
+    if (cle === derniereTaille) return;    // l'observateur se déclenche souvent
+    derniereTaille = cle;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -358,7 +362,17 @@ VB.Scene3D = (() => {
       }
 
       charger();
-      window.addEventListener('resize', dimensionner);
+      /* Un écouteur `resize` de fenêtre ne voit que les changements de
+         fenêtre. Le bloc, lui, change aussi de taille quand la colonne
+         se réorganise ou que le configurateur se redessine — et un
+         canvas qui ne suit pas se retrouve étiré et flou. On observe
+         donc le bloc, pas la fenêtre. */
+      if (window.ResizeObserver) {
+        observateur = new ResizeObserver(dimensionner);
+        observateur.observe(hote);
+      } else {
+        window.addEventListener('resize', dimensionner);
+      }
       attraper();
       dimensionner();
       boucle();
@@ -388,6 +402,7 @@ VB.Scene3D = (() => {
     demonter() {
       if (raf) { cancelAnimationFrame(raf); raf = null; }
       if (renderer) { renderer.dispose(); if (renderer.domElement.parentNode) renderer.domElement.remove(); }
+      if (observateur) { observateur.disconnect(); observateur = null; }
       window.removeEventListener('resize', dimensionner);
       renderer = scene = camera = groupe = hote = null;
       accessoires = {}; pret = false; autoRotate = true;
