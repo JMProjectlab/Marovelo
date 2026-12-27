@@ -166,7 +166,7 @@ enum LegalContent {
         id: "cgl",
         title: "Conditions générales de location",
         summary: "Réservation, tarifs, garantie, responsabilité, annulation et restitution.",
-        lastUpdated: "[À COMPLÉTER : date de mise à jour]",
+        lastUpdated: "1er janvier 2027",
         sections: [
             .init(
                 id: "objet",
@@ -186,7 +186,7 @@ enum LegalContent {
                 Le contrat est formé à la confirmation expresse par Mar'O Velo.
 
                 Âge minimum du locataire : 18 ans
-                Pièces à présenter au retrait : [À COMPLÉTER : pièce d'identité, justificatif de domicile…]
+                Pièces à présenter au retrait : pièce d'identité, dont Mar'O Velo prend une photo.
                 """
             ),
             .init(
@@ -204,7 +204,8 @@ enum LegalContent {
 
                 Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
 
-                Modalités de paiement : [À COMPLÉTER : moment du paiement et moyens acceptés.]
+                Modalités de paiement : à la réservation, directement sur le site et par carte bancaire, au choix un acompte de 30 % ou la totalité du montant.
+                [À COMPLÉTER : date de règlement du solde en cas d'acompte.]
                 """
             ),
             .init(
@@ -245,7 +246,7 @@ enum LegalContent {
 
                 Le locataire est responsable du vélo et des accessoires pendant toute la durée de la location.
 
-                [À COMPLÉTER : conditions de prise en charge en cas de vol — dépôt de plainte, franchise applicable, restitution de l'antivol.]
+                En cas de vol, le locataire dépose plainte sous 48 heures et transmet le récépissé à Mar'O Velo. La somme de 500 € reste due.
 
                 En cas de dégât, de perte ou de vol imputable au locataire, sont dus :
                 • le coût réel de remise en état ou de remplacement, sur devis, facture ou selon le barème ci-dessous ;
@@ -285,7 +286,7 @@ enum LegalContent {
                 Mar'O Velo est couvert par une assurance responsabilité civile professionnelle :
                 [À COMPLÉTER : nom de l'assureur, numéro de contrat et étendue géographique.]
 
-                [À COMPLÉTER : préciser ce qui reste à la charge du locataire et si sa propre responsabilité civile est requise.]
+                Le locataire doit disposer de sa propre assurance responsabilité civile.
                 """
             ),
             .init(
@@ -311,7 +312,7 @@ enum LegalContent {
                 • Retard non signalé : au-delà de 30 minutes de tolérance, 10 € par heure entamée.
                 • Vélo rendu anormalement sale (boue épaisse, sable incrusté) : 20 €.
 
-                [À COMPLÉTER : conditions de restitution anticipée.]
+                Une restitution anticipée ne donne lieu à aucun remboursement.
                 """
             ),
             .init(
@@ -325,7 +326,7 @@ enum LegalContent {
                 id: "litiges",
                 heading: "11. Réclamations et litiges",
                 body: """
-                Toute réclamation peut être adressée à [À COMPLÉTER : adresse e-mail de contact].
+                Toute réclamation peut être adressée à marovelo.location@gmail.com.
 
                 Conformément au Code de la consommation, le client peut recourir gratuitement à un médiateur de la consommation :
                 [À COMPLÉTER : nom, adresse et site du médiateur auquel Mar'O Velo adhère — l'adhésion à un dispositif de médiation est obligatoire pour les professionnels vendant à des particuliers.]
