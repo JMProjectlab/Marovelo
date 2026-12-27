@@ -57,6 +57,7 @@ invoices/{reservationId}        la facture de location
 invoices/{reservationId}-AV     l'avoir d'annulation
 counters/FA-2026                { prefix: "FA", year: 2026, dernier: 12 }
 counters/AV-2026                { prefix: "AV", year: 2026, dernier: 3 }
+mail/{reservationId}-confirmation  le mail de confirmation — voir plus bas
 ```
 
 La facture porte aussi `paymentReference` : un **pointeur** vers l'encaissement
@@ -177,6 +178,99 @@ la numérotation `DEMO-`.
 | `permission-denied` | la réservation appartient à un autre compte |
 | « La formule de location n'est pas reconnue » | la réservation porte une formule absente de `functions/tarifs.js` — c'est volontaire : on refuse d'émettre plutôt que de facturer au hasard |
 | Numéro encore préfixé `DEMO-` | l'appel a échoué et le client est retombé en local. Le détail est dans la console du navigateur. |
+
+## Le mail de confirmation
+
+**Écrit et testé, pas actif.** Il partira le jour où l'extension d'envoi sera
+installée — ce qui demande le plan Blaze et un serveur SMTP.
+
+### Pourquoi
+
+Article L221-13 du Code de la consommation : un contrat conclu à distance doit
+être confirmé sur un **support durable**, au plus tard avant le début de la
+prestation. Un e-mail en est un (directive 2011/83/UE, considérant 23). Jusqu'ici
+le site n'envoyait rien.
+
+### Comment
+
+`emettreFacture` tourne au paiement — là où le contrat est formé (CGL, article 2).
+Dans **la même transaction** que la facture, elle dépose un document dans la
+collection `mail` :
+
+```
+mail/{reservationId}-confirmation
+  { to, message: { subject, text, html }, reservationId, creeLe }
+```
+
+C'est le format de l'extension Firebase **Trigger Email**
+(`firestore-send-email`), qui expédie chaque document créé dans cette
+collection. Ce dépôt ne contient **aucun code d'envoi** et **aucune clé** :
+les identifiants SMTP sont saisis à l'installation de l'extension et rangés par
+Firebase dans le Secret Manager.
+
+Trois propriétés, testées contre l'émulateur (`npm run test:integration` à la
+racine) :
+
+- **Le client ne peut pas sauter l'étape.** Le mail naît côté serveur, avec la
+  facture. Une obligation légale ne dépend pas de ce que le navigateur pense à
+  appeler.
+- **Un seul mail par réservation.** L'identifiant du document le garantit, et
+  un second appel rend la facture existante sans rien redéposer. Quand
+  l'acompte fera émettre deux pièces, la confirmation partira toujours une
+  fois.
+- **Une adresse invalide n'empêche pas la facture.** Le paiement a eu lieu, il
+  est facturé. Le mail n'est pas déposé, et le défaut est écrit sur la
+  réservation (`confirmation: "non envoyée : …"`), où le loueur le voit.
+
+Le contenu vient de la **facture qu'on vient d'émettre**, pas du navigateur : le
+mail ne peut pas annoncer un autre montant. Les conditions d'annulation sont
+écrites à partir de la même constante que le calcul du remboursement : le texte
+promis ne peut pas diverger de la règle appliquée.
+
+### ⚠️ La collection `mail` est fermée à tout client
+
+L'extension expédie **tout** ce qui est créé dans `mail`. Si un client pouvait y
+écrire, l'adresse d'expédition de Mar'O Velo deviendrait un **relais ouvert** :
+n'importe qui enverrait n'importe quoi, au nom du loueur, et le domaine finirait
+sur liste noire. Les règles la ferment en lecture et en écriture, loueur
+compris. C'est testé.
+
+### Pour l'activer, en janvier
+
+Dans cet ordre :
+
+1. **Le SIRET** dans `functions/vendeur.js`. Tant qu'il est à `null`, le mail
+   l'omet. Un champ contenant « [À COMPLÉTER » fait au contraire **refuser** le
+   message : il ne partira jamais avec un trou au milieu.
+2. **La clause de rétractation tranchée** (CGL, article 8, encore à compléter).
+   Le mail n'en dit rien aujourd'hui, volontairement — voir plus bas.
+3. Plan Blaze actif, fonctions et règles déployées (voir plus haut).
+4. L'extension :
+   ```bash
+   firebase ext:install firebase/firestore-send-email
+   ```
+   Collection : `mail`. URI de connexion SMTP : celle du fournisseur choisi.
+   Adresse d'expédition par défaut : une adresse de l'activité.
+5. Une réservation de test, avec sa propre adresse, avant d'ouvrir au public.
+
+### Ce qui n'est pas tranché, et que le mail ne tranche pas
+
+- **La rétractation.** La réservation à distance ouvre en principe un droit de
+  14 jours ; l'article L221-28, 12° en excepte les loisirs à date déterminée,
+  **à condition d'en avoir informé le client avant sa validation**. C'est une
+  décision juridique. Le mail n'affirme ni l'exception ni le délai : un test
+  vérifie qu'il ne contient pas le mot.
+- **Un PDF joint** rendrait le support plus robuste. L'e-mail seul suffit en
+  droit ; le PDF demande une dépendance de plus. À décider.
+- **Les CGL complètes** ne sont pas recopiées dans le mail : il porte les
+  conditions d'annulation et le lien vers les CGL. Si le juriste veut le texte
+  intégral, ce serait une quatrième copie à tenir à jour.
+- **`replyTo`** n'est pas posé : l'adresse e-mail de l'activité n'existe pas
+  encore (mentions légales, « [À COMPLÉTER] »).
+- **L'écran de confirmation ne promet pas de mail.** Il ne le pourra qu'une fois
+  l'extension installée : avant, ce serait une promesse fausse.
+
+---
 
 ## À faire ensuite : l'export du livre des recettes
 

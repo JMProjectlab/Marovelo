@@ -21,11 +21,15 @@
 /** Formules de location. `billedDays` = jours facturés pour les options au
     jour (casque, panier). */
 const FORMULES = [
-  { id: 'half-day', label: 'Demi-journée', billedDays: 1, price: 19 },
-  { id: 'day',      label: 'Journée',      billedDays: 1, price: 29 },
-  { id: 'weekend',  label: 'Week-end',     billedDays: 2, price: 59 },
-  { id: 'week',     label: 'Semaine',      billedDays: 7, price: 139 }
+  { id: 'half-day', label: 'Demi-journée', billedDays: 1, price: 19, horaire: '9h – 13h' },
+  { id: 'day',      label: 'Journée',      billedDays: 1, price: 29, horaire: '9h – 19h' },
+  { id: 'weekend',  label: 'Week-end',     billedDays: 2, price: 59, horaire: 'Vendredi 19h au dimanche 19h' },
+  { id: 'week',     label: 'Semaine',      billedDays: 7, price: 139, horaire: '7 jours consécutifs' }
 ];
+// `horaire` est un texte d'affichage, recopié de `schedule` dans web/js/data.js.
+// Il sert au mail de confirmation : le client doit savoir quand venir chercher
+// son vélo. Ce n'est PAS une donnée de calcul — la règle d'annulation à 48 h
+// demandera une heure structurée, à part.
 
 /** Options facturées par vélo et par jour. L'antivol est inclus : il n'est pas
     une option et n'apparaît donc pas ici. */
