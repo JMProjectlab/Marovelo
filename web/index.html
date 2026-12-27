@@ -66,11 +66,23 @@
     </div>
   </div>
 
+  <!-- La 3D du vélo. Chargée avant les scripts du site pour que
+       `VB.Scene3D` trouve `THREE` au moment de se monter ; `defer` n'est
+       pas utilisé ici, le reste du site n'en utilise pas non plus.
+
+       Ce sont les deux seules dépendances externes du site. Si l'une ou
+       l'autre ne répond pas, `VB.Scene3D` ne se monte pas et la fiche
+       vélo retombe sur sa photo : la réservation ne dépend jamais de la
+       3D. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+
   <script src="js/data.js"></script>
   <script src="js/store.js"></script>
   <script src="js/accounts.js"></script>
   <script src="js/domain.js"></script>
   <script src="js/remote.js"></script>
+  <script src="js/scene3d.js"></script>
   <script src="js/views.js"></script>
   <script src="js/app.js"></script>
 </body>

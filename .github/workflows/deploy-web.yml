@@ -46,7 +46,10 @@ jobs:
                    web/assets/hero-briere.jpg \
                    web/assets/home/velos.jpg web/assets/home/briere.jpg \
                    web/assets/home/cyclistes.jpg \
-                   web/assets/bike-crossover-e.jpg; do
+                   web/assets/bike-crossover-e.jpg \
+                   web/js/scene3d.js \
+                   web/assets/crossover-e-cadre.glb \
+                   web/assets/crossover-e-roues.glb; do
             test -f "$f" || { echo "::error::Fichier manquant : $f"; exit 1; }
           done
           echo "Tous les fichiers de l'application web sont présents."
@@ -72,7 +75,11 @@ jobs:
               rf'\1\2?v={version}\3',
               page.read_text())
 
-          # Huit appels aujourd'hui : une feuille de style, sept scripts. Si le
+          # Neuf appels aujourd'hui : une feuille de style, huit scripts. Les
+          # deux bibliothèques 3D sont servies par des CDN, en URL absolue :
+          # le motif ne vise que `css/` et `js/`, elles ne sont donc pas
+          # numérotées — et c'est juste, elles sont déjà figées par version.
+          # Si le
           # compte tombe à zéro, c'est que la forme de `index.html` a changé et
           # que le tampon ne s'applique plus : mieux vaut que le déploiement
           # échoue bruyamment qu'un site qui se fige à nouveau en silence.
