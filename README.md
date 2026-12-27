@@ -50,8 +50,9 @@ avant mise en production.
 
 ## Ce qui est implémenté (v1)
 
-- **Catalogue** : un seul vélo, le Nakamura **Crossover E** beige, avec lien vers
-  sa fiche produit officielle.
+- **Catalogue** : un seul vélo, le Nakamura **Crossover E** beige. Pas de page
+  catalogue sur le site : « Réserver » mène droit au vélo, et sa fiche technique
+  est une page du site (`VB.BIKE.ficheTechnique`).
 - **Une seule taille, quatre exemplaires** depuis décembre 2026. Le parc est
   homogène : les quatre vélos sont identiques et interchangeables, et
   l'interface ne parle plus de taille — ni sélecteur, ni ligne « Taille » dans
@@ -62,12 +63,16 @@ avant mise en production.
   tarifaire réelle (demi-journée 9h–13h 19 €, journée 9h–19h 29 €, week-end du
   vendredi 19h au dimanche 19h 59 €, semaine de 7 jours consécutifs 139 €,
   livraison +15 € dans un rayon de 15 km).
-- **Options** : l'antivol est inclus avec chaque vélo ; le casque et le panier
+- **Demi-journée sur demande** depuis le 27/12/2026 : affichée au tarif, mais
+  réservable par téléphone seulement (`surDemande` dans `data.js`).
+- **Options** : l'antivol et le support téléphone sont inclus avec chaque vélo ; le casque et le panier
   s'ajoutent à la réservation à **1 € par jour et par vélo**. Les jours facturés
   suivent la formule — un pour la demi-journée et la journée, deux pour le
   week-end, sept pour la semaine — et chaque option devient une ligne de facture.
 - **Réservation** : formulaire (dates, nombre de vélos, coordonnées,
   remarques), paiement, écran de confirmation.
+- **Bouton Précédent** : chaque écran du site a son adresse (`#/bike`, `#/fiche`),
+  donc Précédent revient à l'écran d'avant au lieu de quitter le site.
 - **Mes réservations** : liste des demandes enregistrées, suppression par glissement.
 - Persistance locale uniquement (fichier JSON dans le dossier Documents de l'app) —
   pas encore de backend ni de synchronisation entre appareils.
