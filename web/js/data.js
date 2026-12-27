@@ -256,7 +256,7 @@ Toute réservation implique l'acceptation sans réserve des présentes condition
       { heading: '2. Réservation', body:
 `Le contrat est formé au paiement de la réservation. Mar'O Velo vous recontacte pour arrêter les modalités de retrait ou de livraison.
 
-Âge minimum du locataire : [À COMPLÉTER : âge requis]
+Âge minimum du locataire : 18 ans
 Pièces à présenter au retrait : [À COMPLÉTER : pièce d'identité, justificatif de domicile…]` },
       { heading: '3. Tarifs', body:
 `• Demi-journée (9h – 13h) : 19 €

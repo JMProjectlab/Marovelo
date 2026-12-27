@@ -185,7 +185,7 @@ enum LegalContent {
 
                 Le contrat est formé à la confirmation expresse par Mar'O Velo.
 
-                Âge minimum du locataire : [À COMPLÉTER : âge requis]
+                Âge minimum du locataire : 18 ans
                 Pièces à présenter au retrait : [À COMPLÉTER : pièce d'identité, justificatif de domicile…]
                 """
             ),
