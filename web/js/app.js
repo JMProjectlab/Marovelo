@@ -295,7 +295,7 @@ VB.askCancel = id => {
   if (!r) return;
   VB.openDialog({
     title: 'Annuler cette réservation ?',
-    message: VB.cancellationWarning(r.totalPrice, r.start, VB.amountPaid(r)),
+    message: VB.cancellationWarning(r.totalPrice, VB.departureInstant(r), VB.amountPaid(r)),
     confirmLabel: "Confirmer l'annulation",
     cancelLabel: 'Conserver ma réservation',
     danger: true,
@@ -321,13 +321,14 @@ VB.doCancel = async id => {
     }
   }
 
+  const departure = VB.departureInstant(r);
   const paid = VB.amountPaid(r);
-  const fee = VB.cancellationFee(r.totalPrice, r.start, paid);
-  const refund = VB.cancellationRefund(r.totalPrice, r.start, paid);
+  const fee = VB.cancellationFee(r.totalPrice, departure, paid);
+  const refund = VB.cancellationRefund(r.totalPrice, departure, paid);
   // Location commencée : pas d'avoir. Sinon l'avoir couvre aussi le solde
   // non réglé, même quand rien n'est remboursé.
   const credit = VB.round2(r.totalPrice - fee);
-  const creditNote = !VB.hasStarted(r.start) && credit > 0
+  const creditNote = !VB.hasStarted(departure) && credit > 0
     ? await VB.issueCreditNote(r, refund, fee) : null;
 
   // Le serveur recalcule les frais et le remboursement depuis la facture qu'il

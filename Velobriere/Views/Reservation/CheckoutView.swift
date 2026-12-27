@@ -54,7 +54,7 @@ struct CheckoutView: View {
                     .disabled(isProcessing)
                 }
 
-                Text("Le paiement vaut acceptation des conditions générales de location. En cas d'annulation à moins de \(CancellationPolicy.feeWindowDays) jours du départ, 50 % du montant est retenu.")
+                Text("Le paiement vaut acceptation des conditions générales de location. En cas d'annulation \(CancellationPolicy.feeWindowHours) heures ou moins avant l'heure de départ (\(CancellationPolicy.departureHour(for: reservation)) h le jour du début), 50 % du montant est retenu ; une location commencée n'est pas remboursable.")
                     .font(Theme.Fonts.body(11))
                     .foregroundStyle(Theme.Colors.inkSoft)
                     .fixedSize(horizontal: false, vertical: true)
