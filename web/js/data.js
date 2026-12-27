@@ -230,7 +230,8 @@ La base légale est l'exécution de mesures précontractuelles et du contrat de 
       { heading: 'Destinataires', body:
 `Vos données sont destinées aux seules personnes habilitées de Mar'O Velo chargées de la gestion des locations. Elles ne sont ni vendues, ni cédées, ni transmises à des tiers à des fins commerciales.
 
-[À COMPLÉTER : lister les éventuels sous-traitants — outil d'e-mailing, prestataire de paiement, logiciel de gestion.]` },
+Revolut, pour le paiement et la caution.
+[À COMPLÉTER : lister les autres sous-traitants — outil d'e-mailing, prestataire de paiement, logiciel de gestion.]` },
       { heading: 'Durée de conservation', body:
 `[À COMPLÉTER : durée retenue — par exemple 3 ans à compter de la dernière location pour les données clients, et la durée légale applicable pour les pièces comptables.]` },
       { heading: 'Vos droits', body:
@@ -271,10 +272,10 @@ La livraison est proposée en option à 15 €, dans un rayon de 15 km.
 
 Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
 
-Modalités de paiement : à la réservation, directement sur le site et par carte bancaire, au choix un acompte de 30 % ou la totalité du montant.
-[À COMPLÉTER : date de règlement du solde en cas d'acompte.]` },
+Modalités de paiement : à la réservation, directement sur le site, par carte bancaire via Revolut, au choix un acompte de 30 % ou la totalité du montant.
+En cas d'acompte, le solde est réglé au retrait du vélo.` },
       { heading: '4. Dépôt de garantie', body:
-`Une caution de 500 € par vélo est demandée avant la remise du vélo. Elle est gérée par le prestataire Kaution.io, qui s'appuie sur Stripe.
+`Une caution de 500 € par vélo est demandée avant la remise du vélo. Elle est gérée via Revolut.
 
 • Location de moins de 7 jours : une empreinte bancaire est prise. Aucun débit n'est effectué, sauf mise en œuvre de la caution.
 • Location de 7 jours ou plus : le locataire enregistre sa carte avec authentification forte (3D Secure) et autorise Mar'O Velo à renouveler l'empreinte ou à débiter les sommes dues au titre de la caution jusqu'à la clôture du contrat.
@@ -339,6 +340,8 @@ Le locataire doit disposer de sa propre assurance responsabilité civile.` },
 • annulation à plus de 2 jours du départ : remboursement intégral ;
 • annulation à 2 jours ou moins du départ, jour du départ inclus : 50 % du montant sont retenus ;
 • location déjà commencée : aucun remboursement.
+
+En cas d'acompte, la somme retenue ne dépasse pas le montant déjà versé.
 
 Le remboursement est effectué sur le moyen de paiement d'origine et donne lieu à l'émission d'un avoir.
 

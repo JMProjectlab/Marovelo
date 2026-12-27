@@ -229,6 +229,8 @@ exports.emettreFacture = onCall(PLAFOND, async request => {
         paymentMethodLabel: F.libellePaiement(methode),
         paymentReference: F.referencePaiement(reservation.payload)
       });
+      facture.amountPaid = F.montantVerse(reservation.payload, facture.total);
+      facture.balanceDue = F.total([{ unitPrice: facture.total - facture.amountPaid, quantity: 1 }]);
 
       tx.set(factureRef, { ...facture, issuedAtTimestamp: Timestamp.fromDate(maintenant) });
       // Le lien comptable est posé par le serveur, pas par le client : c'est
@@ -280,11 +282,12 @@ exports.emettreAvoir = onCall(PLAFOND, async request => {
       // Le montant crédité se déduit de la facture déjà émise et de l'horloge
       // du serveur — jamais d'un montant envoyé par le client.
       const montantFacture = F.total(factureSnap.data().lines || []);
-      const { fee, refund, palier } = F.fraisEtRemboursement(
-        montantFacture, reservation.startDay, maintenant
+      const verse = factureSnap.data().amountPaid ?? montantFacture;
+      const { fee, refund, credit, palier } = F.fraisEtRemboursement(
+        montantFacture, reservation.startDay, maintenant, verse
       );
 
-      if (refund <= 0) {
+      if (palier === 'started' || credit <= 0) {
         // Location déjà commencée : rien à rembourser, donc pas d'avoir.
         throw new HttpsError(
           'failed-precondition',
@@ -303,7 +306,7 @@ exports.emettreAvoir = onCall(PLAFOND, async request => {
         reservationId,
         customerName: nomClient(reservation.payload),
         customerEmail: emailClient(reservation.payload),
-        lines: F.lignesAvoir(refund, fee),
+        lines: F.lignesAvoir(refund, fee, F.total([{ unitPrice: credit - refund, quantity: 1 }])),
         relatedInvoiceNumber: factureSnap.data().number || null,
         paymentMethodLabel: null
       });
