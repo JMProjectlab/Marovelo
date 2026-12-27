@@ -53,8 +53,16 @@ VB.viewBike = () => {
 
     <div class="split">
       <div>
-        <div class="hero-visual">
+        <!-- La photo reste dans le document : si la 3D ne se monte pas,
+             elle est ce que le client voit, sans écran vide ni bascule. -->
+        <div class="hero-visual" id="scene3d">
           <img src="${variant.image}" alt="${VB.esc(bike.name)}${VB.hasSizeChoice() ? ` taille ${VB.esc(variant.size)}` : ''}, ${VB.esc(variant.color)}">
+          <div class="vues-3d">
+            <button type="button" class="vue-3d-btn" data-vue3d="-34" aria-pressed="true">Trois-quarts</button>
+            <button type="button" class="vue-3d-btn" data-vue3d="0">Profil</button>
+            <button type="button" class="vue-3d-btn" data-vue3d="-88">Avant</button>
+            <button type="button" class="vue-3d-btn" data-vue3d="92">Arrière</button>
+          </div>
         </div>
 
         ${VB.hasSizeChoice() ? `
@@ -366,7 +374,17 @@ VB.viewBooking = draft => {
           </p>
         </div>
 
-        <div class="card" id="configurateur">${VB.renderConfigurateur(draft)}</div>
+        <div class="card">
+          <p class="section-label">Accessoires</p>
+          <div class="hero-visual hero-visual-compact" id="scene3d">
+            <img src="${VB.variantById(draft.variantId).image}" alt="${VB.esc(VB.BIKE.name)}">
+            <div class="vues-3d">
+              <button type="button" class="vue-3d-btn" data-vue3d="-34" aria-pressed="true">Trois-quarts</button>
+              <button type="button" class="vue-3d-btn" data-vue3d="0">Profil</button>
+            </div>
+          </div>
+          <div id="configurateur">${VB.renderConfigurateur(draft)}</div>
+        </div>
 
         <div class="card">
           <p class="section-label">Vos coordonnées</p>

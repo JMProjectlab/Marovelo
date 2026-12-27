@@ -41,7 +41,13 @@ fusion dans `main`.
   plus bas
 - **Comptes clients** : inscription, connexion, page compte, changement de mot
   de passe — voir les limites plus bas
-- Catalogue et fiche vélo, avec la grille tarifaire réelle et la photo du vélo
+- Catalogue et fiche vélo, avec la grille tarifaire réelle
+- **Le vélo en 3D** sur la fiche et dans le formulaire : il tourne, on peut
+  l'attraper à la souris, et quatre pastilles donnent les vues usuelles. Dans
+  le formulaire, il montre la combinaison du vélo qu'on configure. La photo
+  reste dans le document : si la 3D ne se monte pas — pas de WebGL, un fichier
+  qui ne répond pas, une bibliothèque absente — c'est elle que le client voit,
+  sans écran vide. **La réservation ne dépend jamais de la 3D**
 - **Une seule taille, quatre exemplaires** depuis décembre 2026 : le parc est
   homogène, un seul compteur de disponibilité (`availability/unique`), et
   l'interface ne parle plus de taille. Le stock par variante reste codé et

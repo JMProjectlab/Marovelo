@@ -64,8 +64,32 @@ VB.computeTotal = d => VB.round2(
 VB.redessinerConfigurateur = () => {
   const hote = document.getElementById('configurateur');
   if (hote) hote.innerHTML = VB.renderConfigurateur(VB.draft);
+  VB.rafraichirScene3D();
   VB.refreshSummary();
   VB.refreshValidation();
+};
+
+/* La 3D se monte là où un écran lui laisse une place, et se démonte
+   dès qu'on en sort : un contexte WebGL qui tourne dans une page qu'on
+   ne regarde plus ne sert personne.
+
+   Si elle ne peut pas se monter — pas de WebGL, un fichier qui ne
+   répond pas, une bibliothèque absente — l'hôte garde la photo qu'il
+   contient déjà. La réservation ne dépend jamais de la 3D. */
+VB.monterScene3D = () => {
+  const hote = document.getElementById('scene3d');
+  if (!hote) { if (VB.Scene3D && VB.Scene3D.monte) VB.Scene3D.demonter(); return; }
+  if (!VB.Scene3D || !VB.Scene3D.monter(hote)) { hote.classList.add('sans-3d'); return; }
+  hote.classList.remove('sans-3d');
+  VB.rafraichirScene3D();
+};
+
+/** Montre au client le vélo qu'il est en train de composer. */
+VB.rafraichirScene3D = () => {
+  if (!VB.Scene3D || !VB.Scene3D.monte) return;
+  const d = VB.draft;
+  const ligne = d && d.lignes && d.lignes[d.ligneActive];
+  VB.Scene3D.montrer(ligne || null);
 };
 
 VB.clampQuantity = d => {
@@ -141,6 +165,7 @@ VB.render = () => {
 
   VB.renderLoueurNav();
   VB.renderAuthNav();
+  VB.monterScene3D();
   if (r.name === 'checkout') VB.refreshCardButton();
 };
 
@@ -674,7 +699,7 @@ VB.toggleTheme = () => {
 
 VB.bindEvents = () => {
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-action], [data-nav], [data-legal], [data-reservation], [data-invoice], [data-cancel], [data-remove], [data-option], [data-day], [data-month], [data-qty], [data-pay], [data-auth], [data-variant], [data-loueur-filtre], [data-slot], [data-ligne]');
+    const t = e.target.closest('[data-action], [data-nav], [data-legal], [data-reservation], [data-invoice], [data-cancel], [data-remove], [data-option], [data-day], [data-month], [data-qty], [data-pay], [data-auth], [data-variant], [data-loueur-filtre], [data-slot], [data-ligne], [data-vue3d]');
     if (!t) return;
 
     // Navigation principale
@@ -753,6 +778,13 @@ VB.bindEvents = () => {
     // Formulaire de réservation
     /* Un emplacement ne reçoit qu'une chose : choisir remplace, il n'y a
        donc rien à décocher. `data-acc` vide veut dire « rien ici ». */
+    if (t.dataset.vue3d) {
+      VB.Scene3D.regarder(Number(t.dataset.vue3d));
+      document.querySelectorAll('[data-vue3d]').forEach(b =>
+        b.setAttribute('aria-pressed', b.dataset.vue3d === t.dataset.vue3d));
+      return;
+    }
+
     if (t.dataset.slot) {
       const ligne = VB.draft.lignes[VB.draft.ligneActive];
       ligne[t.dataset.slot] = t.dataset.acc || null;

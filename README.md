@@ -92,6 +92,13 @@ police système tant qu'elles ne sont pas ajoutées. Pour les activer pleinement
 - Les caractéristiques détaillées (autonomie, poids, géométrie) ne sont pas
   recopiées : elles font foi sur la fiche Intersport, vers laquelle l'app
   renvoie. Seuls les points forts utiles au client sont repris.
+- **Le modèle 3D n'est pas le vrai vélo.** Aucun modèle du Crossover E
+  n'existe : Nakamura est une marque propre à Intersport et ne publie pas ses
+  fichiers. Celui du site est assemblé à partir de deux vélos du commerce — le
+  premier donne le cadre, la batterie et le moteur, le second les roues fines
+  et le panier en osier — puis repeint, et débarrassé de sa barre supérieure et
+  de ses garde-boue par découpe dans les maillages. C'est une approximation
+  fidèle, pas un relevé. Un scan photogrammétrique du parc le remplacera.
 - La photo du catalogue et de la fiche est une **photo réelle du vélo**, prise
   en magasin en décembre 2026, recadrée sur le vélo. Elle remplace les
   illustrations normalisées sur fond crème des deux anciennes tailles. Une
