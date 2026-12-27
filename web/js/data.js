@@ -266,11 +266,19 @@ Pièces à présenter au retrait : [À COMPLÉTER : pièce d'identité, justific
 
 L'antivol est inclus avec chaque vélo.
 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
+Le siège enfant est proposé à 4 € par jour et par vélo, le porte-vélo de voiture à 2 € par jour et par réservation.
 La livraison est proposée en option à 15 €, dans un rayon de 15 km.
 
 Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.` },
       { heading: '4. Dépôt de garantie', body:
-`[À COMPLÉTER : montant du dépôt de garantie, forme — empreinte bancaire, chèque non encaissé —, et délai de restitution après retour du vélo.]` },
+`Une caution de 500 € par vélo est demandée avant la remise du vélo. Elle est gérée par le prestataire Kaution.io, qui s'appuie sur Stripe.
+
+• Location de moins de 7 jours : une empreinte bancaire est prise. Aucun débit n'est effectué, sauf mise en œuvre de la caution.
+• Location de 7 jours ou plus : le locataire enregistre sa carte avec authentification forte (3D Secure) et autorise Mar'O Velo à renouveler l'empreinte ou à débiter les sommes dues au titre de la caution jusqu'à la clôture du contrat.
+
+La carte doit être une carte physique Visa ou Mastercard au nom du locataire, valable jusqu'à la fin de la location. Les cartes virtuelles, prépayées ou rechargeables sont refusées. Sans carte conforme ou sans plafond suffisant, Mar'O Velo peut refuser de remettre le vélo.
+
+Après un retour sans dégât, la caution est libérée sous 48 heures. La banque peut mettre quelques jours de plus à faire réapparaître le montant.` },
       { heading: "5. Conditions d'utilisation", body:
 `Le locataire s'engage à :
 • respecter le code de la route ;
@@ -288,7 +296,36 @@ Les vélos sont des vélos à assistance électrique conformes à la réglementa
 Le locataire est responsable du vélo et des accessoires pendant toute la durée de la location.
 
 [À COMPLÉTER : conditions de prise en charge en cas de vol — dépôt de plainte, franchise applicable, restitution de l'antivol.]
-[À COMPLÉTER : conditions de facturation en cas de casse ou de détérioration.]` },
+
+En cas de dégât, de perte ou de vol imputable au locataire, sont dus :
+• le coût réel de remise en état ou de remplacement, sur devis, facture ou selon le barème ci-dessous ;
+• 25 € de frais de dossier ;
+• une indemnité d'immobilisation de 14,50 € par jour (50 % du tarif journée), dans la limite de 7 jours.
+
+L'usure normale et les pannes dues à un défaut d'entretien ne sont pas facturées.
+
+Barème indicatif (le montant retenu ne dépasse pas le coût réel justifié) :
+• Vol ou non-restitution du vélo : 500 €
+• Cadre plié, fissuré ou cassé : 500 €
+• Batterie volée, perdue ou détruite : 450 à 500 €
+• Moteur endommagé (choc ou immersion) : 400 à 500 €
+• Écran ou console : 130 €
+• Chargeur : 80 €
+• Câblage ou capteur arraché : 65 €
+• Antivol : 40 €
+• Clé : 25 €
+• Casque, panier, porte-bagages ou siège enfant : 30 à 60 €
+• Porte-vélo de voiture : prix de remplacement, sur justificatif
+• Roue hors d'usage : 80 à 130 €
+• Roue voilée : 25 €
+• Dérailleur ou patte de dérailleur : 55 €
+• Pneu, selle, levier ou disque de frein : 35 €
+• Chaîne : 30 €
+• Éclairage : 25 €
+• Pédale, poignée ou béquille : 20 €
+• Crevaison : 15 €
+
+Avant tout prélèvement, le locataire reçoit par e-mail le détail des sommes et les justificatifs. Si le montant dépasse la caution, le solde est à payer sous 15 jours après réception du devis ou de la facture.` },
       { heading: '7. Assurance', body:
 `Mar'O Velo est couvert par une assurance responsabilité civile professionnelle :
 [À COMPLÉTER : nom de l'assureur, numéro de contrat et étendue géographique.]
@@ -306,7 +343,10 @@ Le remboursement est effectué sur le moyen de paiement d'origine et donne lieu 
       { heading: '9. Restitution', body:
 `Le vélo est restitué à la date, à l'heure et au lieu convenus, dans l'état où il a été remis.
 
-[À COMPLÉTER : pénalité applicable en cas de retard et conditions de restitution anticipée.]` },
+• Retard non signalé : au-delà de 30 minutes de tolérance, 10 € par heure entamée.
+• Vélo rendu anormalement sale (boue épaisse, sable incrusté) : 20 €.
+
+[À COMPLÉTER : conditions de restitution anticipée.]` },
       { heading: '10. Données personnelles', body:
 `Le traitement des données personnelles est décrit dans la politique de confidentialité, accessible depuis cette même rubrique.` },
       { heading: '11. Réclamations et litiges', body:
