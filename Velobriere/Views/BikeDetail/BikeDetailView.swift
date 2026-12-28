@@ -55,9 +55,17 @@ struct BikeDetailView: View {
                                     .foregroundStyle(Theme.Colors.inkSoft)
                             }
                             Spacer()
-                            Text(option.displayPrice)
-                                .font(Theme.Fonts.body(14, weight: .semibold))
-                                .foregroundStyle(Theme.Colors.primaryStrong)
+                            if option.onRequest {
+                                Link(destination: URL(string: "tel:+33607343797")!) {
+                                    Text("Sur demande")
+                                        .font(Theme.Fonts.body(14, weight: .semibold))
+                                        .foregroundStyle(Theme.Colors.primaryStrong)
+                                }
+                            } else {
+                                Text(option.displayPrice)
+                                    .font(Theme.Fonts.body(14, weight: .semibold))
+                                    .foregroundStyle(Theme.Colors.primaryStrong)
+                            }
                         }
                         if option.id != bike.pricingOptions.last?.id {
                             Divider()

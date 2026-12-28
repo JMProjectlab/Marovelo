@@ -34,6 +34,12 @@ struct Bike: Identifiable, Hashable {
         variants.first { $0.id == id } ?? variants[0]
     }
 
+    /// Les formules que le client réserve lui-même, dans l'ordre du catalogue.
+    /// Miroir de `VB.formulesEnLigne` (web/js/data.js).
+    var onlineOptions: [PricingOption] {
+        pricingOptions.filter { !$0.onRequest }
+    }
+
     var sizesLabel: String {
         variants.map(\.size).joined(separator: " · ")
     }

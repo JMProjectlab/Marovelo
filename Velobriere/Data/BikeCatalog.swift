@@ -31,7 +31,10 @@ enum BikeCatalog {
             BikeVariant(id: "lxl", size: "L / XL", colorName: "Blanc",      imageName: "BikeLXL", units: 2)
         ],
         pricingOptions: [
-            PricingOption(id: "half-day", label: "Demi-journée", schedule: "9h – 13h", departureHour: 9, billedDays: 1, price: 19),
+            // La demi-journée ne se réserve plus en ligne : elle reste au tarif,
+            // mais le client appelle (demande du loueur, 27/12/2026). Voir
+            // `PricingOption.onRequest` et `Bike.onlineOptions`.
+            PricingOption(id: "half-day", label: "Demi-journée", schedule: "9h – 13h", departureHour: 9, billedDays: 1, price: 19, onRequest: true),
             PricingOption(id: "day", label: "Journée", schedule: "9h – 19h", departureHour: 9, billedDays: 1, price: 29),
             PricingOption(id: "weekend", label: "Week-end", schedule: "Vendredi 19h au dimanche 19h", departureHour: 19, billedDays: 2, price: 59),
             // La Semaine part à 9 h (décision du 12/12/2026), même si son libellé ne le dit pas.

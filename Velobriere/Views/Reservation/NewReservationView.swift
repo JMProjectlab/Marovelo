@@ -29,7 +29,7 @@ struct NewReservationView: View {
     init(bike: Bike, initialVariantID: String? = nil) {
         self.bike = bike
         _selectedVariantID = State(initialValue: bike.variant(withID: initialVariantID).id)
-        _selectedPricingOptionID = State(initialValue: bike.pricingOptions.first?.id ?? "")
+        _selectedPricingOptionID = State(initialValue: bike.onlineOptions.first?.id ?? "")
     }
 
     private var selectedVariant: BikeVariant { bike.variant(withID: selectedVariantID) }
@@ -40,7 +40,7 @@ struct NewReservationView: View {
     }
 
     private var selectedPricingOption: PricingOption? {
-        bike.pricingOptions.first(where: { $0.id == selectedPricingOptionID })
+        bike.onlineOptions.first(where: { $0.id == selectedPricingOptionID })
     }
 
     /// Les options retenues, déjà chiffrées : le nombre d'unités est le nombre
@@ -108,7 +108,7 @@ struct NewReservationView: View {
 
                 card(title: "Formule") {
                     Picker("Durée", selection: $selectedPricingOptionID) {
-                        ForEach(bike.pricingOptions) { option in
+                        ForEach(bike.onlineOptions) { option in
                             Text(option.label).tag(option.id)
                         }
                     }
@@ -118,6 +118,18 @@ struct NewReservationView: View {
                         Text(schedule)
                             .font(Theme.Fonts.body(12))
                             .foregroundStyle(Theme.Colors.inkSoft)
+                    }
+
+                    ForEach(bike.pricingOptions.filter(\.onRequest)) { option in
+                        HStack(spacing: 4) {
+                            Text("\(option.label) : sur demande, au")
+                                .foregroundStyle(Theme.Colors.inkSoft)
+                            Link(destination: URL(string: "tel:+33607343797")!) {
+                                Text("06 07 34 37 97")
+                                    .foregroundStyle(Theme.Colors.primaryStrong)
+                            }
+                        }
+                        .font(Theme.Fonts.body(12))
                     }
 
                     ForEach(bike.extras) { extra in

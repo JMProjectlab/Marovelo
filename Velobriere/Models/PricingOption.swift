@@ -14,6 +14,12 @@ struct PricingOption: Identifiable, Hashable {
     /// la semaine pour sept.
     let billedDays: Int
     let price: Double
+    /// La formule existe toujours au tarif, mais elle ne se réserve plus dans
+    /// l'app — le client appelle (demande du loueur, 27/12/2026). Elle reste
+    /// dans `Bike.pricingOptions` parce que
+    /// `CancellationPolicy.departureHour(for:)` y retrouve l'heure de départ
+    /// des réservations déjà prises. Miroir de `surDemande` (web/js/data.js).
+    var onRequest: Bool = false
 
     var displayPrice: String {
         price.formatted(.currency(code: "EUR"))
