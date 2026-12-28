@@ -36,6 +36,7 @@ reservations/{id}         { uid, variantId, startDay, endDay, quantity,
                             status, payload, invoiceNumber?, creditNoteNumber? }
 availability/{variantId}  { units: 2, days: { "2026-08-14": 1, … } }
 invoices/{reservationId}  la facture ; `{reservationId}-AV` l'avoir
+paiements/{reservationId} l'encaissement — totalité ou acompte — serveur seul
 counters/{FA-2026}        { prefix, year, dernier } — la numérotation
 mail/{id}                 la file d'envoi des mails — serveur seul
 config/public             paramètres lisibles par tous

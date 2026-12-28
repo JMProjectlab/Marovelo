@@ -109,6 +109,12 @@ function messageConfirmation({ reservation, facture, vendeur = VENDEUR }) {
   const quantite = Number(reservation.quantity) || 0;
   const lignes = Array.isArray(facture && facture.lines) ? facture.lines : [];
   const total = Number(facture && facture.total) || 0;
+  // Avec un acompte, « Total payé » serait faux : le mail vaut confirmation du
+  // contrat, il doit dire ce qui est réglé et ce qui reste dû.
+  const solde = Number(facture && facture.balanceDue) || 0;
+  const reglement = solde > 0
+    ? [`Prix total : ${eur(total)}`, `Acompte payé : ${eur(facture.amountPaid)}`, `Solde à régler au retrait : ${eur(solde)}`]
+    : [`Total payé : ${eur(total)}`];
 
   const location = [
     `${T.VELO.name}${taille ? ' — taille ' + taille.label : ''}`,
@@ -147,7 +153,7 @@ function messageConfirmation({ reservation, facture, vendeur = VENDEUR }) {
     '',
     'MONTANT',
     ...montant,
-    `Total payé : ${eur(total)}`,
+    ...reglement,
     T.MENTION_TVA,
     facture && facture.number ? `Facture n° ${facture.number}` : null,
     '',
@@ -169,7 +175,7 @@ function messageConfirmation({ reservation, facture, vendeur = VENDEUR }) {
     `<p>${echapper(prenom ? `Bonjour ${prenom},` : 'Bonjour,')}</p>`,
     '<p><strong>Votre réservation est confirmée.</strong> Ce message vaut confirmation de votre contrat de location : conservez-le.</p>',
     section('Votre location', para(location)),
-    section('Montant', para([...montant, `Total payé : ${eur(total)}`, T.MENTION_TVA,
+    section('Montant', para([...montant, ...reglement, T.MENTION_TVA,
       ...(facture && facture.number ? [`Facture n° ${facture.number}`] : [])])),
     section("Conditions d'annulation", para(annulation)),
     section('Le loueur', para(loueur)),

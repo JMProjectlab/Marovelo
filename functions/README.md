@@ -1,7 +1,7 @@
 # Émission serveur des factures — mode d'emploi
 
-Ce dossier contient les deux seules fonctions qui ont le droit de créer une
-facture ou un avoir chez Mar'O Velo.
+Ce dossier contient les seules fonctions qui ont le droit d'enregistrer un
+encaissement et de créer une facture ou un avoir chez Mar'O Velo.
 
 > **Déployé depuis le 27/12/2026**, plan Blaze actif. Le mail de confirmation
 > part aussi, par une Cloud Function maison (`envoyerMail`, voir plus bas) —
@@ -29,10 +29,11 @@ chez le client.
 
 | Fonction | Appel | Ce qu'elle garantit |
 |---|---|---|
-| `emettreFacture` | `{ reservationId, paymentMethod }` | numéro `FA-AAAA-NNNN` alloué dans une transaction Firestore, lignes recalculées depuis la grille du serveur |
+| `creerPaiement` | `{ reservationId }` | montant dû (totalité ou acompte de 30 %) calculé depuis la grille du serveur, encaissement créé chez le fournisseur et enregistré dans `paiements/` |
+| `emettreFacture` | `{ reservationId, paymentMethod }` | émise seulement si l'encaissement est payé et couvre le montant dû ; numéro `FA-AAAA-NNNN` alloué dans une transaction Firestore, lignes recalculées depuis la grille du serveur |
 | `emettreAvoir` | `{ reservationId }` | numéro `AV-AAAA-NNNN`, montant déduit de la facture déjà émise et de l'horloge du serveur |
 
-Les deux :
+Les deux émissions :
 
 1. **vérifient l'appelant** — propriétaire de la réservation, ou loueur listé
    dans `config/admins` ;
@@ -52,6 +53,7 @@ taux, aucune ligne de TVA, aucun total hors taxes nulle part.
 ## Le modèle de données ajouté
 
 ```
+paiements/{reservationId}       l'encaissement — serveur seul
 invoices/{reservationId}        la facture de location
 invoices/{reservationId}-AV     l'avoir d'annulation
 counters/FA-2026                { prefix: "FA", year: 2026, dernier: 12 }
@@ -60,8 +62,9 @@ mail/{reservationId}-confirmation  le mail de confirmation — voir plus bas
 ```
 
 La facture porte aussi `paymentReference` : un **pointeur** vers l'encaissement
-chez le prestataire de paiement, figé à l'émission. Jamais un montant —
-l'application n'enregistre pas les règlements. Voir « l'export du livre des
+chez le prestataire de paiement, repris de `paiements/` et figé à l'émission.
+`amountPaid` et `balanceDue` viennent du même document : ce qui a été encaissé,
+pas ce que le navigateur déclare. Voir « l'export du livre des
 recettes » plus bas.
 
 `counters` est **fermé en lecture comme en écriture** à tout client, loueur
@@ -127,7 +130,7 @@ cd functions && npm install
 ```bash
 cd functions
 npm run lint     # node --check sur chaque fichier
-npm test         # 28 tests : numérotation, lignes, paliers d'annulation, référence d'encaissement
+npm test         # numérotation, lignes, paliers d'annulation, encaissement à blanc, mail
 ```
 
 Avec l'émulateur, pour voir une facture naître sans toucher à la production :
@@ -177,6 +180,69 @@ la numérotation `DEMO-`.
 | `permission-denied` | la réservation appartient à un autre compte |
 | « La formule de location n'est pas reconnue » | la réservation porte une formule absente de `functions/tarifs.js` — c'est volontaire : on refuse d'émettre plutôt que de facturer au hasard |
 | Numéro encore préfixé `DEMO-` | l'appel a échoué et le client est retombé en local. Le détail est dans la console du navigateur. |
+
+## L'encaissement à la réservation
+
+Le client choisit : la **totalité**, ou un **acompte de 30 %** avec le solde au
+retrait. Le choix vient de lui, le montant jamais.
+
+1. Le site enregistre la réservation : les vélos sont tenus.
+2. `creerPaiement` calcule le montant dû et crée l'encaissement. En simulation
+   il revient « payé » ; avec Revolut, « en attente » avec un `checkoutUrl`.
+3. `emettreFacture` relit l'encaissement s'il n'est pas encore payé, vérifie
+   qu'il **couvre le montant dû recalculé**, puis émet.
+
+Sans la vérification du point 3, un client pourrait régler une demi-journée,
+changer de formule dans son `payload`, et se faire facturer une semaine.
+
+### ⚠️ L'ordre de mise en ligne
+
+**Règles, puis fonctions, puis site, dans la foulée.**
+
+- Le site sans `creerPaiement` : toute réservation d'un client connecté est
+  refusée. C'est voulu — il n'y a pas de repli simulé, parce qu'un serveur muet
+  ne se distingue pas d'un prestataire en panne.
+- Les fonctions sans le nouveau site : l'ancien site n'appelle pas
+  `creerPaiement`, donc `emettreFacture` refuse. Le client reçoit un document
+  `DEMO-` et pas de mail.
+
+### Brancher Revolut
+
+Tout ce qui dépend de Revolut est dans `functions/paiement.js`.
+
+⚠️ **À relire contre la documentation avant le premier encaissement.**
+`developer.revolut.com` n'était pas joignable quand ce code a été écrit, et il
+n'y a pas de compte. Adresses, version d'API, champs et états ne sont pas
+vérifiés. Les tests vérifient notre contrat, pas celui de Revolut.
+
+```bash
+# La clé, dans Secret Manager.
+firebase functions:secrets:set REVOLUT_API_KEY
+
+# Le reste n'est pas secret : functions/.env.kervelobriere
+PAIEMENT_FOURNISSEUR=revolut
+REVOLUT_ENVIRONNEMENT=sandbox      # puis production
+```
+
+Puis redéployer les fonctions. Sans `PAIEMENT_FOURNISSEUR`, le paiement est
+**simulé**, et aucun secret n'est réclamé au déploiement. Dès qu'il est posé, un
+nom mal tapé, un environnement ou une clé manquants font **refuser** le
+paiement. Il n'est jamais simulé en silence.
+
+⚠️ `sandbox` sur le projet de production émettrait de vrais numéros de facture
+pour de l'argent fictif. Essayer sur un autre projet Firebase.
+
+### Ce qui reste à écrire avant d'encaisser
+
+- **L'aller-retour vers la page de paiement.** Le site ne sait pas encore
+  envoyer le client sur `checkoutUrl` ni reprendre la réservation au retour. Un
+  encaissement « en attente » lui fait renoncer : les vélos sont rendus.
+- **Un webhook.** Un client qui paie puis ferme l'onglet n'a ni facture ni mail
+  tant que personne ne rappelle `emettreFacture`.
+- **L'expiration des réservations impayées**, qui tiennent les vélos.
+- **Le remboursement réel.** L'avoir est émis, l'argent n'est pas rendu.
+- **Le règlement du solde** au retrait, et ce qu'il devient sur la facture.
+- **Le visiteur sans compte** : son paiement reste simulé dans son navigateur.
 
 ## Le mail de confirmation
 
@@ -309,9 +375,11 @@ Trois limites, qui sont des interdits de conception :
 1. **Ce n'est pas un logiciel de caisse.** L'application n'enregistre pas les
    règlements. Le prestataire de paiement le fait et fait foi pour l'argent.
    La pièce porte une **référence** de transaction, jamais un montant que l'app
-   tiendrait pour vrai — c'est pour cela que `paymentReference` est un pointeur
-   borné à 64 caractères imprimables, et que `functions/facturation.js` ne
-   reprend aucun montant du client. Voir la réserve juridique ci-dessous.
+   tiendrait pour vrai — c'est pour cela que `functions/facturation.js` ne
+   reprend aucun montant du client.
+   ⚠️ `paiements/` garde désormais une **copie** du montant relu chez le
+   prestataire, pour contrôler la facture. À soumettre au comptable avant le
+   premier encaissement réel. Voir la réserve juridique ci-dessous.
 2. **Ce n'est pas un canal de transmission.** L'e-reporting des ventes aux
    particuliers passe par une plateforme agréée. Un backend maison ne peut pas
    en être une. L'export alimente l'outil du comptable ; il ne transmet rien à
@@ -370,14 +438,13 @@ c'est aussi le plus sûr.
 
 ### Pourquoi la référence d'encaissement est figée sur la facture
 
-Elle vient du `payload` de la réservation, donc du client. Le serveur la recopie
-sur la facture **au moment de l'émission**, sur un document que les règles
-rendent non modifiable.
+Elle vient de `paiements/`, que seul le serveur écrit. Elle est recopiée sur la
+facture **au moment de l'émission**, sur un document que les règles rendent non
+modifiable.
 
-Lue depuis la réservation au moment de l'export, elle resterait altérable par son
-propriétaire — les règles laissent le client écrire son propre `payload`. Lue sur
-la facture, non. Pour une pièce qui part chez un comptable, la différence n'est
-pas théorique.
+Lue dans le `payload` de la réservation au moment de l'export, elle resterait
+altérable par son propriétaire. Lue sur la facture, non. Pour une pièce qui part
+chez un comptable, la différence n'est pas théorique.
 
 ### Colonnes
 
@@ -445,8 +512,9 @@ aujourd'hui, pas seulement sur l'export.
 
 Ce qui relève de la conception, et qui est tenu ici :
 
-- aucun montant d'encaissement n'est enregistré comme vrai ; seule une
-  **référence** vers le prestataire l'est ;
+- le prestataire fait foi pour l'argent. Le montant copié dans `paiements/` ne
+  sert qu'à contrôler la facture avant de l'émettre ; la pièce porte une
+  **référence** vers le prestataire ;
 - les montants des pièces sont **recalculés** depuis la grille tarifaire, ils ne
   viennent pas d'un règlement constaté ;
 - rien n'est transmis à l'administration, et rien ne doit l'être : l'e-reporting

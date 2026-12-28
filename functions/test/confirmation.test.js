@@ -155,3 +155,17 @@ test('aucune mention de rétractation : la clause n’est pas tranchée', () => 
   // doit rien affirmer à sa place — ni l'exception, ni le délai de 14 jours.
   assert.doesNotMatch(message().message.text, /rétractation/i);
 });
+
+/* ---------- Avec un acompte ---------- */
+
+test('avec un acompte, le mail dit le prix total, l’acompte payé et le solde', () => {
+  const r = reservation();
+  const lines = F.lignesFacture(r);
+  const facture = { number: 'FA-2027-0008', lines, total: F.total(lines), amountPaid: 41.1, balanceDue: 95.9 };
+  const { text, html } = C.messageConfirmation({ reservation: r, facture }).message;
+  assert.match(text, /Prix total : 137,00\s€/);
+  assert.match(text, /Acompte payé : 41,10\s€/);
+  assert.match(text, /Solde à régler au retrait : 95,90\s€/);
+  assert.doesNotMatch(text + html, /Total payé/);
+  assert.match(html, /Acompte payé/);
+});

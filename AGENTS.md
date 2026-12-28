@@ -24,6 +24,7 @@ ranger quoi** et **ce qu'il ne faut pas casser**.
 | Le dialogue avec Firestore | `web/js/remote.js` |
 | La 3D du vélo | `web/js/scene3d.js`, modèles dans `web/assets/*.glb` |
 | Ce que le serveur émet (factures, mails, numéros) | `functions/` |
+| L'encaissement, le prestataire de paiement | `functions/paiement.js`, et lui seul |
 | Qui a le droit d'écrire quoi | `firestore.rules` |
 
 ---
@@ -37,6 +38,13 @@ recalcule chaque ligne depuis `functions/tarifs.js`, et n'accepte du navigateur
 que ce que les règles Firestore figent déjà : la variante, les dates, la
 quantité, les ressources. Si le serveur reprenait le `pricePerUnit` qu'on lui
 tend, n'importe qui se ferait établir une facture de 0 €.
+
+Une facture n'est émise que si l'encaissement enregistré par le serveur dans
+`paiements/` couvre le montant dû. Le client choisit totalité ou acompte ; il ne
+dit jamais combien il a payé.
+
+Un réglage de paiement incomplet **refuse** le paiement. Il ne retombe jamais
+sur la simulation.
 
 Même chose pour un identifiant d'accessoire : un article inconnu du serveur ne
 devient pas une ligne.

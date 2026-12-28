@@ -560,6 +560,29 @@ VB.Remote = {
     return this.active && !!fns && !!this.uid();
   },
 
+  /** Demande au serveur l'encaissement d'une réservation — totalité ou acompte.
+   *
+   *  Aucun montant ne part d'ici : le serveur le calcule depuis sa grille.
+   *
+   *  ⚠️ Contrairement à l'émission de facture, il n'y a PAS de repli local. Un
+   *  serveur muet ne se distingue pas d'un serveur qui n'a pas pu joindre le
+   *  prestataire : simuler à la place annoncerait payée une location qui ne
+   *  l'est pas. La fonction doit donc être déployée AVANT cet écran.
+   *
+   *  @throws {Error} avec un message lisible, dans tous les cas d'échec.
+   */
+  async creerPaiement(reservationId) {
+    try {
+      const { data } = await mods.httpsCallable(fns, 'creerPaiement')({ reservationId });
+      return data;
+    } catch (error) {
+      console.warn('[VB] Paiement non préparé par le serveur :', error);
+      throw new Error(error?.code === 'functions/failed-precondition'
+        ? error.message
+        : 'Le paiement en ligne est momentanément indisponible.');
+    }
+  },
+
   /** Demande la facture de location d'une réservation.
    *  @returns {Promise<object|null>} la facture émise, ou `null` si le serveur
    *           n'a pas répondu (l'appelant fait alors son repli local).
