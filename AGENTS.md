@@ -194,8 +194,9 @@ compte.** Sans lui, la transaction refuse toute réservation. Trois ont été cr
 ## Ce qui reste ouvert
 
 - **L'app iOS est en retard** sur le web : elle ne connaît ni les accessoires,
-  ni la 3D, ni la facturation serveur, et propose encore la demi-journée, que le
-  site ne vend plus qu'au téléphone. Elle n'est pas publiée.
+  ni la 3D, ni la facturation serveur. Elle n'est pas publiée. La demi-journée,
+  elle, n'y est plus réservable : comme sur le site, elle s'affiche « sur
+  demande » et renvoie au téléphone.
 - **Le modèle 3D n'est pas le vrai vélo.** Aucun modèle du Crossover E n'existe :
   celui du site est assemblé à partir de deux vélos du commerce, repeint, et
   débarrassé de sa barre supérieure et de ses garde-boue par découpe dans les

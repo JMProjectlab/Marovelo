@@ -194,7 +194,7 @@ enum LegalContent {
                 id: "tarifs",
                 heading: "3. Tarifs",
                 body: """
-                • Demi-journée (9h – 13h) : 19 €
+                • Demi-journée (9h – 13h) : 19 €, sur demande par téléphone
                 • Journée (9h – 19h) : 29 €
                 • Week-end (du vendredi 19h au dimanche 19h) : 59 €
                 • Semaine (7 jours consécutifs) : 139 €

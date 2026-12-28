@@ -29,7 +29,7 @@ struct NewReservationView: View {
     init(bike: Bike, initialVariantID: String? = nil) {
         self.bike = bike
         _selectedVariantID = State(initialValue: bike.variant(withID: initialVariantID).id)
-        _selectedPricingOptionID = State(initialValue: bike.pricingOptions.first?.id ?? "")
+        _selectedPricingOptionID = State(initialValue: bike.onlinePricingOptions.first?.id ?? "")
     }
 
     private var selectedVariant: BikeVariant { bike.variant(withID: selectedVariantID) }
@@ -108,7 +108,7 @@ struct NewReservationView: View {
 
                 card(title: "Formule") {
                     Picker("Durée", selection: $selectedPricingOptionID) {
-                        ForEach(bike.pricingOptions) { option in
+                        ForEach(bike.onlinePricingOptions) { option in
                             Text(option.label).tag(option.id)
                         }
                     }
@@ -118,6 +118,18 @@ struct NewReservationView: View {
                         Text(schedule)
                             .font(Theme.Fonts.body(12))
                             .foregroundStyle(Theme.Colors.inkSoft)
+                    }
+
+                    // Ne pas la taire : le client qui la cherche doit savoir
+                    // qu'elle existe et par où elle passe.
+                    ForEach(bike.onRequestPricingOptions) { option in
+                        HStack(spacing: 4) {
+                            Text("\(option.label) : sur demande, au")
+                                .font(Theme.Fonts.body(12))
+                                .foregroundStyle(Theme.Colors.inkSoft)
+                            Link("06 07 34 37 97", destination: URL(string: "tel:+33607343797")!)
+                                .font(Theme.Fonts.body(12))
+                        }
                     }
 
                     ForEach(bike.extras) { extra in

@@ -55,7 +55,10 @@ struct BikeDetailView: View {
                                     .foregroundStyle(Theme.Colors.inkSoft)
                             }
                             Spacer()
-                            Text(option.displayPrice)
+                            // Le prix reste dans le catalogue et dans les CGL ;
+                            // c'est le bouton de réservation qu'on retire, pas
+                            // le tarif.
+                            Text(option.onRequest ? "Sur demande" : option.displayPrice)
                                 .font(Theme.Fonts.body(14, weight: .semibold))
                                 .foregroundStyle(Theme.Colors.primaryStrong)
                         }

@@ -38,8 +38,25 @@ struct Bike: Identifiable, Hashable {
         variants.map(\.size).joined(separator: " · ")
     }
 
+    /// Les formules réservables dans l'app. Miroir de `VB.formulesEnLigne`
+    /// (web/js/data.js) : `pricingOptions` garde tout, y compris ce qui ne se
+    /// vend qu'au téléphone, pour que les réservations déjà prises restent
+    /// lisibles.
+    var onlinePricingOptions: [PricingOption] {
+        pricingOptions.filter { !$0.onRequest }
+    }
+
+    /// Les formules qui ne se prennent qu'au téléphone. Affichées, jamais
+    /// sélectionnables.
+    var onRequestPricingOptions: [PricingOption] {
+        pricingOptions.filter { $0.onRequest }
+    }
+
+    /// Le plus bas prix **réservable**. Annoncer 19 € quand la demi-journée ne
+    /// se prend qu'au téléphone afficherait un tarif que l'écran suivant
+    /// refuse.
     var startingPriceLabel: String {
-        guard let lowest = pricingOptions.min(by: { $0.price < $1.price }) else { return "" }
+        guard let lowest = onlinePricingOptions.min(by: { $0.price < $1.price }) else { return "" }
         return "À partir de \(lowest.displayPrice)"
     }
 }
