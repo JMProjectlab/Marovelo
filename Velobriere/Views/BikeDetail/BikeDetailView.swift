@@ -69,7 +69,7 @@ struct BikeDetailView: View {
                         }
                     }
 
-                    Text("Antivol inclus avec chaque vélo.")
+                    Text("Antivol et support téléphone inclus avec chaque vélo.")
                         .font(Theme.Fonts.body(12))
                         .foregroundStyle(Theme.Colors.inkSoft)
                         .padding(.top, Theme.Spacing.xs)

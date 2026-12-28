@@ -71,7 +71,7 @@ struct HomeView: View {
                 .tracking(2)
                 .foregroundStyle(Theme.Colors.sage)
 
-            Text("À la découverte de la Brière et de ses alentours, entre marais, villages et chemins. Antivol inclus, casque et panier en option, livraison possible dans un rayon de \(bike.deliveryRadiusKm) km.")
+            Text("À la découverte de la Brière et de ses alentours, entre marais, villages et chemins. Antivol et support téléphone inclus, casque et panier en option, livraison possible dans un rayon de \(bike.deliveryRadiusKm) km.")
                 .font(Theme.Fonts.body(14))
                 .foregroundStyle(Theme.Colors.inkSoft)
                 .multilineTextAlignment(.center)

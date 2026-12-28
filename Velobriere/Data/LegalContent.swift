@@ -208,7 +208,7 @@ enum LegalContent {
                 • Week-end (du vendredi 19h au dimanche 19h) : 59 €
                 • Semaine (7 jours consécutifs) : 139 €
 
-                L'antivol est inclus avec chaque vélo.
+                L'antivol et le support téléphone sont inclus avec chaque vélo.
                 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
                 La livraison est proposée en option à 15 €, dans un rayon de 15 km.
 
