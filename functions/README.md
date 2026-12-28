@@ -3,11 +3,10 @@
 Ce dossier contient les deux seules fonctions qui ont le droit de créer une
 facture ou un avoir chez Mar'O Velo.
 
-> **Rien n'est déployé.** Le code est écrit, les règles sont écrites, les tests
-> passent. Le déploiement demande le plan **Blaze** et une carte bancaire : il
-> appartient à Jimmy, pas à l'outil. Tant qu'il n'est pas fait, les deux
-> applications continuent de fonctionner — elles retombent sur une
-> numérotation locale explicitement marquée `DEMO-`.
+> **Déployé depuis le 27/12/2026**, plan Blaze actif. Le mail de confirmation
+> part aussi, par une Cloud Function maison (`envoyerMail`, voir plus bas) —
+> tant que `SMTP_USER`/`SMTP_PASS` ne sont pas posés, les factures s'émettent
+> quand même, seul l'envoi échoue (consigné sur la réservation).
 
 ---
 
@@ -181,8 +180,10 @@ la numérotation `DEMO-`.
 
 ## Le mail de confirmation
 
-**Écrit et testé, pas actif.** Il partira le jour où l'extension d'envoi sera
-installée — ce qui demande le plan Blaze et un serveur SMTP.
+**Écrit, testé, et envoyé depuis le 27/12/2026.** `envoyerMail`
+(`functions/mailer.js`) est un déclencheur Firestore sur `mail/{mailId}` qui
+expédie chaque document par SMTP Gmail — voir plus bas pourquoi ce n'est pas
+l'extension Firebase.
 
 ### Pourquoi
 
@@ -202,11 +203,13 @@ mail/{reservationId}-confirmation
   { to, message: { subject, text, html }, reservationId, creeLe }
 ```
 
-C'est le format de l'extension Firebase **Trigger Email**
-(`firestore-send-email`), qui expédie chaque document créé dans cette
-collection. Ce dépôt ne contient **aucun code d'envoi** et **aucune clé** :
-les identifiants SMTP sont saisis à l'installation de l'extension et rangés par
-Firebase dans le Secret Manager.
+C'est le format qu'utilisait l'extension Firebase **Trigger Email**
+(`firestore-send-email`) — un choix abandonné : Firebase arrête tout le
+système d'extensions le **31 mars 2027**, plus moyen d'en installer ni d'en
+modifier après cette date. `envoyerMail` (`functions/mailer.js`) lit la même
+collection, dans le même format, mais c'est une Cloud Function de ce dépôt,
+pas une extension tierce. Aucune clé SMTP n'est dans le dépôt : `SMTP_USER` et
+`SMTP_PASS` sont deux secrets Firebase (Secret Manager), posés à la main.
 
 Trois propriétés, testées contre l'émulateur (`npm run test:integration` à la
 racine) :
@@ -235,23 +238,33 @@ n'importe qui enverrait n'importe quoi, au nom du loueur, et le domaine finirait
 sur liste noire. Les règles la ferment en lecture et en écriture, loueur
 compris. C'est testé.
 
-### Pour l'activer, en janvier
+### Poser les secrets SMTP
 
-Dans cet ordre :
+Un compte Gmail de l'activité existe déjà : `marovelo.location@gmail.com`. Il
+lui faut un **mot de passe d'application**, pas son mot de passe habituel :
+
+1. Activer la validation en deux étapes sur ce compte, si ce n'est pas déjà
+   fait (myaccount.google.com/security).
+2. Générer un mot de passe d'application sur
+   myaccount.google.com/apppasswords.
+3. Poser les deux secrets — **Jimmy les saisit lui-même**, ils ne doivent
+   jamais transiter par un agent ni apparaître dans un commit :
+   ```bash
+   firebase functions:secrets:set SMTP_USER
+   # marovelo.location@gmail.com
+   firebase functions:secrets:set SMTP_PASS
+   # le mot de passe d'application généré à l'étape 2
+   ```
+4. Redéployer : `firebase deploy --only functions` (un secret posé après coup
+   n'atteint pas une fonction déjà déployée).
+
+### Ce qui reste à trancher avant d'ouvrir au public
 
 1. **Le SIRET** dans `functions/vendeur.js`. Tant qu'il est à `null`, le mail
    l'omet. Un champ contenant « [À COMPLÉTER » fait au contraire **refuser** le
    message : il ne partira jamais avec un trou au milieu.
 2. **La clause de rétractation tranchée** (CGL, article 8, encore à compléter).
    Le mail n'en dit rien aujourd'hui, volontairement — voir plus bas.
-3. Plan Blaze actif, fonctions et règles déployées (voir plus haut).
-4. L'extension :
-   ```bash
-   firebase ext:install firebase/firestore-send-email
-   ```
-   Collection : `mail`. URI de connexion SMTP : celle du fournisseur choisi.
-   Adresse d'expédition par défaut : une adresse de l'activité.
-5. Une réservation de test, avec sa propre adresse, avant d'ouvrir au public.
 
 ### Ce qui n'est pas tranché, et que le mail ne tranche pas
 

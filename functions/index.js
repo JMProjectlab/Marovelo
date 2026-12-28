@@ -50,6 +50,10 @@ const { messageConfirmation } = require('./confirmation');
 initializeApp();
 const db = getFirestore();
 
+// Envoie chaque document déposé dans `mail/` — voir mailer.js pour le pourquoi
+// (remplace l'extension Trigger Email, que Firebase arrête le 31/03/2027).
+exports.envoyerMail = require('./mailer').envoyerMail;
+
 // Même région que Firestore : les données d'une activité française restent en
 // Europe, et un aller-retour de moins coûte moins cher.
 //
