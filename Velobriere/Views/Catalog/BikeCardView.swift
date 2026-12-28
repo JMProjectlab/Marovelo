@@ -16,7 +16,9 @@ struct BikeCardView: View {
                         .frame(height: 120)
                         .background(Theme.Colors.surfaceAlt)
                         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
-                        .accessibilityLabel("\(bike.name), taille \(variant.size), \(variant.colorName)")
+                        .accessibilityLabel(bike.hasSizeChoice
+                            ? "\(bike.name), taille \(variant.size), \(variant.colorName)"
+                            : "\(bike.name), \(variant.colorName)")
                 }
             }
 
@@ -41,7 +43,9 @@ struct BikeCardView: View {
                 HStack(spacing: Theme.Spacing.xs) {
                     ForEach(bike.variants) { variant in
                         let available = reservationStore.availableUnits(for: bike, variant: variant, on: .now)
-                        Text("\(variant.size) · \(available)/\(variant.units)")
+                        Text(bike.hasSizeChoice
+                            ? "\(variant.size) · \(available)/\(variant.units)"
+                            : "\(available)/\(variant.units)")
                             .font(Theme.Fonts.body(11, weight: .semibold))
                             .foregroundStyle(available > 0 ? Theme.Colors.primaryStrong : Theme.Colors.warning)
                             .padding(.horizontal, 8)

@@ -86,7 +86,11 @@ struct ReservationDetailView: View {
     private func summaryCard(_ reservation: Reservation) -> some View {
         card(title: "Votre location") {
             row("Vélo", reservation.bikeName)
-            if let variantLabel = reservation.variantLabel {
+            // La taille ne s'affiche que si elle apprend quelque chose : parc à
+            // plusieurs tailles, ou réservation d'avant que le parc devienne
+            // homogène, qui porte encore « S / M ».
+            if BikeCatalog.crossoverE.showsSize(of: reservation),
+               let variantLabel = reservation.variantLabel {
                 row("Taille", variantLabel)
             }
             row("Du", Self.dateFormatter.string(from: reservation.startDate))

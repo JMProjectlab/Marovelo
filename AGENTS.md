@@ -57,7 +57,10 @@ devient pas une ligne.
 Ce n'est pas théorique : le 13/12/2026, le parc est passé au Nakamura Crossover E
 dans le catalogue web seulement. Pendant deux semaines, chaque facture émise
 s'intitulait « Location E-ACTV 100 LF C2 » — le vélo précédent. L'en-tête de
-`tarifs.js` le prévient, et ça n'a pas suffi.
+`tarifs.js` le prévient, et ça n'a pas suffi. Le troisième exemplaire, celui de
+l'app iOS, a tenu deux semaines de plus : il n'est repassé au Crossover E que le
+28/12/2026. Une copie qu'aucun test ne couvre et qu'aucun compilateur ne touche
+est celle qu'on oublie.
 
 ### 3. Une réservation se décrémente d'un bloc, ou pas du tout
 

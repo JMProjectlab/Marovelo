@@ -87,16 +87,18 @@ struct NewReservationView: View {
     private var form: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-                card(title: "Taille") {
-                    HStack(spacing: Theme.Spacing.sm) {
-                        ForEach(bike.variants) { variant in
-                            sizeOption(variant)
+                if bike.hasSizeChoice {
+                    card(title: "Taille") {
+                        HStack(spacing: Theme.Spacing.sm) {
+                            ForEach(bike.variants) { variant in
+                                sizeOption(variant)
+                            }
                         }
+                        Text("Chaque taille dispose de \(bike.variants.first?.units ?? 0) exemplaires, comptés séparément.")
+                            .font(Theme.Fonts.body(11))
+                            .foregroundStyle(Theme.Colors.inkSoft)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text("Chaque taille dispose de \(bike.variants.first?.units ?? 0) exemplaires, comptés séparément.")
-                        .font(Theme.Fonts.body(11))
-                        .foregroundStyle(Theme.Colors.inkSoft)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 AvailabilityCalendarView(
@@ -166,7 +168,9 @@ struct NewReservationView: View {
                     .disabled(availableForSelectedRange <= 0)
 
                     if availableForSelectedRange <= 0 {
-                        Text("Taille \(selectedVariant.size) complète sur cette période. Essayez l'autre taille ou d'autres dates.")
+                        Text(bike.hasSizeChoice
+                            ? "Taille \(selectedVariant.size) complète sur cette période. Essayez l'autre taille ou d'autres dates."
+                            : "Complet sur cette période. Essayez d'autres dates.")
                             .font(Theme.Fonts.body(12))
                             .foregroundStyle(Theme.Colors.warning)
                             .fixedSize(horizontal: false, vertical: true)
@@ -241,7 +245,9 @@ struct NewReservationView: View {
 
                 card(title: "Résumé") {
                     HStack {
-                        Text("\(bike.name) — taille \(selectedVariant.size)")
+                        Text(bike.hasSizeChoice
+                            ? "\(bike.name) — taille \(selectedVariant.size)"
+                            : bike.name)
                             .font(Theme.Fonts.body(14))
                             .foregroundStyle(Theme.Colors.inkSoft)
                         Spacer()
@@ -412,7 +418,9 @@ struct NewReservationView: View {
             }
             if hasAvailabilityIssue {
                 if !message.isEmpty { message += " " }
-                message += "Il ne reste pas assez de vélos en taille \(selectedVariant.size) sur la période choisie : changez de taille, de dates ou de quantité."
+                message += bike.hasSizeChoice
+                    ? "Il ne reste pas assez de vélos en taille \(selectedVariant.size) sur la période choisie : changez de taille, de dates ou de quantité."
+                    : "Il ne reste pas assez de vélos sur la période choisie : changez de dates ou de quantité."
             }
             if !acceptedTerms {
                 if !message.isEmpty { message += " " }

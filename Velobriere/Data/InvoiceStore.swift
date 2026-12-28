@@ -64,10 +64,20 @@ final class InvoiceStore: ObservableObject {
     /// Document de démonstration, fabriqué par l'appareil. Sans valeur
     /// comptable : le préfixe `DEMO-` le dit, et l'écran l'affiche.
     private func issueDemoInvoice(for reservation: Reservation, method: PaymentMethod) -> Invoice {
+        // La taille ne figure sur la pièce que si elle dit quelque chose.
+        // `functions/tarifs.js` fait pareil en donnant un libellé vide à la
+        // taille `unique` : sans ça, chaque facture porterait « Taille unique ».
+        let taille: String
+        if BikeCatalog.crossoverE.showsSize(of: reservation), let label = reservation.variantLabel {
+            taille = " \(label)"
+        } else {
+            taille = ""
+        }
+
         var lines: [Invoice.Line] = [
             .init(
                 id: "location",
-                label: "Location \(reservation.bikeName)\(reservation.variantLabel.map { " \($0)" } ?? "") — \(reservation.pricingLabel)",
+                label: "Location \(reservation.bikeName)\(taille) — \(reservation.pricingLabel)",
                 quantity: reservation.quantity,
                 unitPrice: reservation.pricePerUnit
             )

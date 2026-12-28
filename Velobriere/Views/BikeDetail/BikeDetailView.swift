@@ -36,7 +36,9 @@ struct BikeDetailView: View {
                         .padding(.top, Theme.Spacing.xs)
                 }
 
-                sizePicker
+                if bike.hasSizeChoice {
+                    sizePicker
+                }
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                     Text("TARIFS")
@@ -104,7 +106,7 @@ struct BikeDetailView: View {
                     }
                     if let url = bike.productURL {
                         Link(destination: url) {
-                            Text("Voir la fiche produit Decathlon")
+                            Text("Voir la fiche produit \(bike.brand)")
                                 .font(Theme.Fonts.body(14, weight: .semibold))
                                 .foregroundStyle(Theme.Colors.primaryStrong)
                         }
@@ -124,7 +126,8 @@ struct BikeDetailView: View {
         }
     }
 
-    /// Disponibilité de la taille sélectionnée : chaque taille a son propre stock.
+    /// Disponibilité de la taille sélectionnée : chaque taille a son propre
+    /// stock. Sans choix de taille, la nommer n'apprend rien.
     private var availabilityBadge: some View {
         let variant = selectedVariant
         let availableToday = reservationStore.availableUnits(for: bike, variant: variant, on: .now)
@@ -132,7 +135,7 @@ struct BikeDetailView: View {
             Circle()
                 .fill(availableToday > 0 ? Theme.Colors.sage : Theme.Colors.warning)
                 .frame(width: 6, height: 6)
-            Text("Taille \(variant.size) : \(availableToday)/\(variant.units) disponibles aujourd'hui")
+            Text("\(bike.hasSizeChoice ? "Taille \(variant.size) : " : "")\(availableToday)/\(variant.units) disponibles aujourd'hui")
                 .font(Theme.Fonts.body(12, weight: .semibold))
                 .foregroundStyle(Theme.Colors.inkSoft)
         }
@@ -147,7 +150,9 @@ struct BikeDetailView: View {
             .background(Theme.Colors.surfaceAlt)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
             .animation(.easeInOut(duration: 0.2), value: selectedVariantID)
-            .accessibilityLabel("\(bike.name), taille \(selectedVariant.size), \(selectedVariant.colorName)")
+            .accessibilityLabel(bike.hasSizeChoice
+                ? "\(bike.name), taille \(selectedVariant.size), \(selectedVariant.colorName)"
+                : "\(bike.name), \(selectedVariant.colorName)")
     }
 
     private var sizePicker: some View {
@@ -163,7 +168,7 @@ struct BikeDetailView: View {
                 }
             }
 
-            Text("Deux exemplaires par taille. Le stock est suivi séparément : une taille complète n'empêche pas de réserver l'autre.")
+            Text("\(bike.variants.first?.units ?? 0) exemplaires par taille. Le stock est suivi séparément : une taille complète n'empêche pas de réserver l'autre.")
                 .font(Theme.Fonts.body(12))
                 .foregroundStyle(Theme.Colors.inkSoft)
                 .fixedSize(horizontal: false, vertical: true)

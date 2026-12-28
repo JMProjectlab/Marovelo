@@ -2,33 +2,46 @@ import Foundation
 
 /// Catalogue des vélos proposés à la réservation.
 ///
-/// Le premier modèle référencé est le Decathlon E-ACTV 100 LF C2. Les
-/// caractéristiques techniques précises (autonomie, poids, tailles de cadre…)
-/// ne sont volontairement pas listées ici : la fiche produit Decathlon
-/// (lien ci-dessous) n'a pas pu être récupérée automatiquement (accès
-/// restreint sur decathlonpro.fr), donc l'app renvoie vers la page officielle
-/// plutôt que d'afficher des chiffres non vérifiés. Les tarifs, eux, sont
-/// ceux communiqués par Mar'O Velo — antivol inclus avec chaque vélo, casque
-/// et panier en option à 1 € par jour et par vélo, livraison en option
-/// (+15 €, rayon de 15 km).
+/// ⚠️ DEUXIÈME EXEMPLAIRE de la grille, entre `web/js/data.js` (VB.BIKE) et
+/// `functions/tarifs.js`. Toute évolution de tarif ou de catalogue se
+/// répercute aux trois. Ce fichier a précisément manqué le passage au
+/// Crossover E : pendant que le site vendait le Nakamura, l'app proposait
+/// encore le Decathlon E-ACTV 100 LF C2 qui n'est plus au parc.
+///
+/// La fiche technique détaillée n'est pas reprise ici : le site la porte
+/// désormais lui-même (`VB.BIKE.ficheTechnique`), et une quatrième copie de
+/// chiffres constructeur serait une de trop. L'app n'affiche donc aucun lien
+/// « fiche produit » — le précédent pointait vers le vélo d'avant.
 enum BikeCatalog {
-    static let eActv100 = Bike(
-        id: "e-actv-100-lf-c2",
-        brand: "Decathlon",
-        name: "E-ACTV 100 LF C2",
+    static let crossoverE = Bike(
+        id: "crossover-e",
+        brand: "Nakamura",
+        name: "Crossover E",
         tagline: "Vélo à assistance électrique, cadre bas",
         highlights: [
             "Cadre bas, facile à enfourcher",
-            "Assistance électrique pour rouler sans effort",
-            "Confortable pour les balades autour de la Brière",
-            "Idéal pour découvrir marais, villages et chemins",
-            "Deux tailles : S/M et L/XL, deux exemplaires de chaque",
+            "Assistance électrique, cinq niveaux réglables au guidon",
+            "Jusqu'à 60 km d'autonomie, batterie intégrée au cadre",
+            "Freins à disque hydrauliques, éclairage et garde-boue",
+            "Taille unique : quatre vélos identiques, aucun choix à faire",
+            /* Le site ajoute « et support téléphone » depuis le 27/12/2026. Pas
+               repris ici : les CGL de l'app ne portent que l'antivol, et promettre
+               dans l'argumentaire ce que le contrat ne dit pas serait pire que cet
+               écart. Les deux se corrigent ensemble, ailleurs. */
             "Antivol inclus avec chaque vélo",
             "Casque et panier en option, 1 € par jour"
         ],
+        /* Une seule taille et une seule couleur depuis décembre 2026 : les
+           quatre vélos du parc sont identiques et interchangeables.
+
+           La structure `variants` est conservée telle quelle, pour deux
+           raisons : c'est elle qui porte le compteur de disponibilité
+           (`availability/{variantId}` côté Firestore), et une deuxième taille
+           au parc n'aurait qu'à s'ajouter ici pour que le sélecteur et le
+           stock par taille reparaissent d'eux-mêmes. Voir `Bike.hasSizeChoice`.
+           Miroir de `VB.BIKE.variants` (web/js/data.js). */
         variants: [
-            BikeVariant(id: "sm",  size: "S / M",  colorName: "Vert sauge", imageName: "BikeSM",  units: 2),
-            BikeVariant(id: "lxl", size: "L / XL", colorName: "Blanc",      imageName: "BikeLXL", units: 2)
+            BikeVariant(id: "unique", size: "Taille unique", colorName: "Beige", imageName: "BikeCrossoverE", units: 4)
         ],
         pricingOptions: [
             PricingOption(id: "half-day", label: "Demi-journée", schedule: "9h – 13h", departureHour: 9, billedDays: 1, price: 19, onRequest: true),
@@ -43,8 +56,8 @@ enum BikeCatalog {
         ],
         deliveryFee: 15,
         deliveryRadiusKm: 15,
-        productURL: URL(string: "https://www.decathlonpro.fr/e-actv-100-lf-c2-id-8983925.html")
+        productURL: nil
     )
 
-    static let all: [Bike] = [eActv100]
+    static let all: [Bike] = [crossoverE]
 }
