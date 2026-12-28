@@ -50,8 +50,9 @@ avant mise en production.
 
 ## Ce qui est implémenté (v1)
 
-- **Catalogue** : un seul vélo, le Nakamura **Crossover E** beige, avec lien vers
-  sa fiche produit officielle.
+- **Catalogue** : un seul vélo, le Nakamura **Crossover E** beige. Pas de page
+  catalogue sur le site : « Réserver » mène droit au vélo, et sa fiche technique
+  est une page du site (`VB.BIKE.ficheTechnique`).
 - **Une seule taille, quatre exemplaires** depuis décembre 2026. Le parc est
   homogène : les quatre vélos sont identiques et interchangeables, et
   l'interface ne parle plus de taille — ni sélecteur, ni ligne « Taille » dans
@@ -62,12 +63,16 @@ avant mise en production.
   tarifaire réelle (demi-journée 9h–13h 19 €, journée 9h–19h 29 €, week-end du
   vendredi 19h au dimanche 19h 59 €, semaine de 7 jours consécutifs 139 €,
   livraison +15 € dans un rayon de 15 km).
-- **Options** : l'antivol est inclus avec chaque vélo ; le casque et le panier
+- **Demi-journée sur demande** depuis le 27/12/2026 : affichée au tarif, mais
+  réservable par téléphone seulement (`surDemande` dans `data.js`).
+- **Options** : l'antivol et le support téléphone sont inclus avec chaque vélo ; le casque et le panier
   s'ajoutent à la réservation à **1 € par jour et par vélo**. Les jours facturés
   suivent la formule — un pour la demi-journée et la journée, deux pour le
   week-end, sept pour la semaine — et chaque option devient une ligne de facture.
 - **Réservation** : formulaire (dates, nombre de vélos, coordonnées,
   remarques), paiement, écran de confirmation.
+- **Bouton Précédent** : chaque écran du site a son adresse (`#/bike`, `#/fiche`),
+  donc Précédent revient à l'écran d'avant au lieu de quitter le site.
 - **Mes réservations** : liste des demandes enregistrées, suppression par glissement.
 - Persistance locale uniquement (fichier JSON dans le dossier Documents de l'app) —
   pas encore de backend ni de synchronisation entre appareils.
@@ -92,6 +97,13 @@ police système tant qu'elles ne sont pas ajoutées. Pour les activer pleinement
 - Les caractéristiques détaillées (autonomie, poids, géométrie) ne sont pas
   recopiées : elles font foi sur la fiche Intersport, vers laquelle l'app
   renvoie. Seuls les points forts utiles au client sont repris.
+- **Le modèle 3D n'est pas le vrai vélo.** Aucun modèle du Crossover E
+  n'existe : Nakamura est une marque propre à Intersport et ne publie pas ses
+  fichiers. Celui du site est assemblé à partir de deux vélos du commerce — le
+  premier donne le cadre, la batterie et le moteur, le second les roues fines
+  et le panier en osier — puis repeint, et débarrassé de sa barre supérieure et
+  de ses garde-boue par découpe dans les maillages. C'est une approximation
+  fidèle, pas un relevé. Un scan photogrammétrique du parc le remplacera.
 - La photo du catalogue et de la fiche est une **photo réelle du vélo**, prise
   en magasin en décembre 2026, recadrée sur le vélo. Elle remplace les
   illustrations normalisées sur fond crème des deux anciennes tailles. Une

@@ -1,30 +1,25 @@
-/* L'encaissement de l'acompte, derrière une seule interface.
+/* L'encaissement à la réservation, derrière une seule interface.
  *
  * Deux fournisseurs :
  *   - `simulation` (par défaut) : aucun argent ne bouge. L'encaissement est
- *     réputé réussi sur-le-champ, avec une référence `SIMU-…`. C'est le
- *     fonctionnement d'aujourd'hui, et celui des tests.
- *   - `sumup` : l'API Checkouts de SumUp. Le serveur crée un « checkout » du
- *     montant exact de l'acompte ; le client le règle ; le serveur relit
- *     ensuite son statut chez SumUp avant d'émettre la facture.
+ *     réputé réussi sur-le-champ, avec une référence `SIMU-…`.
+ *   - `revolut` : l'API Merchant de Revolut. Le serveur crée une commande du
+ *     montant exact, reçoit un `checkout_url` où le client paie, puis relit
+ *     l'état de la commande jusqu'à `completed` avant d'émettre la facture.
  *
- * LE BRANCHEMENT DE JANVIER EST UN RÉGLAGE, PAS UNE RÉÉCRITURE. Il tient en
- * trois valeurs, lues dans la configuration des fonctions et jamais dans le
- * dépôt (voir `functions/README.md`, « Brancher SumUp ») :
- *   PAIEMENT_FOURNISSEUR = sumup
- *   SUMUP_MERCHANT_CODE  = le code marchand du compte (non secret)
- *   SUMUP_API_KEY        = la clé, dans Secret Manager (secret)
+ * LE BRANCHEMENT EST UN RÉGLAGE. Trois valeurs, jamais dans le dépôt (voir
+ * `functions/README.md`, « Brancher Revolut ») :
+ *   PAIEMENT_FOURNISSEUR   = revolut
+ *   REVOLUT_ENVIRONNEMENT  = sandbox | production
+ *   REVOLUT_API_KEY        = la clé secrète, dans Secret Manager
  *
- * ⚠️ NON VÉRIFIÉ CONTRE LA DOCUMENTATION SUMUP. developer.sumup.com n'était pas
- * joignable depuis l'environnement où ce code a été écrit, et le compte ne
- * peut pas s'ouvrir avant le SIRET : ni clé, ni bac à sable. La forme des
- * requêtes ci-dessous (URL, champs, statuts) vient de la connaissance générale
- * de l'API, pas d'une lecture de la doc. Tout ce qui dépend de SumUp est
- * rassemblé dans `sumup` plus bas : c'est le seul endroit à relire en janvier,
- * contre la doc, avant le premier encaissement réel.
+ * ⚠️ NON VÉRIFIÉ CONTRE LA DOCUMENTATION REVOLUT. developer.revolut.com n'était
+ * pas joignable depuis l'environnement où ce code a été écrit, et aucun compte
+ * n'existe : ni clé, ni bac à sable, aucun appel réel. Adresses, champs et
+ * états sont à relire avant le premier encaissement. Tout ce qui dépend de
+ * Revolut est dans la section « Revolut » plus bas, et nulle part ailleurs.
  *
- * `fetch` est injecté : les tests à blanc passent un faux, qui enregistre la
- * requête et renvoie une réponse écrite à la main. Aucun appel réseau en test.
+ * `fetch` est injecté : les tests passent un faux. Aucun appel réseau en test.
  */
 
 'use strict';
@@ -32,109 +27,153 @@
 /** Statuts internes d'un encaissement. */
 const STATUT = { attente: 'en attente', paye: 'payé', echec: 'échoué' };
 
-/** Lit la configuration. Une valeur inconnue ou absente retombe sur la
-    simulation : un défaut de réglage ne doit jamais faire croire à un
-    encaissement réel, mais il ne doit pas non plus encaisser par accident. */
+const enCentimes = euros => Math.round(euros * 100);
+
+/** Lit la configuration.
+ *
+ *  Sans réglage, c'est la simulation. Dès qu'un fournisseur est nommé, tout
+ *  défaut — nom mal tapé, environnement ou clé manquants — REFUSE : simuler à
+ *  la place ferait croire au loueur qu'il a été payé. */
 function configPaiement(env = process.env) {
-  const fournisseur = String(env.PAIEMENT_FOURNISSEUR || 'simulation').trim().toLowerCase();
-  if (fournisseur !== 'sumup') return { fournisseur: 'simulation' };
-  const merchantCode = String(env.SUMUP_MERCHANT_CODE || '').trim();
-  const apiKey = String(env.SUMUP_API_KEY || '').trim();
-  if (!merchantCode || !apiKey) {
-    // Réglé sur SumUp mais incomplet : on REFUSE, plutôt que de simuler en
-    // silence un paiement que le loueur croirait réel.
-    throw new Error('Paiement SumUp mal configuré : code marchand ou clé manquants.');
+  const fournisseur = String(env.PAIEMENT_FOURNISSEUR || '').trim().toLowerCase();
+  if (!fournisseur || fournisseur === 'simulation') return { fournisseur: 'simulation' };
+  if (fournisseur !== 'revolut') {
+    throw new Error(`Paiement mal configuré : fournisseur inconnu « ${fournisseur} ».`);
   }
-  return { fournisseur: 'sumup', merchantCode, apiKey };
+  const environnement = String(env.REVOLUT_ENVIRONNEMENT || '').trim().toLowerCase();
+  const apiKey = String(env.REVOLUT_API_KEY || '').trim();
+  if (!Object.hasOwn(REVOLUT_API, environnement)) {
+    throw new Error('Paiement Revolut mal configuré : REVOLUT_ENVIRONNEMENT doit valoir sandbox ou production.');
+  }
+  if (!apiKey) throw new Error('Paiement Revolut mal configuré : clé manquante.');
+  return { fournisseur: 'revolut', environnement, apiKey };
 }
 
 /* ---------- Simulation ---------- */
 
 const simulation = {
-  async creer({ reference, montant }, { aleatoire = Math.random } = {}) {
-    const code = 'SIMU-' + aleatoire().toString(36).slice(2, 10).toUpperCase();
-    return { fournisseur: 'simulation', checkoutId: code, statut: STATUT.paye, transactionCode: code, montant, reference };
+  async creer({ reference, montant }) {
+    const code = 'SIMU-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+    return {
+      fournisseur: 'simulation', commandeId: code, checkoutUrl: null,
+      statut: STATUT.paye, montant, montantPaye: montant, reference
+    };
   },
   async lire(encaissement) {
     return encaissement;
   }
 };
 
-/* ---------- SumUp — à relire contre la doc en janvier ---------- */
+/* ---------- Revolut — à relire contre la doc avant le premier encaissement ---------- */
 
-const SUMUP_API = 'https://api.sumup.com/v0.1';
+const REVOLUT_API = {
+  sandbox: 'https://sandbox-merchant.revolut.com/api',
+  production: 'https://merchant.revolut.com/api'
+};
 
-const STATUTS_SUMUP = { PENDING: STATUT.attente, PAID: STATUT.paye, FAILED: STATUT.echec, EXPIRED: STATUT.echec };
+/** L'API est versionnée par en-tête : figer la version évite qu'une évolution
+    chez Revolut change la forme des réponses sans prévenir. */
+const REVOLUT_VERSION = '2024-09-01';
 
-async function appelSumup(fetchFn, config, chemin, options = {}) {
-  const reponse = await fetchFn(`${SUMUP_API}${chemin}`, {
-    ...options,
-    headers: { Authorization: `Bearer ${config.apiKey}`, 'Content-Type': 'application/json' }
-  });
-  const corps = await reponse.json().catch(() => ({}));
-  if (!reponse.ok) {
-    // Le message de SumUp n'est pas renvoyé tel quel au client : il peut
-    // contenir des détails de compte. On garde le code HTTP pour le journal.
-    const e = new Error(`SumUp a refusé la demande (HTTP ${reponse.status}).`);
-    e.detail = corps;
-    throw e;
-  }
-  return corps;
+/** Seul `completed` vaut paiement. `authorised` ne suffit pas : l'argent est
+    réservé, pas encaissé. Un état inconnu reste « en attente » — il ne
+    déclenche jamais de facture. */
+function statutRevolut(etat) {
+  const e = String(etat || '').toLowerCase();
+  if (e === 'completed') return STATUT.paye;
+  if (e === 'failed' || e === 'cancelled') return STATUT.echec;
+  return STATUT.attente;
 }
 
-const sumup = {
+async function appelRevolut(fetchFn, config, chemin, options) {
+  const reponse = await fetchFn(`${REVOLUT_API[config.environnement]}${chemin}`, {
+    ...options,
+    signal: AbortSignal.timeout(15000),
+    headers: {
+      Authorization: `Bearer ${config.apiKey}`,
+      'Revolut-Api-Version': REVOLUT_VERSION,
+      'Content-Type': 'application/json',
+      Accept: 'application/json'
+    }
+  });
+  // Le corps d'une erreur n'est repris nulle part : il peut porter des détails
+  // du compte marchand.
+  if (!reponse.ok) throw new Error(`Revolut a refusé la demande (HTTP ${reponse.status}).`);
+  return reponse.json();
+}
+
+const revolut = {
   async creer({ reference, montant, description }, { fetchFn, config }) {
-    const corps = await appelSumup(fetchFn, config, '/checkouts', {
+    const corps = await appelRevolut(fetchFn, config, '/orders', {
       method: 'POST',
       body: JSON.stringify({
-        checkout_reference: reference,
-        amount: montant,          // en euros, deux décimales
+        amount: enCentimes(montant),   // en centimes, entier
         currency: 'EUR',
-        merchant_code: config.merchantCode,
-        description
+        description,
+        merchant_order_data: { reference }
       })
     });
+    if (!corps.id || !/^https:\/\//.test(corps.checkout_url || '')) {
+      throw new Error('Réponse Revolut inattendue : commande sans identifiant ou sans checkout_url.');
+    }
+    // Une commande neuve n'est jamais payée, quoi que dise la réponse : c'est
+    // la relecture qui constate le paiement.
     return {
-      fournisseur: 'sumup',
-      checkoutId: corps.id,
-      statut: STATUTS_SUMUP[corps.status] || STATUT.attente,
-      transactionCode: corps.transaction_code || null,
-      montant,
-      reference
+      fournisseur: 'revolut', commandeId: corps.id, checkoutUrl: corps.checkout_url,
+      statut: STATUT.attente, montant, montantPaye: null, reference
     };
   },
   async lire(encaissement, { fetchFn, config }) {
-    const corps = await appelSumup(fetchFn, config, `/checkouts/${encodeURIComponent(encaissement.checkoutId)}`, { method: 'GET' });
-    // Le montant payé est relu chez SumUp : c'est lui qui fait foi.
-    return {
-      ...encaissement,
-      statut: STATUTS_SUMUP[corps.status] || STATUT.attente,
-      transactionCode: corps.transaction_code || encaissement.transactionCode || null,
-      montantPaye: typeof corps.amount === 'number' ? corps.amount : null
-    };
+    const corps = await appelRevolut(
+      fetchFn, config, `/orders/${encodeURIComponent(encaissement.commandeId)}`, { method: 'GET' }
+    );
+    const statut = statutRevolut(corps.state);
+    if (statut !== STATUT.paye) return { ...encaissement, statut };
+    // Le montant payé est celui de Revolut : c'est lui qui fait foi. Illisible,
+    // on refuse, plutôt que de supposer que le montant demandé a été payé.
+    if (!Number.isInteger(corps.amount) || corps.currency !== 'EUR') {
+      throw new Error('Réponse Revolut inattendue : montant ou devise illisible.');
+    }
+    return { ...encaissement, statut, montantPaye: corps.amount / 100 };
   }
 };
 
-const FOURNISSEURS = { simulation, sumup };
+/* ---------- L'interface ---------- */
+
+const FOURNISSEURS = { simulation, revolut };
 
 /** Crée l'encaissement d'un montant donné. */
-function creerEncaissement(demande, { config = configPaiement(), fetchFn = globalThis.fetch, aleatoire } = {}) {
-  return FOURNISSEURS[config.fournisseur].creer(demande, { config, fetchFn, aleatoire });
+function creerEncaissement(demande, { config = configPaiement(), fetchFn = globalThis.fetch } = {}) {
+  return FOURNISSEURS[config.fournisseur].creer(demande, { config, fetchFn });
 }
 
-/** Relit l'état d'un encaissement chez son fournisseur. */
+/** Relit l'état d'un encaissement chez le fournisseur qui l'a créé. */
 function lireEncaissement(encaissement, { config = configPaiement(), fetchFn = globalThis.fetch } = {}) {
-  const f = FOURNISSEURS[encaissement.fournisseur];
-  if (!f) throw new Error(`Fournisseur de paiement inconnu : ${encaissement.fournisseur}`);
-  return f.lire(encaissement, { config, fetchFn });
+  if (encaissement.fournisseur !== 'simulation' && encaissement.fournisseur !== config.fournisseur) {
+    throw new Error(`Encaissement ${encaissement.fournisseur} illisible : ce fournisseur n'est pas configuré.`);
+  }
+  return FOURNISSEURS[encaissement.fournisseur].lire(encaissement, { config, fetchFn });
 }
 
-/** L'encaissement couvre-t-il l'acompte dû ? Payé, et pour au moins le
-    montant attendu — au centime près, en entiers. */
-function couvre(encaissement, acompteDu) {
-  if (!encaissement || encaissement.statut !== STATUT.paye) return false;
-  const paye = encaissement.montantPaye != null ? encaissement.montantPaye : encaissement.montant;
-  return Math.round(paye * 100) >= Math.round(acompteDu * 100);
+/** L'encaissement couvre-t-il le montant dû ? Payé, et pour au moins ce
+    montant, comparé en centimes entiers. */
+function couvre(encaissement, montantDu) {
+  return !!encaissement
+    && encaissement.statut === STATUT.paye
+    && Number.isFinite(encaissement.montantPaye)
+    && enCentimes(encaissement.montantPaye) >= enCentimes(montantDu);
 }
 
-module.exports = { STATUT, configPaiement, creerEncaissement, lireEncaissement, couvre, SUMUP_API };
+/** Un encaissement simulé ne vaut rien dès qu'un vrai fournisseur est réglé :
+    une simulation d'avant la bascule ne doit pas donner une facture après. */
+function recevable(encaissement, env = process.env) {
+  if (!encaissement) return false;
+  if (encaissement.fournisseur !== 'simulation') return true;
+  const f = String(env.PAIEMENT_FOURNISSEUR || '').trim().toLowerCase();
+  return !f || f === 'simulation';
+}
+
+module.exports = {
+  STATUT, REVOLUT_API, REVOLUT_VERSION,
+  configPaiement, creerEncaissement, lireEncaissement, couvre, recevable, statutRevolut
+};

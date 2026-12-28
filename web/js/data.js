@@ -25,7 +25,7 @@ VB.BIKE = {
     'Jusqu\'à 60 km d\'autonomie, batterie intégrée au cadre',
     'Freins à disque hydrauliques, éclairage et garde-boue',
     'Taille unique : quatre vélos identiques, aucun choix à faire',
-    'Antivol inclus avec chaque vélo',
+    'Antivol et support téléphone inclus avec chaque vélo',
     'Casque et panier en option, 1 € par jour'
   ],
   /* `billedDays` est le nombre de jours facturés pour les options casque et
@@ -33,26 +33,147 @@ VB.BIKE = {
      le week-end pour deux, la semaine pour sept. `schedule` est le créneau
      annoncé au client. */
   pricingOptions: [
+    /* `surDemande` : la formule existe toujours, mais elle ne se réserve plus en
+       ligne — le client appelle (demande du loueur, 27/12/2026). Elle reste dans
+       cette liste parce que `VB.departHourFor` y retrouve l'heure de départ des
+       réservations déjà prises. Voir `VB.formulesEnLigne`. */
     /* `departHour` : heure de départ, à Paris, le jour du début. Le délai
        d'annulation de 48 heures se compte à partir de cet instant. Miroir de
        `heureDepart` (functions/tarifs.js) et `departureHour` (BikeCatalog.swift). */
-    { id: 'half-day', label: 'Demi-journée', schedule: '9h – 13h', departHour: 9, billedDays: 1, price: 19 },
+    { id: 'half-day', label: 'Demi-journée', schedule: '9h – 13h', departHour: 9, billedDays: 1, price: 19, surDemande: true },
     { id: 'day', label: 'Journée', schedule: '9h – 19h', departHour: 9, billedDays: 1, price: 29 },
     { id: 'weekend', label: 'Week-end', schedule: 'Vendredi 19h au dimanche 19h', departHour: 19, billedDays: 2, price: 59 },
     // La Semaine part à 9 h (décision du 12/12/2026), même si son libellé ne le dit pas.
     { id: 'week', label: 'Semaine', schedule: '7 jours consécutifs', departHour: 9, billedDays: 7, price: 139 }
   ],
-  /* Options facturées par vélo et par jour de location. L'antivol, lui, est
-     inclus et n'apparaît donc pas ici. */
+  /* Options facturées par vélo et par jour de location, valables pour
+     toute la réservation. L'antivol, lui, est inclus et n'apparaît donc
+     pas ici.
+
+     Le panier a quitté cette liste pour `VB.ACCESSOIRES` : il se choisit
+     maintenant par emplacement, à l'avant ou à l'arrière, et il n'y a pas
+     de sens à en louer un sans dire où on le met. Les réservations
+     d'avant ce changement gardent leur ligne « Panier » — la grille
+     serveur la connaît toujours. */
   extras: [
-    { id: 'casque', label: 'Casque', pricePerDay: 1 },
-    { id: 'panier', label: 'Panier', pricePerDay: 1 }
+    { id: 'casque', label: 'Casque', pricePerDay: 1 }
   ],
   deliveryFee: 15,
   deliveryRadiusKm: 15,
   totalUnits: 4, // = somme des exemplaires de chaque variante
-  productURL: 'https://www.intersport.fr/beige-vtc_electrique_crossover_e-nakamura-p-YJ60W9~TVQ/'
+
+  /* Ce qui part avec chaque vélo sans supplément. Lu par le site et par
+     l'affiche (`brand/affiche/`). */
+  inclus: ['Antivol', 'Support téléphone'],
+
+  /* La fiche technique vit ici, et plus chez Intersport : le client ne quitte
+     pas le site. Contrepartie : si le parc change de vélo, elle se met à jour
+     à la main. Valeurs annoncées par le constructeur (réf. YJ60W9). */
+  ficheTechnique: [
+    { titre: 'Assistance', lignes: [
+      ['Moteur', 'Moyeu arrière, 42 Nm'],
+      ['Niveaux d\'assistance', '5, réglables au guidon'],
+      ['Vitesse assistée', 'Jusqu\'à 25 km/h'],
+      ['Batterie', '375 Wh, intégrée au cadre'],
+      ['Autonomie annoncée', 'Jusqu\'à 60 km'],
+      ['Temps de charge', '6 h environ']
+    ] },
+    { titre: 'Cadre et roulage', lignes: [
+      ['Cadre', 'Aluminium, cadre bas'],
+      ['Taille', 'Unique'],
+      ['Roues', '27,5 pouces'],
+      ['Fourche', 'Suspendue, 65 mm'],
+      ['Vitesses', '6'],
+      ['Freins', 'À disque, hydrauliques']
+    ] },
+    { titre: 'Équipement', lignes: [
+      ['Porte-bagages', 'Fixation MIK, 27 kg maximum'],
+      ['Éclairage', 'LED, avant et arrière'],
+      ['De série', 'Garde-boue, béquille, sonnette'],
+      ['Inclus à la location', 'Antivol et support téléphone']
+    ] }
+  ]
 };
+
+/* Les formules que le client réserve lui-même. */
+VB.formulesEnLigne = () => VB.BIKE.pricingOptions.filter(o => !o.surDemande);
+
+/* ---------- Balades ----------
+ *
+ * Des liens, pas des copies : l'office de tourisme et la mairie tiennent leurs
+ * tracés à jour, un résumé recopié ici ne le serait plus au bout d'une saison.
+ */
+VB.BALADES = [
+  { nom: 'Circuit des Ker', detail: 'De Kerhinet à Bréca · boucle de 8,8 km',
+    source: 'Office de tourisme La Baule-Guérande',
+    url: 'https://www.labaule-guerande.com/circuit-des-ker-de-kerhinet-a-breca-itineraire.html' },
+  { nom: 'Entre eaux douces et eaux salées', detail: 'De Saint-Lyphard à Mesquer · 20 km',
+    source: 'Office de tourisme La Baule-Guérande',
+    url: 'https://www.labaule-guerande.com/entre-eaux-douces-et-eaux-salees-itineraire.html' },
+  { nom: 'Entre chaumières et marais', detail: 'D\'Herbignac à Kerhinet',
+    source: 'Cirkwi',
+    url: 'https://www.cirkwi.com/fr/circuit/49090-entre-chaumieres-et-marais-a-velo-d-herbignac-a-kerhinet' },
+  { nom: 'Tous les circuits de Saint-Lyphard', detail: 'À vélo ou à pied, au départ de la commune',
+    source: 'Mairie de Saint-Lyphard',
+    url: 'https://www.mairie-saintlyphard.fr/decouvrir/decouvrir-saint-lyphard/les-randonnees-a-velo-ou-a-pieds' },
+  { nom: 'Tous les circuits vélo en Brière', detail: 'Le choix complet, de la petite boucle à la journée',
+    source: 'Office de tourisme La Baule-Guérande',
+    url: 'https://www.labaule-guerande.com/randonnee-circuits-velo-en-briere.html' }
+];
+
+/* ---------- Accessoires ----------
+ *
+ * Le vélo a deux emplacements, et chacun ne reçoit qu'une chose : à
+ * l'avant la potence, à l'arrière l'unique fixation MIK du
+ * porte-bagages. Un siège arrière et un panier arrière ne peuvent donc
+ * pas y tenir ensemble. S'y ajoute un article qui ne s'accroche pas au
+ * vélo mais à la réservation : le porte-vélo de voiture.
+ *
+ * `units` est le nombre d'exemplaires au parc.
+ *
+ * `compteur` est la distinction qui tient tout le reste. À `false`, il
+ * y en a toujours assez pour quatre vélos — quatre paniers avant pour
+ * quatre vélos ne manqueront jamais — donc on ne compte pas. À `true`,
+ * la ressource est rare : elle a son document `availability/{id}` et
+ * elle est décrémentée dans la MÊME transaction que les vélos. Sans
+ * cela, deux familles repartiraient avec le même siège enfant.
+ *
+ * Le parc n'a pas de siège enfant à l'avant : le loueur n'en propose
+ * pas, et l'emplacement avant ne reçoit donc qu'un panier.
+ */
+VB.ACCESSOIRES = [
+  { id: 'panier-avant',    emplacement: 'avant',   label: 'Panier avant',
+    note: 'Pour les courses et les sacs',
+    pricePerDay: 1, units: 4, compteur: false },
+
+  { id: 'panier-arriere',  emplacement: 'arriere', label: 'Panier arrière',
+    note: 'Sur le porte-bagages',
+    pricePerDay: 1, units: 4, compteur: false },
+
+  { id: 'siege-yepp-maxi', emplacement: 'arriere', label: 'Siège enfant',
+    note: 'Thule Yepp Maxi — enfant de 22 kg au plus, 3 à 6 ans',
+    pricePerDay: 4, units: 1, compteur: true, casque: 'enfant-s' },
+
+  { id: 'siege-qibbel',    emplacement: 'arriere', label: 'Siège grand enfant',
+    note: 'Qibbel Junior — 6 à 10 ans',
+    pricePerDay: 4, units: 1, compteur: true, casque: 'enfant-m' },
+
+  { id: 'porte-velo',      emplacement: 'reservation', label: 'Porte-vélo de voiture',
+    note: 'Un seul au parc, pour la réservation entière',
+    pricePerDay: 2, units: 1, compteur: true }
+];
+
+/* Les emplacements du vélo, dans l'ordre où on les propose. */
+VB.EMPLACEMENTS = [
+  { id: 'avant',   label: "À l'avant",   vide: "Rien à l'avant" },
+  { id: 'arriere', label: "À l'arrière", vide: "Rien à l'arrière" }
+];
+
+/* Les casques enfants ne sont pas encore au parc. Tant que ce tableau
+   reste vide, choisir un siège affiche l'avertissement : le casque est
+   obligatoire pour tout enfant de moins de douze ans, passager compris,
+   et louer le siège sans lui met le loueur en défaut. */
+VB.CASQUES_ENFANT = [];
 
 VB.COUNTRY_CODES = [
   { code: '+33', flag: '🇫🇷', label: 'France' },
@@ -75,7 +196,8 @@ VB.CONTACT = {
   address: '135 Kermouraud',
   postal: '44410 Saint-Lyphard',
   phone: '06 07 34 37 97',
-  phoneHref: 'tel:+33607343797'
+  phoneHref: 'tel:+33607343797',
+  email: 'marovelo.location@gmail.com'
 };
 
 /* L'app mobile n'est pas encore publiée. Tant que les deux adresses restent
@@ -126,7 +248,7 @@ Capital social : [À COMPLÉTER : montant, si société]
 SIRET : [À COMPLÉTER : numéro SIRET]
 RCS : [À COMPLÉTER : ville et numéro d'immatriculation]
 TVA : non applicable, article 293 B du CGI (franchise en base)
-Adresse e-mail : [À COMPLÉTER : adresse de contact]
+Adresse e-mail : marovelo.location@gmail.com
 Directeur de la publication : [À COMPLÉTER : nom et prénom]` },
       { heading: 'Hébergement des données', body:
 `Dans cette version, les demandes de réservation sont enregistrées uniquement dans le navigateur de l'utilisateur. Aucune donnée n'est transmise à un serveur distant.
@@ -140,7 +262,7 @@ Les marques et visuels des vélos présentés appartiennent à leurs titulaires 
       { heading: 'Nous contacter', body:
 `Pour toute question relative à l'application ou à une réservation :
 Téléphone : 06 07 34 37 97
-E-mail : [À COMPLÉTER : adresse de contact]` }
+E-mail : marovelo.location@gmail.com` }
     ]
   },
   {
@@ -174,7 +296,8 @@ La base légale est l'exécution de mesures précontractuelles et du contrat de 
       { heading: 'Destinataires', body:
 `Vos données sont destinées aux seules personnes habilitées de Mar'O Velo chargées de la gestion des locations. Elles ne sont ni vendues, ni cédées, ni transmises à des tiers à des fins commerciales.
 
-[À COMPLÉTER : lister les éventuels sous-traitants — outil d'e-mailing, prestataire de paiement, logiciel de gestion.]` },
+Revolut, pour le paiement et la caution.
+[À COMPLÉTER : lister les autres sous-traitants — outil d'e-mailing, prestataire de paiement, logiciel de gestion.]` },
       { heading: 'Durée de conservation', body:
 `[À COMPLÉTER : durée retenue — par exemple 3 ans à compter de la dernière location pour les données clients, et la durée légale applicable pour les pièces comptables.]` },
       { heading: 'Vos droits', body:
@@ -191,34 +314,41 @@ Si vous estimez que vos droits ne sont pas respectés, vous pouvez introduire un
     id: 'cgl',
     title: 'Conditions générales de location',
     summary: 'Réservation, tarifs, garantie, responsabilité, annulation et restitution.',
-    lastUpdated: '[À COMPLÉTER : date de mise à jour]',
+    lastUpdated: '1er janvier 2027',
     sections: [
       { heading: '1. Objet', body:
 `Les présentes conditions régissent la location de vélos à assistance électrique proposée par Mar'O Velo, à l'exclusion de toute autre condition.
 
 Toute réservation implique l'acceptation sans réserve des présentes conditions.` },
       { heading: '2. Réservation', body:
-`Le contrat est formé au paiement de l'acompte. Un acompte de 30 % du prix total est réglé en ligne à la réservation ; le solde est réglé à la remise du vélo.
+`Le contrat est formé au paiement de la réservation. Mar'O Velo vous recontacte pour arrêter les modalités de retrait ou de livraison.
 
-[À COMPLÉTER : qualification de la somme versée à la réservation — « acompte » ou « arrhes » (article L214-1 du Code de la consommation), à faire valider par un juriste. Le terme n'est pas indifférent : il fixe ce que chaque partie peut faire en cas de désistement.]
-
-Mar'O Velo vous recontacte pour arrêter les modalités de retrait ou de livraison.
-
-Âge minimum du locataire : [À COMPLÉTER : âge requis]
-Pièces à présenter au retrait : [À COMPLÉTER : pièce d'identité, justificatif de domicile…]` },
+Âge minimum du locataire : 18 ans
+Pièces à présenter au retrait : pièce d'identité, dont Mar'O Velo prend une photo.` },
       { heading: '3. Tarifs', body:
-`• Demi-journée (9h – 13h) : 19 €
+`• Demi-journée (9h – 13h) : 19 €, sur demande par téléphone
 • Journée (9h – 19h) : 29 €
 • Week-end (du vendredi 19h au dimanche 19h) : 59 €
 • Semaine (7 jours consécutifs) : 139 €
 
-L'antivol est inclus avec chaque vélo.
+L'antivol et le support téléphone sont inclus avec chaque vélo.
 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
+Le siège enfant est proposé à 4 € par jour et par vélo, le porte-vélo de voiture à 2 € par jour et par réservation.
 La livraison est proposée en option à 15 €, dans un rayon de 15 km.
 
-Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.` },
+Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
+
+Modalités de paiement : à la réservation, directement sur le site, par carte bancaire via Revolut, au choix un acompte de 30 % ou la totalité du montant.
+En cas d'acompte, le solde est réglé au retrait du vélo.` },
       { heading: '4. Dépôt de garantie', body:
-`[À COMPLÉTER : montant du dépôt de garantie, forme — empreinte bancaire, chèque non encaissé —, et délai de restitution après retour du vélo.]` },
+`Une caution de 500 € par vélo est demandée avant la remise du vélo. Elle est gérée via Revolut.
+
+• Location de moins de 7 jours : une empreinte bancaire est prise. Aucun débit n'est effectué, sauf mise en œuvre de la caution.
+• Location de 7 jours ou plus : le locataire enregistre sa carte avec authentification forte (3D Secure) et autorise Mar'O Velo à renouveler l'empreinte ou à débiter les sommes dues au titre de la caution jusqu'à la clôture du contrat.
+
+La carte doit être une carte physique Visa ou Mastercard au nom du locataire, valable jusqu'à la fin de la location. Les cartes virtuelles, prépayées ou rechargeables sont refusées. Sans carte conforme ou sans plafond suffisant, Mar'O Velo peut refuser de remettre le vélo.
+
+Après un retour sans dégât, la caution est libérée sous 48 heures. La banque peut mettre quelques jours de plus à faire réapparaître le montant.` },
       { heading: "5. Conditions d'utilisation", body:
 `Le locataire s'engage à :
 • respecter le code de la route ;
@@ -235,22 +365,51 @@ Les vélos sont des vélos à assistance électrique conformes à la réglementa
 
 Le locataire est responsable du vélo et des accessoires pendant toute la durée de la location.
 
-[À COMPLÉTER : conditions de prise en charge en cas de vol — dépôt de plainte, franchise applicable, restitution de l'antivol.]
-[À COMPLÉTER : conditions de facturation en cas de casse ou de détérioration.]` },
+En cas de vol, le locataire dépose plainte sous 48 heures et transmet le récépissé à Mar'O Velo. La somme de 500 € reste due.
+
+En cas de dégât, de perte ou de vol imputable au locataire, sont dus :
+• le coût réel de remise en état ou de remplacement, sur devis, facture ou selon le barème ci-dessous ;
+• 25 € de frais de dossier ;
+• une indemnité d'immobilisation de 14,50 € par jour (50 % du tarif journée), dans la limite de 7 jours.
+
+L'usure normale et les pannes dues à un défaut d'entretien ne sont pas facturées.
+
+Barème indicatif (le montant retenu ne dépasse pas le coût réel justifié) :
+• Vol ou non-restitution du vélo : 500 €
+• Cadre plié, fissuré ou cassé : 500 €
+• Batterie volée, perdue ou détruite : 450 à 500 €
+• Moteur endommagé (choc ou immersion) : 400 à 500 €
+• Écran ou console : 130 €
+• Chargeur : 80 €
+• Câblage ou capteur arraché : 65 €
+• Antivol : 40 €
+• Clé : 25 €
+• Casque, panier, porte-bagages ou siège enfant : 30 à 60 €
+• Porte-vélo de voiture : prix de remplacement, sur justificatif
+• Roue hors d'usage : 80 à 130 €
+• Roue voilée : 25 €
+• Dérailleur ou patte de dérailleur : 55 €
+• Pneu, selle, levier ou disque de frein : 35 €
+• Chaîne : 30 €
+• Éclairage : 25 €
+• Pédale, poignée ou béquille : 20 €
+• Crevaison : 15 €
+
+Avant tout prélèvement, le locataire reçoit par e-mail le détail des sommes et les justificatifs. Si le montant dépasse la caution, le solde est à payer sous 15 jours après réception du devis ou de la facture.` },
       { heading: '7. Assurance', body:
 `Mar'O Velo est couvert par une assurance responsabilité civile professionnelle :
 [À COMPLÉTER : nom de l'assureur, numéro de contrat et étendue géographique.]
 
-[À COMPLÉTER : préciser ce qui reste à la charge du locataire et si sa propre responsabilité civile est requise.]` },
+Le locataire doit disposer de sa propre assurance responsabilité civile.` },
       { heading: '8. Annulation et rétractation', body:
 `Conditions appliquées par l'application :
-• annulation plus de 48 heures avant l'heure de départ : l'acompte est remboursé intégralement, sans frais ;
-• annulation 48 heures ou moins avant l'heure de départ : 50 % de l'acompte sont retenus ;
+• annulation plus de 48 heures avant l'heure de départ : remboursement intégral ;
+• annulation 48 heures ou moins avant l'heure de départ : 50 % du montant sont retenus ;
 • après l'heure de départ, la location est commencée : aucun remboursement.
 
-Aucun frais de dossier n'est retenu sur un remboursement.
-
 Heure de départ : 9 h pour la demi-journée et la journée, 19 h pour le week-end, 9 h pour la semaine.
+
+En cas d'acompte, la somme retenue ne dépasse pas le montant déjà versé.
 
 Le remboursement est effectué sur le moyen de paiement d'origine et donne lieu à l'émission d'un avoir.
 
@@ -258,11 +417,14 @@ Le remboursement est effectué sur le moyen de paiement d'origine et donne lieu 
       { heading: '9. Restitution', body:
 `Le vélo est restitué à la date, à l'heure et au lieu convenus, dans l'état où il a été remis.
 
-[À COMPLÉTER : pénalité applicable en cas de retard et conditions de restitution anticipée.]` },
+• Retard non signalé : au-delà de 30 minutes de tolérance, 10 € par heure entamée.
+• Vélo rendu anormalement sale (boue épaisse, sable incrusté) : 20 €.
+
+Une restitution anticipée ne donne lieu à aucun remboursement.` },
       { heading: '10. Données personnelles', body:
 `Le traitement des données personnelles est décrit dans la politique de confidentialité, accessible depuis cette même rubrique.` },
       { heading: '11. Réclamations et litiges', body:
-`Toute réclamation peut être adressée à [À COMPLÉTER : adresse e-mail de contact].
+`Toute réclamation peut être adressée à marovelo.location@gmail.com.
 
 Conformément au Code de la consommation, le client peut recourir gratuitement à un médiateur de la consommation :
 [À COMPLÉTER : nom, adresse et site du médiateur auquel Mar'O Velo adhère.]

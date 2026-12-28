@@ -8,38 +8,6 @@ VB.esc = s => String(s).replace(/[&<>"']/g, c =>
 
 VB.docNeedsCompletion = doc => doc.sections.some(s => s.body.includes(VB.PLACEHOLDER_MARKER));
 
-/* ---------- Catalogue ---------- */
-
-VB.viewCatalog = () => {
-  const bike = VB.BIKE;
-  const avail = VB.availableOn(new Date());
-  const level = VB.levelFor(avail, bike.totalUnits);
-  const from = Math.min(...bike.pricingOptions.map(o => o.price));
-
-  return `
-    <div class="page-head">
-      <p class="eyebrow">Location de vélos électriques</p>
-      <h1>Réservez votre vélo</h1>
-      <p class="lede">Balades électriques au cœur de la Brière, entre marais, villages et chemins.
-      Antivol inclus, casque et panier en option, livraison possible dans un rayon de ${bike.deliveryRadiusKm} km.</p>
-    </div>
-
-    <div class="catalog-grid">
-      <button class="bike-card" data-action="open-bike">
-        <img class="bike-thumb" src="${VB.BIKE.variants[0].image}" alt="${VB.esc(VB.BIKE.name)}" loading="lazy">
-        <span class="eyebrow" style="margin:0;">${VB.esc(bike.brand)}</span>
-        <span class="bike-name">${VB.esc(bike.name)}</span>
-        <span class="bike-tagline">${VB.esc(bike.tagline)}</span>
-        <span class="bike-sizes">${bike.variants.map(v => `${VB.esc(v.size)} · ${VB.esc(v.color)}`).join('  —  ')}</span>
-        <span class="bike-meta">
-          <span class="price">À partir de ${VB.formatEUR(from)}</span>
-          <span class="avail-pill ${level}"><i></i>${avail}/${bike.totalUnits} disponibles</span>
-        </span>
-      </button>
-    </div>
-  `;
-};
-
 /* ---------- Fiche vélo ---------- */
 
 VB.viewBike = () => {
@@ -49,10 +17,12 @@ VB.viewBike = () => {
   const level = VB.levelFor(avail, variant.units);
 
   return `
-    <button class="back-link" data-action="go-catalog">‹ Tous les vélos</button>
+    <button class="back-link" data-action="go-home">‹ Accueil</button>
 
     <div class="split">
       <div>
+        <!-- Une photo, pas la 3D : la 3D sert à composer, elle est dans le
+             formulaire, là où l'on choisit les accessoires. -->
         <div class="hero-visual">
           <img src="${variant.image}" alt="${VB.esc(bike.name)}${VB.hasSizeChoice() ? ` taille ${VB.esc(variant.size)}` : ''}, ${VB.esc(variant.color)}">
         </div>
@@ -99,20 +69,53 @@ VB.viewBike = () => {
           ${bike.pricingOptions.map(o => `
             <div class="price-row">
               <span class="label">${VB.esc(o.label)}<br><small class="price-schedule">${VB.esc(o.schedule)}</small></span>
-              <span class="amount">${VB.formatEUR(o.price)}</span>
+              ${o.surDemande
+                ? `<a class="amount" href="${VB.CONTACT.phoneHref}">Sur demande</a>`
+                : `<span class="amount">${VB.formatEUR(o.price)}</span>`}
             </div>`).join('')}
-          <p class="fine-print">Antivol inclus avec chaque vélo.<br>
+          <p class="fine-print">${VB.esc(VB.joinFr(bike.inclus).toLowerCase().replace(/^./, c => c.toUpperCase()))} inclus avec chaque vélo.<br>
           ${bike.extras.map(x => VB.esc(x.label.toLowerCase())).join(' et ').replace(/^./, c => c.toUpperCase())} en option : +${VB.formatEUR(1)} par jour et par vélo.<br>
           Livraison en option : +${VB.formatEUR(bike.deliveryFee)} (rayon ${bike.deliveryRadiusKm} km).</p>
           <button class="btn btn-primary btn-block" style="margin-top:18px;" data-action="start-booking">
             Réserver ce vélo
           </button>
           <p style="text-align:center; margin:12px 0 0;">
-            <a href="${VB.esc(bike.productURL)}" target="_blank" rel="noopener" style="font-size:13px; font-weight:600;">
-              Voir la fiche produit ${VB.esc(bike.brand)} ↗
-            </a>
+            <button class="btn-link" type="button" data-action="go-fiche">Voir la fiche technique</button>
           </p>
         </div>
+      </div>
+    </div>
+  `;
+};
+
+/* ---------- Fiche technique ---------- */
+
+VB.viewFiche = () => {
+  const bike = VB.BIKE;
+  return `
+    <button class="back-link" data-action="open-bike">‹ Retour au vélo</button>
+    <div class="page-head">
+      <p class="eyebrow">${VB.esc(bike.brand)}</p>
+      <h1>Fiche technique</h1>
+      <p class="lede">${VB.esc(bike.name)} — ${VB.esc(bike.tagline.toLowerCase())}</p>
+    </div>
+
+    <div class="split">
+      <div>
+        ${bike.ficheTechnique.map(g => `
+        <div class="card">
+          <h2 class="section-label">${VB.esc(g.titre)}</h2>
+          <dl class="fiche">
+            ${g.lignes.map(([nom, valeur]) => `
+            <div class="price-row"><dt>${VB.esc(nom)}</dt><dd>${VB.esc(valeur)}</dd></div>`).join('')}
+          </dl>
+        </div>`).join('')}
+        <p class="visual-note">Valeurs annoncées par le constructeur. L'autonomie varie selon
+          le vent, le poids transporté et le niveau d'assistance.</p>
+      </div>
+      <div class="split-sticky">
+        <div class="hero-visual"><img src="${bike.variants[0].image}" alt="${VB.esc(bike.name)}, ${VB.esc(bike.variants[0].color)}"></div>
+        <button class="btn btn-primary btn-block" style="margin-top:18px;" data-action="start-booking">Réserver ce vélo</button>
       </div>
     </div>
   `;
@@ -185,7 +188,7 @@ VB.renderCalendar = draft => {
 /* ---------- Résumé tarifaire ---------- */
 
 /** Une ligne de résumé par option retenue : « Casque × 14 ». */
-VB.renderExtraLines = draft => VB.selectedExtras(draft).map(x => `
+VB.renderExtraLines = draft => VB.selectedExtras(draft).concat(VB.accessoiresFactures(draft)).map(x => `
     <div class="summary-line"><span>${VB.esc(x.label)} × ${x.quantity}</span><span class="amt">${VB.formatEUR(x.total)}</span></div>`).join('');
 
 VB.renderSummary = draft => {
@@ -209,6 +212,93 @@ VB.renderStepper = draft => {
     <button type="button" class="stepper-btn" data-qty="1" ${draft.quantity >= max ? 'disabled' : ''} aria-label="Ajouter un vélo">+</button>
     <span class="stepper-label">vélo${draft.quantity > 1 ? 's' : ''}</span>
   `;
+};
+
+/* ---------- Configurateur d'accessoires ----------
+ *
+ * Une réservation n'est pas plate : chaque vélo porte sa combinaison.
+ * Quand on en loue plusieurs, un onglet par vélo apparaît — sans lui, on
+ * ne pourrait exprimer qu'« un siège quelque part », ce qui n'est pas
+ * une réservation.
+ */
+
+VB.renderSlot = (draft, emplacement) => {
+  const def = VB.EMPLACEMENTS.find(e => e.id === emplacement);
+  const ligne = draft.lignes[draft.ligneActive];
+  const choisi = ligne[emplacement];
+
+  const choix = [{ id: null, label: def.vide, note: '', pricePerDay: 0 }]
+    .concat(VB.accessoiresDe(emplacement)
+      // Ce que le loueur ne possède pas n'apparaît pas : proposer puis
+      // refuser est une promesse rompue.
+      .filter(a => a.units > 0));
+
+  return `
+    <p class="section-label">${VB.esc(def.label)}<span class="cfg-hint">un seul élément</span></p>
+    <div class="cfg-options" role="group" aria-label="${VB.esc(def.label)}">
+      ${choix.map(a => {
+        const reste = a.id ? VB.accessoireDisponible(draft, a.id, draft.ligneActive) : null;
+        const indispo = reste !== null && reste <= 0;
+        // Deux refus différents, qui n'appellent pas la même réaction :
+        // changer de dates, ou changer de vélo.
+        const parAutreClient = indispo && VB.availableRange(draft.start, draft.end, a.id) <= 0;
+        const note = indispo
+          ? (parAutreClient ? 'Déjà loué sur ces dates'
+                            : 'Déjà monté sur un autre vélo de votre réservation')
+          : a.note;
+        return `
+        <button type="button" class="cfg-option" data-slot="${emplacement}" data-acc="${a.id || ''}"
+                aria-pressed="${choisi === a.id}" ${indispo ? 'disabled' : ''}>
+          <span class="cfg-tick" aria-hidden="true"></span>
+          <span class="cfg-nom">${VB.esc(a.label)}</span>
+          <span class="cfg-prix">${a.id ? '+' + VB.formatEUR(a.pricePerDay) + ' / jour' : ''}</span>
+          ${note ? `<span class="cfg-note">${VB.esc(note)}</span>` : ''}
+        </button>`;
+      }).join('')}
+    </div>`;
+};
+
+VB.renderConfigurateur = draft => {
+  VB.ajusterLignes(draft);
+  const manquants = VB.casquesManquants(draft);
+  const pvReste = VB.accessoireDisponible(draft, 'porte-velo', -1);
+  const pv = VB.accessoireById('porte-velo');
+
+  return `
+    ${draft.lignes.length > 1 ? `
+    <div class="cfg-velos" role="group" aria-label="Vélo à équiper">
+      ${draft.lignes.map((l, i) => {
+        const pieces = [l.avant, l.arriere].filter(Boolean)
+          .map(id => VB.accessoireById(id).label);
+        return `
+        <button type="button" class="cfg-velo" data-ligne="${i}" aria-pressed="${i === draft.ligneActive}">
+          <span class="cfg-velo-nom">Vélo ${i + 1}</span>
+          <span class="cfg-velo-sub">${pieces.length ? VB.esc(pieces.join(' + ')) : 'sans accessoire'}</span>
+        </button>`;
+      }).join('')}
+    </div>` : ''}
+
+    ${VB.renderSlot(draft, 'avant')}
+    ${VB.renderSlot(draft, 'arriere')}
+
+    <p class="fine-print">Le porte-bagages n'a qu'une fixation : un siège et un panier
+      ne peuvent pas y tenir ensemble.</p>
+
+    ${manquants.length ? `
+    <div class="cfg-alerte" role="alert">
+      <strong>Casque enfant à prévoir</strong>
+      Le casque est obligatoire pour tout enfant de moins de douze ans, passager compris.
+      Nous n'en avons pas encore à la location : merci d'apporter le vôtre pour
+      ${VB.esc(manquants.join(' et '))}.
+    </div>` : ''}
+
+    <label class="toggle-row">
+      <input type="checkbox" id="fieldPorteVelo" ${draft.porteVelo ? 'checked' : ''}
+             ${pvReste <= 0 && !draft.porteVelo ? 'disabled' : ''}>
+      <span class="toggle-track"></span>
+      <span class="toggle-label">${VB.esc(pv.label)} (+${VB.formatEUR(pv.pricePerDay)} par jour)${
+        pvReste <= 0 && !draft.porteVelo ? ' — déjà loué sur ces dates' : ''}</span>
+    </label>`;
 };
 
 /* ---------- Réservation ---------- */
@@ -253,11 +343,14 @@ VB.viewBooking = draft => {
         <div class="card">
           <p class="section-label">Formule</p>
           <div class="segmented" role="group" aria-label="Durée de location">
-            ${bike.pricingOptions.map(o => `
+            ${VB.formulesEnLigne().map(o => `
               <button type="button" class="segment" data-option="${o.id}"
                       aria-pressed="${o.id === draft.pricingOptionId}">${VB.esc(o.label)}</button>`).join('')}
           </div>
           <p class="fine-print" id="optionSchedule">${VB.esc(VB.currentOption(draft).schedule)}</p>
+          ${bike.pricingOptions.filter(o => o.surDemande).map(o => `
+          <p class="fine-print">${VB.esc(o.label)} : sur demande, au
+            <a href="${VB.CONTACT.phoneHref}">${VB.esc(VB.CONTACT.phone)}</a>.</p>`).join('')}
           ${bike.extras.map(x => `
           <label class="toggle-row">
             <input type="checkbox" class="field-extra" data-extra="${x.id}" ${draft.extraIds.includes(x.id) ? 'checked' : ''}>
@@ -277,6 +370,18 @@ VB.viewBooking = draft => {
           <p class="fine-print" id="stepperWarning" style="${rangeAvail > 0 ? 'display:none' : 'color:var(--warning)'}">
             Complet sur cette période. Merci de choisir d'autres dates.
           </p>
+        </div>
+
+        <div class="card">
+          <p class="section-label">Accessoires</p>
+          <div class="hero-visual hero-visual-compact" id="scene3d">
+            <img src="${VB.variantById(draft.variantId).image}" alt="${VB.esc(VB.BIKE.name)}">
+            <div class="vues-3d">
+              <button type="button" class="vue-3d-btn" data-vue3d="-34" aria-pressed="true">Trois-quarts</button>
+              <button type="button" class="vue-3d-btn" data-vue3d="0">Profil</button>
+            </div>
+          </div>
+          <div id="configurateur">${VB.renderConfigurateur(draft)}</div>
         </div>
 
         <div class="card">
@@ -346,13 +451,14 @@ VB.viewCheckout = draft => {
   const option = VB.currentOption(draft);
   const base = VB.round2(option.price * draft.quantity);
   const total = VB.computeTotal(draft);
-  const split = VB.depositSplit(total);
+  const plan = draft.paymentPlan === 'deposit' ? 'deposit' : 'full';
+  const due = VB.dueNow(total, plan);
 
   return `
     <button class="back-link" data-action="back-to-booking">‹ Modifier ma réservation</button>
     <div class="page-head">
       <h1>Paiement</h1>
-      <p class="lede">Dernière étape : réglez l'acompte de ${VB.DEPOSIT.percent} % pour confirmer votre location. Le solde se règle à la remise du vélo.</p>
+      <p class="lede">Dernière étape : réglez votre location pour la confirmer.</p>
     </div>
 
     <div class="split">
@@ -360,11 +466,16 @@ VB.viewCheckout = draft => {
         <div class="notice notice-warning">
           <span aria-hidden="true">⚠</span>
           <span><strong>Paiement simulé</strong> — aucun montant n'est réellement débité.
-          Le branchement d'un prestataire (Stripe, SumUp…) reste à faire.</span>
+          Le branchement de Revolut reste à faire.</span>
         </div>
 
         <div class="card">
-          <p class="section-label">Moyen de paiement</p>
+          <p class="section-label">Montant à régler</p>
+          <div class="segmented" role="group" aria-label="Montant à régler">
+            <button type="button" class="segment" data-plan="full" aria-pressed="${plan === 'full'}">Totalité</button>
+            <button type="button" class="segment" data-plan="deposit" aria-pressed="${plan === 'deposit'}">Acompte 30 %</button>
+          </div>
+          <p class="section-label" style="margin-top:16px;">Moyen de paiement</p>
           <button class="applepay-btn" id="applePayBtn" data-pay="applePay">
             <span aria-hidden="true"></span><span>Pay</span>
           </button>
@@ -386,7 +497,7 @@ VB.viewCheckout = draft => {
             </div>
           </div>
           <button class="btn btn-primary btn-block" id="payCardBtn" style="margin-top:16px;" data-pay="card" disabled>
-            Payer l'acompte de ${VB.formatEUR(split.deposit)}
+            Payer ${VB.formatEUR(due)}
           </button>
           <p class="fine-print">Aucune donnée de carte n'est transmise ni conservée : ce formulaire est une maquette.
           En production, la saisie doit être confiée au SDK du prestataire de paiement.</p>
@@ -401,12 +512,12 @@ VB.viewCheckout = draft => {
           <div class="summary-line"><span>${VB.esc(option.label)} × ${draft.quantity}</span><span class="amt">${VB.formatEUR(base)}</span></div>
           ${VB.renderExtraLines(draft)}
           ${draft.includesDelivery ? `<div class="summary-line"><span>Livraison</span><span class="amt">${VB.formatEUR(VB.BIKE.deliveryFee)}</span></div>` : ''}
-          <div class="summary-line"><span><strong>Prix total</strong></span><span class="amt"><strong>${VB.formatEUR(total)}</strong></span></div>
-          <div class="summary-total"><span>Acompte à payer (${VB.DEPOSIT.percent} %)</span><span class="amt">${VB.formatEUR(split.deposit)}</span></div>
-          <div class="summary-line"><span>Solde à régler à la remise du vélo</span><span class="amt">${VB.formatEUR(split.balance)}</span></div>
+          <div class="summary-total"><span>Total</span><span class="amt">${VB.formatEUR(total)}</span></div>
+          <div class="summary-line"><span>À payer maintenant</span><span class="amt" id="dueNow">${VB.formatEUR(due)}</span></div>
+          <div class="summary-line"><span>Solde au retrait</span><span class="amt" id="balanceLater">${VB.formatEUR(VB.round2(total - due))}</span></div>
           <p class="fine-print">Le paiement vaut acceptation des conditions générales de location.
           En cas d'annulation ${VB.CANCELLATION.feeWindowHours} heures ou moins avant l'heure de départ
-          (${option.departHour} h le jour du début), ${VB.feePercent()} % de l'acompte est retenu ;
+          (${option.departHour} h le jour du début), ${VB.feePercent()} % du montant est retenu, dans la limite des sommes versées ;
           une location commencée n'est pas remboursable.</p>
         </div>
       </div>
@@ -422,19 +533,28 @@ VB.viewConfirmation = (reservation, invoice) => `
     <h1>Réservation confirmée</h1>
     <p>${VB.esc(VB.BIKE.name)} · du ${VB.formatLong(reservation.start)} au ${VB.formatLong(reservation.end)}</p>
     <p class="amount-line">${VB.esc(reservation.pricingLabel)} · Total ${VB.formatEUR(reservation.totalPrice)}</p>
-    ${typeof reservation.depositPaid === 'number' ? `<p>Acompte réglé : <strong>${VB.formatEUR(reservation.depositPaid)}</strong> · solde de ${VB.formatEUR(reservation.balanceDue)} à régler à la remise du vélo.</p>` : ''}
+    ${VB.balanceDue(reservation) > 0 ? `<p>Acompte versé : ${VB.formatEUR(VB.amountPaid(reservation))} · solde au retrait : ${VB.formatEUR(VB.balanceDue(reservation))}</p>` : ''}
     ${invoice ? `<p>Facture <strong>${VB.esc(invoice.number)}</strong> — disponible dans « Mes réservations ».</p>` : ''}
     <div class="actions">
       <button class="btn btn-primary" data-action="go-reservations">Voir mes réservations</button>
-      <button class="btn btn-secondary" data-action="go-catalog">Retour au catalogue</button>
+      <button class="btn btn-secondary" data-action="go-home">Retour à l'accueil</button>
     </div>
   </div>
 `;
 
 /* ---------- Mes réservations ---------- */
 
+/** Enregistrée, mais aucun encaissement constaté : l'onglet a pu être fermé
+    pendant le paiement. À ne jamais afficher comme payée. */
+VB.isUnpaid = r => r.paymentStatus === 'pending';
+
+VB.badgeLabel = r => (r.status === 'cancelled' ? 'Annulée'
+  : VB.isUnpaid(r) ? 'En attente de paiement'
+    : VB.balanceDue(r) > 0 ? 'Acompte versé' : 'Payée');
+
 VB.statusLabel = r => {
-  if (r.status === 'confirmed') return 'Confirmée · payée';
+  if (VB.isUnpaid(r)) return r.status === 'cancelled' ? 'Annulée · non payée' : 'En attente de paiement';
+  if (r.status === 'confirmed') return VB.balanceDue(r) > 0 ? 'Confirmée · acompte versé' : 'Confirmée · payée';
   if (r.status === 'cancelled') {
     return r.cancellationFee > 0
       ? `Annulée · ${VB.formatEUR(r.refundedAmount || 0)} remboursés`
@@ -466,7 +586,7 @@ VB.viewReservations = () => {
           ? "Aucune réservation rattachée à votre compte pour le moment."
           : "Vos réservations apparaîtront ici une fois payées depuis la fiche d'un vélo."}</p>
         <p style="margin-top:20px;">
-          <button class="btn btn-primary" data-action="go-catalog">Réserver un vélo</button>
+          <button class="btn btn-primary" data-action="open-bike">Réserver un vélo</button>
           ${account ? '' : '<button class="btn btn-secondary" data-action="go-signin" style="margin-left:10px;">J\'ai déjà un compte</button>'}
         </p>
       </div>`;
@@ -489,7 +609,7 @@ VB.viewReservations = () => {
             <span class="reservation-dates">${VB.formatShort(r.start)} → ${VB.formatShort(r.end)} · ${r.quantity} vélo${r.quantity > 1 ? 's' : ''}${VB.showSizeOf(r) ? ` · taille ${VB.esc(r.variantLabel)}` : ''}</span>
             <span class="reservation-amount">${VB.esc(r.pricingLabel)} · ${VB.formatEUR(r.totalPrice)}</span>
           </button>
-          <span class="status-badge ${r.status}">${r.status === 'cancelled' ? 'Annulée' : 'Payée'}</span>
+          <span class="status-badge ${r.status}">${VB.badgeLabel(r)}</span>
           ${r.status === 'cancelled'
             ? `<button class="btn btn-secondary" data-remove="${r.id}">Retirer</button>`
             : `<button class="btn btn-danger" data-cancel="${r.id}">Annuler</button>`}
@@ -508,7 +628,7 @@ VB.viewReservationDetail = id => {
     <button class="back-link" data-action="go-reservations">‹ Mes réservations</button>
     <div class="page-head">
       <h1>Réservation</h1>
-      <p><span class="status-badge ${r.status}">${r.status === 'cancelled' ? 'Annulée' : 'Payée'}</span></p>
+      <p><span class="status-badge ${r.status}">${VB.badgeLabel(r)}</span></p>
     </div>
 
     <div class="split">
@@ -523,11 +643,8 @@ VB.viewReservationDetail = id => {
           <div class="detail-row"><span class="k">Vélos</span><span class="v">${r.quantity}</span></div>
           ${(r.extras || []).map(x => `<div class="detail-row"><span class="k">${VB.esc(x.label)}</span><span class="v">× ${x.quantity}</span></div>`).join('')}
           ${r.includesDelivery ? '<div class="detail-row"><span class="k">Livraison</span><span class="v">Incluse</span></div>' : ''}
-          ${typeof r.depositPaid === 'number' ? `
-          <div class="detail-row"><span class="k">Prix total</span><span class="v">${VB.formatEUR(r.totalPrice)}</span></div>
-          <div class="summary-total"><span>Acompte payé</span><span class="amt">${VB.formatEUR(r.depositPaid)}</span></div>
-          <div class="detail-row"><span class="k">Solde à la remise du vélo</span><span class="v">${VB.formatEUR(r.balanceDue)}</span></div>` : `
-          <div class="summary-total"><span>Montant payé</span><span class="amt">${VB.formatEUR(r.totalPrice)}</span></div>`}
+          <div class="summary-total"><span>Montant payé</span><span class="amt">${VB.formatEUR(VB.amountPaid(r))}</span></div>
+          ${r.status !== 'cancelled' && VB.balanceDue(r) > 0 ? `<div class="detail-row"><span class="k">Solde au retrait</span><span class="v">${VB.formatEUR(VB.balanceDue(r))}</span></div>` : ''}
           ${r.paymentMethod ? `<p class="fine-print">Réglé par ${r.paymentMethod === 'applePay' ? 'Apple Pay' : 'carte bancaire'}.</p>` : ''}
         </div>
 
@@ -553,7 +670,7 @@ VB.viewReservationDetail = id => {
         <div class="notice notice-warning">
           <span aria-hidden="true">⚠</span>
           <span><strong>${VB.esc(VB.cancellationNoticeTitle(VB.departureInstant(r)))}.</strong>
-          ${VB.esc(VB.cancellationNoticeBody(VB.paidAmount(r), VB.departureInstant(r)))}</span>
+          ${VB.esc(VB.cancellationNoticeBody(r.totalPrice, VB.departureInstant(r), VB.amountPaid(r)))}</span>
         </div>` : ''}
 
         <div class="card">
@@ -633,9 +750,9 @@ VB.viewLoueur = () => {
                   <button class="reservation-open" data-reservation="${r.id}">
                     <span class="reservation-title">${VB.esc(r.lastName || '')} ${VB.esc(r.firstName || '')}</span>
                     <span class="reservation-dates">${VB.formatShort(r.start)} → ${VB.formatShort(r.end)} · ${r.quantity} vélo${r.quantity > 1 ? 's' : ''}${VB.showSizeOf(r) ? ` · taille ${VB.esc(r.variantLabel)}` : ''}${r.includesDelivery ? ' · livraison' : ''}</span>
-                    <span class="reservation-amount">${VB.esc(r.pricingLabel || '')} · ${VB.formatEUR(r.totalPrice)}${typeof r.depositPaid === 'number' && r.status !== 'cancelled' ? ' · solde ' + VB.formatEUR(r.balanceDue) + ' à encaisser' : ''}${r.invoiceNumber ? ' · ' + VB.esc(r.invoiceNumber) : ''}</span>
+                    <span class="reservation-amount">${VB.esc(r.pricingLabel || '')} · ${VB.formatEUR(r.totalPrice)}${r.invoiceNumber ? ' · ' + VB.esc(r.invoiceNumber) : ''}</span>
                   </button>
-                  <span class="status-badge ${r.status}">${r.status === 'cancelled' ? 'Annulée' : 'Payée'}</span>
+                  <span class="status-badge ${r.status}">${VB.badgeLabel(r)}</span>
                 </div>`).join('')}
             </div>`}
       </div>
@@ -701,11 +818,12 @@ VB.viewInvoice = id => {
                <span class="amt">${VB.formatEUR(VB.round2(l.unitPrice * l.quantity))}</span>
              </div>`).join('')}
         <div class="summary-total">
-          <span>${isCredit ? 'Total remboursé' : 'Total'}</span>
+          <span>${isCredit ? 'Total de l’avoir' : 'Total'}</span>
           <span class="amt">${VB.formatEUR(VB.invoiceTotal(inv))}</span>
         </div>
         <p class="fine-print">${VB.esc(VB.VAT_NOTE)}</p>
-        ${inv.paymentMethodLabel ? `<p class="fine-print">Réglé par ${VB.esc(inv.paymentMethodLabel)}.</p>` : ''}
+        ${inv.balanceDue > 0 ? `<p class="fine-print">Acompte versé : ${VB.formatEUR(inv.amountPaid)}. Solde à régler au retrait : ${VB.formatEUR(inv.balanceDue)}.</p>` : ''}
+        ${inv.paymentMethodLabel ? `<p class="fine-print">${inv.balanceDue > 0 ? 'Acompte réglé' : 'Réglé'} par ${VB.esc(inv.paymentMethodLabel)}.</p>` : ''}
         ${isCredit ? '<p class="fine-print">Le remboursement est effectué sur le moyen de paiement d’origine.</p>' : ''}
       </div>
 
@@ -749,6 +867,7 @@ VB.viewLegalIndex = () => `
 ${VB.esc(VB.CONTACT.address)}
 ${VB.esc(VB.CONTACT.postal)}</p>
     <p style="margin:10px 0 0;"><a href="${VB.CONTACT.phoneHref}" style="font-weight:600;">${VB.esc(VB.CONTACT.phone)}</a></p>
+    <p style="margin:6px 0 0;"><a href="mailto:${VB.CONTACT.email}" style="font-weight:600;">${VB.esc(VB.CONTACT.email)}</a></p>
   </div>
 `;
 
@@ -1143,7 +1262,7 @@ VB.viewHomeApp = () => `
       ${VB.APP.appStore || VB.APP.playStore ? '' : `
         <p class="home-app-note">L'app n'est pas encore publiée. En attendant,
         le site fait tout ce qu'elle fera —
-        <button class="btn-link" data-nav="catalog" type="button">réserver un vélo</button>.</p>`}
+        <button class="btn-link" data-nav="bike" type="button">réserver un vélo</button>.</p>`}
     </div>
     ${VB.appMockup()}
   </section>`;
@@ -1238,11 +1357,30 @@ VB.viewHomeSocial = () => {
       })}
     </div>
     ${s.instagram || s.facebook || s.google ? '' : `
-      <p class="home-social-note">Nos comptes ouvrent avant la saison. En attendant,
-      le plus simple reste le téléphone :
-      <a href="${VB.CONTACT.phoneHref}">${VB.esc(VB.CONTACT.phone)}</a>.</p>`}
+      <p class="home-social-note">Nos comptes ouvrent avant la saison.</p>`}
   </section>`;
 };
+
+/* ---------- Le bloc « Balades » ---------- */
+
+VB.viewHomeBalades = () => `
+  <section class="home-social" aria-labelledby="homeBaladesTitle">
+    <div class="home-social-head">
+      <h2 class="home-social-title" id="homeBaladesTitle">Où rouler en Brière</h2>
+      <p class="home-social-lede">Des parcours tenus à jour par ceux qui les balisent.
+      Chaque lien s'ouvre sur leur site.</p>
+    </div>
+    <div class="home-social-tiles">
+      ${VB.BALADES.map(b => `
+      <a class="social-tile" href="${VB.esc(b.url)}" target="_blank" rel="noopener">
+        <span class="social-tile-text">
+          <strong>${VB.esc(b.nom)} ↗</strong>
+          <small>${VB.esc(b.detail)}</small>
+          <small>${VB.esc(b.source)}</small>
+        </span>
+      </a>`).join('')}
+    </div>
+  </section>`;
 
 VB.viewHome = () => {
   const account = VB.Accounts.current();
@@ -1252,7 +1390,7 @@ VB.viewHome = () => {
 
   const entries = [
     {
-      nav: 'catalog',
+      nav: 'bike',
       icon: VB.ICONS.bike,
       image: 'assets/home/velos.jpg',
       imageAlt: 'Deux vélos à assistance électrique sur un chemin, au bord du marais',
@@ -1315,10 +1453,10 @@ VB.viewHome = () => {
           <p class="home-tagline">Saint-Lyphard, au cœur de la Brière</p>
           <h1 class="home-title">roulez. respirez. revenez.</h1>
           <p class="home-lede">Des vélos à assistance électrique pour parcourir les marais, les villages
-          et les chemins de Brière. Antivol inclus, casque et panier en option, livraison possible dans
+          et les chemins de Brière. Antivol et support téléphone inclus, casque et panier en option, livraison possible dans
           un rayon de ${VB.BIKE.deliveryRadiusKm} km.</p>
           <div class="home-hero-actions">
-            <button class="btn btn-primary" data-nav="catalog" type="button">Réserver un vélo</button>
+            <button class="btn btn-primary" data-nav="bike" type="button">Réserver un vélo</button>
             <a class="btn btn-ghost" href="${VB.CONTACT.phoneHref}">${VB.esc(VB.CONTACT.phone)}</a>
           </div>
         </div>
@@ -1342,14 +1480,11 @@ VB.viewHome = () => {
           </button>`).join('')}
       </div>
 
+      ${VB.viewHomeBalades()}
+
       ${VB.viewHomeApp()}
 
       ${VB.viewHomeSocial()}
-
-      <p class="home-contact">
-        ${VB.esc(VB.CONTACT.address)}, ${VB.esc(VB.CONTACT.postal)} ·
-        <a href="${VB.CONTACT.phoneHref}">${VB.esc(VB.CONTACT.phone)}</a>
-      </p>
     </div>
   `;
 };

@@ -436,50 +436,6 @@ h2 {
 }
 .btn-link:hover { text-decoration: underline; color: var(--ink); }
 
-/* ---------- Catalogue ---------- */
-
-.catalog-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 22px;
-  margin-top: 28px;
-}
-
-.bike-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: left;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  padding: 14px 14px 20px;
-  transition: box-shadow .18s, transform .18s;
-}
-.bike-card:hover {
-  box-shadow: 0 8px 20px rgba(var(--shadow), .18);
-  transform: translateY(-3px);
-}
-@media (prefers-reduced-motion: reduce) { .bike-card:hover { transform: none; } }
-
-.bike-thumb {
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 14px;
-  margin-bottom: 10px;
-  display: block;
-}
-.bike-card .eyebrow { font-size: 11.5px; padding: 5px 11px; align-self: flex-start; }
-.bike-sizes { font-size: 13px; color: var(--ink-soft); }
-.bike-name { font: 700 20px/1.2 var(--font-display); letter-spacing: -.02em; margin: 0; }
-.bike-tagline { font-size: 14.5px; color: var(--ink-soft); margin: 0; }
-.bike-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
-.price { font: 700 16px/1 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-
 /* La disponibilité est une pastille à fond plein, pas un simple point. */
 .avail-pill {
   display: inline-flex; align-items: center; gap: 7px;
@@ -541,6 +497,10 @@ h2 {
 .size-color { font-size: 13px; color: var(--ink-soft); }
 .size-option .avail-pill { margin-top: 4px; }
 .visual-note { font-size: 13px; color: var(--ink-soft); margin: 12px 0 0; }
+
+.fiche { margin: 0; }
+.fiche dt { font-size: 15px; color: var(--ink-soft); }
+.fiche dd { margin: 0; font-size: 15px; font-weight: 600; text-align: right; }
 
 .highlights { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .highlights li { display: flex; align-items: flex-start; gap: 12px; font-size: 15px; }
@@ -1247,15 +1207,6 @@ body:has(.home) .brand-mark { border-color: rgba(255, 255, 255, .4); }
 .home-card .avail-pill.good i { background: #8FC9A3; }
 .home-card .home-muted { color: rgba(255, 255, 255, .86); }
 
-.home-contact {
-  text-align: center;
-  font-size: 14px;
-  color: var(--ink-soft);
-  margin: clamp(32px, 5vw, 48px) 0 0;
-}
-.home-contact a { font-weight: 600; text-decoration: none; white-space: nowrap; }
-.home-contact a:hover { text-decoration: underline; }
-
 /* ---------- Le bloc « notre app mobile » ---------- */
 
 /* Un panneau teal posé après la rangée de cartes, comme chez le modèle : le
@@ -1584,7 +1535,6 @@ a.social-tile:hover {
   color: var(--ink-soft);
   margin: 0;
 }
-.home-social-note a { color: var(--ink); font-weight: 600; white-space: nowrap; }
 
 /* ---------- Comptes ---------- */
 
@@ -1636,3 +1586,101 @@ a.social-tile:hover {
   padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+
+
+/* ---------- Configurateur d'accessoires ----------
+   Un emplacement du vélo ne reçoit qu'un élément : des boutons exclusifs,
+   pas des cases à cocher. La forme dit la règle. */
+
+.cfg-hint { float: right; letter-spacing: 0; text-transform: none; font-size: 11.5px; color: var(--ink-light); }
+
+.cfg-velos { display: grid; gap: 6px; margin-bottom: 16px; }
+.cfg-velo {
+  display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 10px;
+  padding: 10px 13px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-field);
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 14px;
+}
+.cfg-velo:hover { border-color: var(--sage); }
+.cfg-velo[aria-pressed="true"] { border-color: var(--sage); background: var(--mint-soft); box-shadow: inset 0 0 0 1px var(--sage); }
+.cfg-velo-nom { font-family: var(--font-display); font-weight: 600; }
+.cfg-velo-sub { font-size: 12.5px; color: var(--ink-soft); text-align: right; }
+
+.cfg-options { display: grid; gap: 8px; margin-bottom: 18px; }
+.cfg-option {
+  display: grid; grid-template-columns: 20px 1fr auto; align-items: start; gap: 4px 12px;
+  width: 100%; padding: 12px 14px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-field);
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 14px;
+  transition: border-color .14s, background .14s;
+}
+.cfg-option:hover:not(:disabled) { border-color: var(--sage); }
+.cfg-option[aria-pressed="true"] { border-color: var(--sage); background: var(--mint-soft); box-shadow: inset 0 0 0 1px var(--sage); }
+.cfg-option:disabled { cursor: not-allowed; background: transparent; border-style: dashed; }
+.cfg-option:disabled .cfg-nom { color: var(--ink-light); text-decoration: line-through; }
+.cfg-option:disabled .cfg-note { color: var(--ink-light); }
+
+.cfg-tick {
+  grid-row: span 2; width: 18px; height: 18px; margin-top: 2px;
+  border-radius: 50%; border: 1.5px solid var(--line-strong); background: var(--surface);
+  display: grid; place-items: center;
+}
+.cfg-option[aria-pressed="true"] .cfg-tick { border-color: var(--sage); background: var(--sage); }
+.cfg-option[aria-pressed="true"] .cfg-tick::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--on-primary); }
+.cfg-option:disabled .cfg-tick { border-style: dashed; }
+
+.cfg-nom { font-weight: 600; }
+.cfg-prix { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cfg-note { grid-column: 2 / -1; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+
+.cfg-alerte {
+  margin: 4px 0 14px; padding: 12px 14px;
+  border-radius: var(--radius-field);
+  background: var(--warning-surface);
+  border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent);
+  font-size: 13px; color: var(--ink);
+}
+.cfg-alerte strong { display: block; margin-bottom: 3px; color: var(--warning); }
+
+
+/* ---------- La 3D du vélo ----------
+   Le canvas se superpose à la photo qui reste dans le document : quand
+   la 3D ne se monte pas, c'est la photo que le client voit, sans écran
+   vide ni bascule visible. */
+
+#scene3d { position: relative; cursor: grab; touch-action: pan-y; }
+#scene3d.tire { cursor: grabbing; }
+#scene3d canvas {
+  position: absolute; inset: 0;
+  width: 100% !important; height: 100% !important;
+  display: block; z-index: 1;
+  border-radius: inherit;
+}
+#scene3d.sans-3d .vues-3d { display: none; }
+
+/* Le canvas est transparent : sans cette règle, la photo de repli reste
+   visible DERRIÈRE le vélo en 3D et les deux se superposent. Elle est
+   masquée plutôt que retirée du document — c'est elle qui donne sa
+   hauteur au bloc, et c'est elle qu'on remontre si la 3D s'en va. */
+#scene3d.avec-3d img { visibility: hidden; }
+
+.hero-visual-compact { aspect-ratio: 16 / 11; overflow: hidden; border-radius: var(--radius-card); margin-bottom: 18px; }
+.hero-visual-compact img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.vues-3d {
+  position: absolute; left: 0; right: 0; bottom: 12px; z-index: 2;
+  display: flex; justify-content: center; gap: 6px; flex-wrap: wrap;
+  pointer-events: none;
+}
+.vue-3d-btn {
+  pointer-events: auto;
+  padding: 7px 15px; border: 0; border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, .74); color: #1A1A18;
+  font-family: var(--font-body); font-size: 12.5px; font-weight: 600;
+  cursor: pointer; backdrop-filter: blur(8px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .14);
+}
+.vue-3d-btn:hover { background: rgba(255, 255, 255, .94); }
+.vue-3d-btn[aria-pressed="true"] { background: #141412; color: #fff; }

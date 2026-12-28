@@ -1,7 +1,7 @@
 # Émission serveur des factures — mode d'emploi
 
-Ce dossier contient les deux seules fonctions qui ont le droit de créer une
-facture ou un avoir chez Mar'O Velo.
+Ce dossier contient les seules fonctions qui ont le droit d'enregistrer un
+encaissement et de créer une facture ou un avoir chez Mar'O Velo.
 
 > **Rien n'est déployé.** Le code est écrit, les règles sont écrites, les tests
 > passent. Le déploiement demande le plan **Blaze** et une carte bancaire : il
@@ -30,11 +30,11 @@ chez le client.
 
 | Fonction | Appel | Ce qu'elle garantit |
 |---|---|---|
-| `creerPaiementAcompte` | `{ reservationId }` | acompte de 30 % calculé depuis la grille du serveur, encaissement créé chez le fournisseur (simulation ou SumUp) et enregistré dans `paiements/` |
-| `emettreFacture` | `{ reservationId, paymentMethod }` | facture **d'acompte**, émise seulement si l'encaissement est payé et couvre l'acompte dû ; numéro `FA-AAAA-NNNN` alloué dans une transaction Firestore |
+| `creerPaiement` | `{ reservationId }` | montant dû (totalité ou acompte de 30 %) calculé depuis la grille du serveur, encaissement créé chez le fournisseur et enregistré dans `paiements/` |
+| `emettreFacture` | `{ reservationId, paymentMethod }` | émise seulement si l'encaissement est payé et couvre le montant dû ; numéro `FA-AAAA-NNNN` alloué dans une transaction Firestore, lignes recalculées depuis la grille du serveur |
 | `emettreAvoir` | `{ reservationId }` | numéro `AV-AAAA-NNNN`, montant déduit de la facture déjà émise et de l'horloge du serveur |
 
-Les deux :
+Les deux émissions :
 
 1. **vérifient l'appelant** — propriétaire de la réservation, ou loueur listé
    dans `config/admins` ;
@@ -45,9 +45,8 @@ Les deux :
 3. **allouent le numéro dans la même transaction que l'écriture du document.**
    Pas de numéro consommé sans facture, pas de facture sans numéro ;
 4. **sont idempotentes.** L'identifiant du document est dérivé de la
-   réservation et de la pièce (`{reservationId}-acompte`, `{reservationId}-AV`).
-   Un double clic ou un réseau qui repart renvoie la facture déjà émise, sans
-   consommer de numéro.
+   réservation (`{reservationId}`, `{reservationId}-AV`). Un double clic ou un
+   réseau qui repart renvoie la facture déjà émise, sans consommer de numéro.
 
 Pas de TVA : Mar'O Velo est en franchise en base (article 293 B du CGI). Aucun
 taux, aucune ligne de TVA, aucun total hors taxes nulle part.
@@ -55,20 +54,18 @@ taux, aucune ligne de TVA, aucun total hors taxes nulle part.
 ## Le modèle de données ajouté
 
 ```
-paiements/{reservationId}-acompte  l'encaissement de l'acompte (serveur seul)
-invoices/{reservationId}-acompte   la facture d'acompte, à la réservation
-invoices/{reservationId}-solde     la facture du solde, à la remise — À VENIR
-invoices/{reservationId}-AV        l'avoir d'annulation
-invoices/{reservationId}           ANCIEN schéma (facture unique) : encore lu,
-                                   plus jamais écrit
+paiements/{reservationId}       l'encaissement — serveur seul
+invoices/{reservationId}        la facture de location
+invoices/{reservationId}-AV     l'avoir d'annulation
 counters/FA-2026                { prefix: "FA", year: 2026, dernier: 12 }
 counters/AV-2026                { prefix: "AV", year: 2026, dernier: 3 }
 mail/{reservationId}-confirmation  le mail de confirmation — voir plus bas
 ```
 
 La facture porte aussi `paymentReference` : un **pointeur** vers l'encaissement
-chez le prestataire de paiement, figé à l'émission. Jamais un montant —
-l'application n'enregistre pas les règlements. Voir « l'export du livre des
+chez le prestataire de paiement, repris de `paiements/` et figé à l'émission.
+`amountPaid` et `balanceDue` viennent du même document : ce qui a été encaissé,
+pas ce que le navigateur déclare. Voir « l'export du livre des
 recettes » plus bas.
 
 `counters` est **fermé en lecture comme en écriture** à tout client, loueur
@@ -134,7 +131,7 @@ cd functions && npm install
 ```bash
 cd functions
 npm run lint     # node --check sur chaque fichier
-npm test         # numérotation, lignes, paliers d'annulation, acompte, encaissement à blanc, mail
+npm test         # numérotation, lignes, paliers d'annulation, encaissement à blanc, mail
 ```
 
 Avec l'émulateur, pour voir une facture naître sans toucher à la production :
@@ -150,10 +147,7 @@ firebase deploy --only firestore:rules
 firebase deploy --only functions
 ```
 
-Avant le premier déploiement des fonctions, créer le secret SumUp (voir
-« L'acompte de 30 % » : une valeur quelconque suffit en simulation).
-
-Dans cet ordre. Les règles ferment `invoices`, `counters` et `paiements` : les déployer en
+Dans cet ordre. Les règles ferment `invoices` et `counters` : les déployer en
 premier évite une fenêtre pendant laquelle les fonctions écrivent déjà alors
 que les clients pourraient encore écrire aussi.
 
@@ -188,77 +182,68 @@ la numérotation `DEMO-`.
 | « La formule de location n'est pas reconnue » | la réservation porte une formule absente de `functions/tarifs.js` — c'est volontaire : on refuse d'émettre plutôt que de facturer au hasard |
 | Numéro encore préfixé `DEMO-` | l'appel a échoué et le client est retombé en local. Le détail est dans la console du navigateur. |
 
-## L'acompte de 30 %
+## L'encaissement à la réservation
 
-Décision du 01/12/2026 : 30 % minimum à la réservation, le solde à la remise du
-vélo. Le montant varie avec la commande — 5,70 € sur une demi-journée, 41,70 €
-sur une semaine, 92,10 € sur deux vélos en semaine avec casque et livraison.
+Le client choisit : la **totalité**, ou un **acompte de 30 %** avec le solde au
+retrait. Le choix vient de lui, le montant jamais.
 
-### Le parcours
+1. Le site enregistre la réservation : les vélos sont tenus.
+2. `creerPaiement` calcule le montant dû et crée l'encaissement. En simulation
+   il revient « payé » ; avec Revolut, « en attente » avec un `checkoutUrl`.
+3. `emettreFacture` relit l'encaissement s'il n'est pas encore payé, vérifie
+   qu'il **couvre le montant dû recalculé**, puis émet.
 
-1. Le client enregistre sa réservation : les vélos sont tenus.
-2. `creerPaiementAcompte` calcule l'acompte **depuis la grille du serveur** et
-   crée l'encaissement chez le fournisseur.
-3. Le client règle. En simulation, c'est déjà fait. Avec SumUp, le client
-   règle le checkout (widget de paiement — **branchement de janvier, pas
-   encore écrit côté site**).
-4. `emettreFacture` relit l'encaissement (chez SumUp s'il est « en attente »),
-   vérifie qu'il est payé et qu'il **couvre l'acompte dû recalculé**, puis émet
-   la facture d'acompte et dépose le mail de confirmation.
+Sans la vérification du point 3, un client pourrait régler une demi-journée,
+changer de formule dans son `payload`, et se faire facturer une semaine.
 
-Sans la vérification du point 4, un client pourrait régler l'acompte d'une
-demi-journée puis changer de formule dans son `payload` et se faire facturer
-une semaine. Le test d'intégration le vérifie.
+### ⚠️ L'ordre de mise en ligne
 
-L'arrondi est au **centime supérieur** : 30 % est un minimum.
+**Règles, puis fonctions, puis site, dans la foulée.**
 
-### Brancher SumUp, en janvier — un réglage, pas une réécriture
+- Le site sans `creerPaiement` : toute réservation d'un client connecté est
+  refusée. C'est voulu — il n'y a pas de repli simulé, parce qu'un serveur muet
+  ne se distingue pas d'un prestataire en panne.
+- Les fonctions sans le nouveau site : l'ancien site n'appelle pas
+  `creerPaiement`, donc `emettreFacture` refuse. Le client reçoit un document
+  `DEMO-` et pas de mail.
 
-Tout ce qui dépend de SumUp est dans `functions/paiement.js`, objet `sumup`.
+### Brancher Revolut
 
-⚠️ **À relire contre la documentation SumUp avant le premier encaissement
-réel.** `developer.sumup.com` n'était pas joignable quand ce code a été écrit,
-et le compte ne peut pas s'ouvrir avant le SIRET : ni clé, ni bac à sable. URL,
-noms de champs et statuts viennent de la connaissance générale de l'API
-Checkouts, pas d'une lecture de la doc. Les tests à blanc vérifient notre
-contrat (montant exact, référence, en-tête, relecture), pas celui de SumUp.
+Tout ce qui dépend de Revolut est dans `functions/paiement.js`.
 
-Les trois valeurs, **jamais dans le dépôt** :
+⚠️ **À relire contre la documentation avant le premier encaissement.**
+`developer.revolut.com` n'était pas joignable quand ce code a été écrit, et il
+n'y a pas de compte. Adresses, version d'API, champs et états ne sont pas
+vérifiés. Les tests vérifient notre contrat, pas celui de Revolut.
 
 ```bash
-# La clé : dans Secret Manager.
-firebase functions:secrets:set SUMUP_API_KEY
+# La clé, dans Secret Manager.
+firebase functions:secrets:set REVOLUT_API_KEY
 
-# Le fournisseur et le code marchand (non secret) : dans functions/.env.kervelobriere
-PAIEMENT_FOURNISSEUR=sumup
-SUMUP_MERCHANT_CODE=<code marchand du compte>
+# Le reste n'est pas secret : functions/.env.kervelobriere
+PAIEMENT_FOURNISSEUR=revolut
+REVOLUT_ENVIRONNEMENT=sandbox      # puis production
 ```
 
-Sans `PAIEMENT_FOURNISSEUR=sumup`, le paiement reste **simulé**. Réglé sur
-`sumup` mais sans code marchand ou sans clé, il est **refusé** — jamais simulé
-en silence.
+Puis redéployer les fonctions. Sans `PAIEMENT_FOURNISSEUR`, le paiement est
+**simulé**, et aucun secret n'est réclamé au déploiement. Dès qu'il est posé, un
+nom mal tapé, un environnement ou une clé manquants font **refuser** le
+paiement. Il n'est jamais simulé en silence.
 
-⚠️ `creerPaiementAcompte` et `emettreFacture` déclarent le secret
-`SUMUP_API_KEY`. **Le secret doit exister avant le premier déploiement des
-fonctions**, même en simulation : `firebase functions:secrets:set
-SUMUP_API_KEY` avec une valeur quelconque suffit tant que le fournisseur est la
-simulation.
+⚠️ `sandbox` sur le projet de production émettrait de vrais numéros de facture
+pour de l'argent fictif. Essayer sur un autre projet Firebase.
 
-### Ce qui reste à faire, et n'est pas dans ce lot
+### Ce qui reste à écrire avant d'encaisser
 
-- **Le widget de paiement côté site** (SumUp Card Widget, monté sur le
-  `checkoutId`). Tant qu'il manque, un encaissement « en attente » fait
-  renoncer le site à la réservation, proprement : les vélos sont rendus.
-- **L'expiration des réservations impayées.** Avec un paiement qui n'est plus
-  instantané, une réservation peut rester tenue sans être payée si le client
-  ferme l'onglet. Il faudra la libérer après un délai.
-- **Le remboursement réel chez SumUp.** L'avoir est émis ; le virement retour
-  n'est pas déclenché par le code.
-- **La facture du solde**, à la remise du vélo (Tap to Pay), et son lien avec
-  la facture d'acompte.
-- **L'app iOS** calcule et affiche l'acompte, et le débite en simulation,
-  mais n'appelle pas `creerPaiementAcompte` : le SDK Firebase n'est pas encore
-  dans le projet Xcode.
+- **L'aller-retour vers la page de paiement.** Le site ne sait pas encore
+  envoyer le client sur `checkoutUrl` ni reprendre la réservation au retour. Un
+  encaissement « en attente » lui fait renoncer : les vélos sont rendus.
+- **Un webhook.** Un client qui paie puis ferme l'onglet n'a ni facture ni mail
+  tant que personne ne rappelle `emettreFacture`.
+- **L'expiration des réservations impayées**, qui tiennent les vélos.
+- **Le remboursement réel.** L'avoir est émis, l'argent n'est pas rendu.
+- **Le règlement du solde** au retrait, et ce qu'il devient sur la facture.
+- **Le visiteur sans compte** : son paiement reste simulé dans son navigateur.
 
 ## Le mail de confirmation
 
@@ -377,9 +362,11 @@ Trois limites, qui sont des interdits de conception :
 1. **Ce n'est pas un logiciel de caisse.** L'application n'enregistre pas les
    règlements. Le prestataire de paiement le fait et fait foi pour l'argent.
    La pièce porte une **référence** de transaction, jamais un montant que l'app
-   tiendrait pour vrai — c'est pour cela que `paymentReference` est un pointeur
-   borné à 64 caractères imprimables, et que `functions/facturation.js` ne
-   reprend aucun montant du client. Voir la réserve juridique ci-dessous.
+   tiendrait pour vrai — c'est pour cela que `functions/facturation.js` ne
+   reprend aucun montant du client.
+   ⚠️ `paiements/` garde désormais une **copie** du montant relu chez le
+   prestataire, pour contrôler la facture. À soumettre au comptable avant le
+   premier encaissement réel. Voir la réserve juridique ci-dessous.
 2. **Ce n'est pas un canal de transmission.** L'e-reporting des ventes aux
    particuliers passe par une plateforme agréée. Un backend maison ne peut pas
    en être une. L'export alimente l'outil du comptable ; il ne transmet rien à
@@ -438,14 +425,13 @@ c'est aussi le plus sûr.
 
 ### Pourquoi la référence d'encaissement est figée sur la facture
 
-Elle vient du `payload` de la réservation, donc du client. Le serveur la recopie
-sur la facture **au moment de l'émission**, sur un document que les règles
-rendent non modifiable.
+Elle vient de `paiements/`, que seul le serveur écrit. Elle est recopiée sur la
+facture **au moment de l'émission**, sur un document que les règles rendent non
+modifiable.
 
-Lue depuis la réservation au moment de l'export, elle resterait altérable par son
-propriétaire — les règles laissent le client écrire son propre `payload`. Lue sur
-la facture, non. Pour une pièce qui part chez un comptable, la différence n'est
-pas théorique.
+Lue dans le `payload` de la réservation au moment de l'export, elle resterait
+altérable par son propriétaire. Lue sur la facture, non. Pour une pièce qui part
+chez un comptable, la différence n'est pas théorique.
 
 ### Colonnes
 
@@ -513,8 +499,9 @@ aujourd'hui, pas seulement sur l'export.
 
 Ce qui relève de la conception, et qui est tenu ici :
 
-- aucun montant d'encaissement n'est enregistré comme vrai ; seule une
-  **référence** vers le prestataire l'est ;
+- le prestataire fait foi pour l'argent. Le montant copié dans `paiements/` ne
+  sert qu'à contrôler la facture avant de l'émettre ; la pièce porte une
+  **référence** vers le prestataire ;
 - les montants des pièces sont **recalculés** depuis la grille tarifaire, ils ne
   viennent pas d'un règlement constaté ;
 - rien n'est transmis à l'administration, et rien ne doit l'être : l'e-reporting

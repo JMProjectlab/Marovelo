@@ -156,21 +156,16 @@ test('aucune mention de rétractation : la clause n’est pas tranchée', () => 
   assert.doesNotMatch(message().message.text, /rétractation/i);
 });
 
-/* ---------- Avec l'acompte ---------- */
+/* ---------- Avec un acompte ---------- */
 
-test('avec l’acompte, le mail dit le prix total, l’acompte payé et le solde', () => {
-  const A = require('../acompte');
+test('avec un acompte, le mail dit le prix total, l’acompte payé et le solde', () => {
   const r = reservation();
-  const lignesLocation = F.lignesFacture(r);
-  const lines = A.lignesFactureAcompte(lignesLocation, 'Week-end');
-  const facture = { number: 'FA-2027-0008', lines, total: F.total(lines) };
-  const { text, html } = C.messageConfirmation({ reservation: r, facture, lignesLocation }).message;
-  assert.match(text, /Prix total de la location : 137,00\s€/);
-  assert.match(text, /Acompte payé ce jour \(30 %\) : 41,10\s€/);
-  assert.match(text, /Solde à régler à la remise du vélo : 95,90\s€/);
-  assert.doesNotMatch(text, /Total payé/);
-  // Le décompte détaillé reste celui de la location, pas de la pièce d'acompte.
-  assert.match(text, /Livraison à domicile : 15,00\s€/);
-  assert.match(html, /Acompte payé ce jour/);
-  assert.match(text, /Facture n° FA-2027-0008/);
+  const lines = F.lignesFacture(r);
+  const facture = { number: 'FA-2027-0008', lines, total: F.total(lines), amountPaid: 41.1, balanceDue: 95.9 };
+  const { text, html } = C.messageConfirmation({ reservation: r, facture }).message;
+  assert.match(text, /Prix total : 137,00\s€/);
+  assert.match(text, /Acompte payé : 41,10\s€/);
+  assert.match(text, /Solde à régler au retrait : 95,90\s€/);
+  assert.doesNotMatch(text + html, /Total payé/);
+  assert.match(html, /Acompte payé/);
 });

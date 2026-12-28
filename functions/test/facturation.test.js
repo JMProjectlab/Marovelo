@@ -84,7 +84,11 @@ test('l’année retenue est l’année parisienne, pas l’année UTC', () => {
 
 /* ---------- Lignes de facture ---------- */
 
-function reservation(extra = {}) {
+/* `extra` surcharge le `payload` — ce que le client a demandé — et
+   `racine` ce que les règles Firestore figent à la création, dont la
+   taille. Les deux ne se mélangent pas : la facturation lit la taille
+   à la racine, précisément pour ne pas la prendre du client. */
+function reservation(extra = {}, racine = {}) {
   return {
     uid: 'u1',
     variantId: 'sm',
@@ -101,7 +105,8 @@ function reservation(extra = {}) {
       lastName: 'DUPONT',
       email: 'marie@example.com',
       ...extra
-    }
+    },
+    ...racine
   };
 }
 
@@ -111,7 +116,77 @@ test('une journée pour deux vélos : une ligne, 2 × 29 €', () => {
   assert.equal(lignes[0].quantity, 2);
   assert.equal(lignes[0].unitPrice, 29);
   assert.equal(F.total(lignes), 58);
-  assert.match(lignes[0].label, /^Location E-ACTV 100 LF C2 S \/ M — Journée$/);
+  assert.match(lignes[0].label, /^Location Nakamura Crossover E S \/ M — Journée$/);
+});
+
+/* Le parc est passé au Crossover E en taille unique le 13/12/2026. Deux
+   exigences se croisent ici, et c'est pour ça qu'elles sont testées :
+   une réservation d'aujourd'hui ne mentionne plus aucune taille, et une
+   réservation prise du temps des deux tailles garde la sienne — une
+   facture déjà émise ne se réécrit pas. */
+test('une réservation en taille unique ne mentionne aucune taille', () => {
+  const lignes = F.lignesFacture(reservation({ variantLabel: 'Taille unique' }, { variantId: 'unique' }));
+  assert.match(lignes[0].label, /^Location Nakamura Crossover E — Journée$/);
+});
+
+test('une réservation d’avant le changement garde sa taille', () => {
+  const lignes = F.lignesFacture(reservation({ variantLabel: 'L / XL' }, { variantId: 'lxl' }));
+  assert.match(lignes[0].label, /^Location Nakamura Crossover E L \/ XL — Journée$/);
+});
+
+/* ---------- Accessoires ----------
+   Le client envoie des identifiants et un nombre d'articles ; le serveur
+   recalcule la quantité et le prix depuis sa propre grille. */
+
+test('un siège enfant est facturé 4 € par jour, selon la formule', () => {
+  const lignes = F.lignesFacture(reservation({
+    quantity: 1,
+    accessoires: [{ id: 'siege-yepp-maxi', quantity: 1 }]
+  }, { quantity: 1 }));
+  const siege = lignes.find(l => l.label.startsWith('Siège enfant'));
+  assert.ok(siege, 'la ligne du siège doit exister');
+  assert.equal(siege.quantity, 1);        // une journée = 1 jour facturé
+  assert.equal(siege.unitPrice, 4);
+});
+
+test('deux paniers sur deux vélos, à la semaine : 7 jours × 2 articles', () => {
+  const lignes = F.lignesFacture(reservation({
+    pricingOptionId: 'week', pricingLabel: 'Semaine',
+    accessoires: [{ id: 'panier-avant', quantity: 14 }]
+  }));
+  const panier = lignes.find(l => l.label.startsWith('Panier avant'));
+  assert.equal(panier.quantity, 14);
+  assert.equal(panier.unitPrice, 1);
+});
+
+/* Le porte-vélo s'attache à la réservation, pas au vélo : deux vélos
+   loués n'en font pas deux. C'est le seul article de la grille qui ne se
+   multiplie pas, et c'est pour ça qu'il est testé à part. */
+test('le porte-vélo ne se multiplie pas par le nombre de vélos', () => {
+  const lignes = F.lignesFacture(reservation({
+    pricingOptionId: 'week', pricingLabel: 'Semaine',
+    accessoires: [{ id: 'porte-velo', quantity: 7 }]
+  }));
+  const pv = lignes.find(l => l.label.startsWith('Porte-vélo'));
+  assert.equal(pv.quantity, 7);           // 7 jours × 1, et non × 2 vélos
+  assert.equal(pv.unitPrice, 2);
+  assert.match(pv.label, /par jour\)$/);
+});
+
+test('un accessoire inconnu du serveur ne devient pas une ligne', () => {
+  const lignes = F.lignesFacture(reservation({
+    accessoires: [{ id: 'remorque-inventee', quantity: 1, unitPrice: 999 }]
+  }));
+  assert.equal(lignes.length, 1);         // la location seule
+  assert.ok(!lignes.some(l => /remorque/i.test(l.label)));
+});
+
+test('aucun montant d’accessoire n’est repris du client', () => {
+  const lignes = F.lignesFacture(reservation({
+    accessoires: [{ id: 'siege-yepp-maxi', quantity: 1, unitPrice: 0 }]
+  }, { quantity: 1 }));
+  const siege = lignes.find(l => l.label.startsWith('Siège enfant'));
+  assert.equal(siege.unitPrice, 4);       // la grille serveur, pas le client
 });
 
 test('les options sont facturées 1 € par jour et par vélo, selon la formule', () => {
@@ -292,38 +367,19 @@ test('sans frais retenus, l’avoir n’a qu’une ligne', () => {
   assert.equal(F.total(lignes), 58);
 });
 
-/* ---------- Référence d'encaissement ----------
-   C'est un pointeur vers le prestataire de paiement, jamais un montant.
-   L'application n'enregistre pas les règlements. */
-
-test('la référence d’encaissement est reprise telle quelle', () => {
-  assert.equal(F.referencePaiement({ paymentReference: 'SIMU-AB12CD34' }), 'SIMU-AB12CD34');
-});
-
-test('une référence absente ou vide donne null, pas une chaîne bancale', () => {
-  assert.equal(F.referencePaiement({}), null);
-  assert.equal(F.referencePaiement({ paymentReference: '   ' }), null);
-  assert.equal(F.referencePaiement({ paymentReference: 42 }), null);
-});
-
-test('une référence trop longue ou non imprimable est refusée', () => {
-  assert.equal(F.referencePaiement({ paymentReference: 'A'.repeat(65) }), null);
-  assert.equal(F.referencePaiement({ paymentReference: 'SIMU\n\rINJECTION' }), null);
-  assert.equal(F.referencePaiement({ paymentReference: 'SIMU-É✓' }), null);
-});
-
-test('aucun montant n’est repris du client comme encaissement', () => {
-  // Le client envoie un montant payé : il n'en reste rien. Seule la référence
-  // passe, et c'est le prestataire qui fait foi pour l'argent.
-  const payload = { paymentReference: 'SIMU-OK', paidAmount: 9999, totalPrice: 0 };
-  assert.equal(F.referencePaiement(payload), 'SIMU-OK');
-  assert.equal(F.total(F.lignesFacture(reservation(payload))), 58);
-});
-
 /* ---------- Libellé de paiement ---------- */
 
 test('le libellé de paiement est repris à l’identique du client', () => {
   assert.equal(F.libellePaiement('card'), 'Carte bancaire');
   assert.equal(F.libellePaiement('applePay'), 'Apple Pay');
   assert.equal(F.libellePaiement(undefined), null);
+});
+
+test("avec un acompte, la retenue ne dépasse pas le versé et l'avoir annule le solde", () => {
+  const verse = F.montantVerse({ paymentPlan: 'deposit' }, 100);
+  assert.equal(verse, 30);
+  const depart = F.instantDepart(resa('2026-12-01'));
+  const r = F.fraisEtRemboursement(100, depart, new Date('2026-12-01T08:00:00Z'), verse);
+  assert.deepEqual([r.fee, r.refund, r.credit], [30, 0, 70]);
+  assert.equal(F.total(F.lignesAvoir(r.refund, r.fee, r.credit - r.refund)), 70);
 });

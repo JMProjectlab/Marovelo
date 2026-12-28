@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mar'O Velo — affiche tarifs</title>
+<!-- Affiche A4. Les prix viennent de web/js/data.js : rien n'est recopié ici.
+     Elle ne se réimprime pas toute seule : après un changement de tarif, il faut
+     régénérer le PDF (commande dans README.md, à côté). -->
+<style>
+  @font-face { font-family: Poppins; font-weight: 600; src: url(../assets/fonts/poppins-600-latin.woff2); }
+  @font-face { font-family: Poppins; font-weight: 700; src: url(../assets/fonts/poppins-700-latin.woff2); }
+  @font-face { font-family: "Work Sans"; font-weight: 500; src: url(../assets/fonts/worksans-500-latin.woff2); }
+  @font-face { font-family: Caveat; font-weight: 600; src: url(../assets/fonts/caveat-600-latin.woff2); }
+  @page { size: 210mm 297mm; margin: 0; }
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 210mm; height: 297mm; position: relative; overflow: hidden;
+         background: linear-gradient(#FFE9BF 0, #FFF7E8 95mm, #FFF7E8 100%);
+         font: 500 11.5pt/1.3 "Work Sans", sans-serif; color: #fff;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .image { position: absolute; top: 5mm; left: 32mm; width: 146mm; }
+  .slogan { position: absolute; top: 9mm; right: 9mm; text-align: right; color: #0B3B2A;
+            font: 600 21pt/1.05 Caveat, cursive; }
+  .bas { position: absolute; left: 0; right: 0; bottom: 0; height: 147mm; background: #0B3B2A;
+         border-radius: 9mm 9mm 0 0; padding: 7mm 11mm 0; overflow: hidden; }
+  .filigrane { position: absolute; width: 190mm; left: 10mm; top: 0; opacity: .09; }
+  .bas > :not(.filigrane) { position: relative; }
+  h1 { font: 600 14pt/1 Poppins; letter-spacing: .13em; text-transform: uppercase; text-align: center; }
+  .prix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; margin-top: 6mm; }
+  .carte { background: #F2B544; color: #0B3B2A; border-radius: 5mm; text-align: center; padding: 3.5mm 2mm 2.5mm; }
+  .carte b { display: block; font: 700 14pt/1.1 Poppins; text-transform: uppercase; }
+  .carte span { display: flex; align-items: center; justify-content: center; height: 10mm; font-size: 10.5pt; line-height: 1.15; }
+  .carte strong { display: block; font: 700 36pt/1.05 Poppins; letter-spacing: -.03em; }
+  .demi { text-align: center; margin-top: 3mm; }
+  .infos { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 4mm; }
+  .bloc { border: .4mm solid rgba(255,255,255,.35); border-radius: 5mm; padding: 3.5mm 5mm; }
+  h2 { font: 700 12pt/1.2 Poppins; color: #F2B544; margin-bottom: 1mm; }
+  .bloc p { display: flex; justify-content: space-between; gap: 3mm; }
+  .compris p { font: 600 14pt/1.35 Poppins; justify-content: flex-start; }
+  .livraison { margin-top: 3mm; padding-top: 2.5mm; border-top: .3mm solid rgba(255,255,255,.3); }
+  .pied { display: flex; align-items: center; justify-content: space-between; margin-top: 4mm; }
+  .tel { font: 700 25pt/1.15 Poppins; }
+  .site { display: flex; align-items: center; gap: 4mm; text-align: right; font: 600 12pt/1.25 Poppins; }
+  .qr { width: 29mm; height: 29mm; background: #fff; border-radius: 2mm; padding: 3.8mm; }
+  .qr img { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<p class="slogan">À la découverte<br>de la Brière<br>et ses alentours</p>
+<img class="image" src="logo-detoure.png" alt="Mar'O Vélo">
+<div class="bas" id="bas"></div>
+<script>window.VB = {};</script>
+<script src="../../web/js/data.js"></script>
+<script>
+  const b = VB.BIKE, c = VB.CONTACT;
+  const eur = n => n.toLocaleString('fr-FR') + ' €';
+  const acc = id => VB.ACCESSOIRES.find(a => a.id === id);
+  const option = (nom, prix) => `<p><span>${nom}</span><span>${eur(prix)} / jour</span></p>`;
+  const demandes = b.pricingOptions.filter(o => o.surDemande).map(o => o.label);
+  document.getElementById('bas').innerHTML = `
+    <img class="filigrane" src="filigrane.png" alt="">
+    <h1>Location de vélos électriques</h1>
+    <div class="prix">${VB.formulesEnLigne().map(o => `
+      <div class="carte"><b>${o.label}</b><span>${o.schedule.replace(' au ', '<br>au ')}</span><strong>${eur(o.price)}</strong></div>`).join('')}
+    </div>
+    ${demandes.length ? `<p class="demi">${demandes.join(', ')} : à la demande</p>` : ''}
+    <div class="infos">
+      <div class="bloc compris"><h2>Compris avec chaque vélo</h2>
+        ${b.inclus.map(x => `<p>✓ ${x}</p>`).join('')}
+        <div class="livraison"><h2>Livraison possible</h2>
+        <span>${eur(b.deliveryFee)}, dans un rayon de ${b.deliveryRadiusKm} km</span></div></div>
+      <div class="bloc"><h2>En option</h2>
+        ${b.extras.map(x => option(x.label, x.pricePerDay)).join('')}
+        ${option('Panier avant ou arrière', acc('panier-avant').pricePerDay)}
+        ${option('Siège enfant', acc('siege-yepp-maxi').pricePerDay)}
+        ${option('Siège grand enfant', acc('siege-qibbel').pricePerDay)}
+        ${option('Porte-vélo de voiture', acc('porte-velo').pricePerDay)}</div>
+    </div>
+    <div class="pied">
+      <div><p class="tel">${c.phone}</p><p>${c.address}, ${c.postal}</p></div>
+      <div class="site"><span>Réservez en ligne<br>marovelo.fr</span>
+        <span class="qr"><img src="qr-site.svg" alt="QR code vers marovelo.fr"></span></div>
+    </div>`;
+</script>
+</body>
+</html>

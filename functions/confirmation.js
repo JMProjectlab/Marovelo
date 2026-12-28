@@ -31,7 +31,6 @@
 
 const T = require('./tarifs');
 const VENDEUR = require('./vendeur');
-const A = require('./acompte');
 
 /** Un message qui contient ce marqueur n'est jamais produit : il partirait
     chez un client avec un trou béant au milieu. */
@@ -97,7 +96,7 @@ function conditionsAnnulation() {
  *         contiendrait un marqueur « [À COMPLÉTER ». L'appelant n'émet alors
  *         pas de mail, mais émet quand même la facture : le paiement a eu lieu.
  */
-function messageConfirmation({ reservation, facture, lignesLocation = null, vendeur = VENDEUR }) {
+function messageConfirmation({ reservation, facture, vendeur = VENDEUR }) {
   const p = (reservation && reservation.payload) || {};
   const to = typeof p.email === 'string' ? p.email.trim() : '';
   if (!emailValide(to)) {
@@ -108,26 +107,14 @@ function messageConfirmation({ reservation, facture, lignesLocation = null, vend
   const taille = T.taille(reservation.variantId);
   const prenom = (p.firstName || '').trim();
   const quantite = Number(reservation.quantity) || 0;
-  // Avec l'acompte, la facture ne porte que la somme encaissée. Le décompte
-  // détaillé de la location vient alors de `lignesLocation` — recalculé par
-  // le serveur, comme la facture — et le mail dit ce qui est payé et ce qui
-  // reste. Sans `lignesLocation` (facture unique d'avant l'acompte), le mail
-  // garde sa forme d'origine.
-  const avecAcompte = Array.isArray(lignesLocation);
-  const lignes = avecAcompte ? lignesLocation
-    : (Array.isArray(facture && facture.lines) ? facture.lines : []);
+  const lignes = Array.isArray(facture && facture.lines) ? facture.lines : [];
   const total = Number(facture && facture.total) || 0;
-  let reglement;
-  if (avecAcompte) {
-    const d = A.decoupage(lignes.reduce((s, l) => s + l.unitPrice * l.quantity, 0));
-    reglement = [
-      `Prix total de la location : ${eur(d.total)}`,
-      `Acompte payé ce jour (${A.TAUX_ACOMPTE_POURCENT} %) : ${eur(total)}`,
-      `Solde à régler à la remise du vélo : ${eur(d.total - total)}`
-    ];
-  } else {
-    reglement = [`Total payé : ${eur(total)}`];
-  }
+  // Avec un acompte, « Total payé » serait faux : le mail vaut confirmation du
+  // contrat, il doit dire ce qui est réglé et ce qui reste dû.
+  const solde = Number(facture && facture.balanceDue) || 0;
+  const reglement = solde > 0
+    ? [`Prix total : ${eur(total)}`, `Acompte payé : ${eur(facture.amountPaid)}`, `Solde à régler au retrait : ${eur(solde)}`]
+    : [`Total payé : ${eur(total)}`];
 
   const location = [
     `${T.VELO.name}${taille ? ' — taille ' + taille.label : ''}`,

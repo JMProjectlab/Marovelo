@@ -38,6 +38,106 @@ VB.variantById = id => VB.BIKE.variants.find(v => v.id === id) || VB.BIKE.varian
    ni mention dans les récapitulatifs. Faire entrer une deuxième taille dans
    `VB.BIKE.variants` suffit à tout faire réapparaître — rien n'est supprimé,
    tout est mis en veille. */
+/* ---------- Accessoires ----------
+ *
+ * Une réservation n'est pas plate : chaque vélo loué porte sa propre
+ * combinaison. `draft.lignes` en tient une par vélo, et c'est elle qui
+ * décide des compteurs à décrémenter.
+ */
+
+VB.accessoireById = id => VB.ACCESSOIRES.find(a => a.id === id) || null;
+
+VB.accessoiresDe = emplacement => VB.ACCESSOIRES.filter(a => a.emplacement === emplacement);
+
+/** Une ligne neuve : un vélo sans rien dessus. */
+VB.ligneVide = () => ({ avant: null, arriere: null });
+
+/** Aligne le nombre de lignes sur le nombre de vélos, sans perdre les
+    combinaisons déjà choisies. */
+VB.ajusterLignes = draft => {
+  if (!Array.isArray(draft.lignes)) draft.lignes = [];
+  while (draft.lignes.length < draft.quantity) draft.lignes.push(VB.ligneVide());
+  while (draft.lignes.length > draft.quantity) draft.lignes.pop();
+  if (draft.ligneActive == null || draft.ligneActive >= draft.lignes.length) draft.ligneActive = 0;
+  return draft.lignes;
+};
+
+/** Combien d'exemplaires d'un accessoire cette réservation demande déjà,
+    en excluant éventuellement une ligne — celle qu'on est en train de
+    configurer. C'est la règle qu'on oublie : avec un seul siège au parc,
+    le poser sur le vélo 1 l'interdit sur les vélos 2 à 4, sans qu'aucun
+    autre client ne soit en cause. */
+VB.demandeInterne = (draft, id, saufLigne) => {
+  let n = 0;
+  (draft.lignes || []).forEach((l, i) => {
+    if (i === saufLigne) return;
+    if (l.avant === id || l.arriere === id) n++;
+  });
+  if (id === 'porte-velo' && draft.porteVelo && saufLigne !== -1) n++;
+  return n;
+};
+
+/** Ce qui reste d'un accessoire sur la période, une fois retiré ce que
+    les autres clients ont pris ET ce que la réservation en cours a déjà
+    posé sur ses autres vélos. */
+VB.accessoireDisponible = (draft, id, saufLigne) => {
+  const a = VB.accessoireById(id);
+  if (!a) return 0;
+  const auParc = a.compteur
+    ? VB.availableRange(draft.start, draft.end, id)
+    : a.units;
+  return auParc - VB.demandeInterne(draft, id, saufLigne);
+};
+
+/** Les ressources rares à décrémenter pour cette réservation, vélos
+    compris. C'est exactement ce que la transaction Firestore doit
+    réussir ou refuser d'un bloc. */
+VB.ressourcesDe = draft => {
+  const compte = {};
+  const ajoute = (id, n) => { compte[id] = (compte[id] || 0) + n; };
+  ajoute(draft.variantId, draft.quantity);
+  for (const l of (draft.lignes || [])) {
+    for (const id of [l.avant, l.arriere]) {
+      const a = id && VB.accessoireById(id);
+      if (a && a.compteur) ajoute(id, 1);
+    }
+  }
+  if (draft.porteVelo) ajoute('porte-velo', 1);
+  return Object.keys(compte).map(id => ({ id, quantity: compte[id] }));
+};
+
+/** Les lignes facturables, accessoires de vélo et de réservation
+    confondus : le client paie une ligne par article, pas une par vélo. */
+VB.accessoiresFactures = draft => {
+  const compte = {};
+  for (const l of (draft.lignes || []))
+    for (const id of [l.avant, l.arriere]) if (id) compte[id] = (compte[id] || 0) + 1;
+  if (draft.porteVelo) compte['porte-velo'] = 1;
+
+  const jours = VB.currentOption(draft).billedDays;
+  return Object.keys(compte).map(id => {
+    const a = VB.accessoireById(id);
+    // Le porte-vélo est au jour mais pour la réservation entière : il ne
+    // se multiplie pas par le nombre de vélos, contrairement aux autres.
+    const quantity = jours * compte[id];
+    return { id, label: a.label, quantity, unitPrice: a.pricePerDay,
+             total: VB.round2(quantity * a.pricePerDay) };
+  });
+};
+
+/** Les sièges choisis qui réclament un casque enfant que le parc n'a
+    pas. Tant que la liste n'est pas vide, on le dit au client. */
+VB.casquesManquants = draft => {
+  const manque = [];
+  for (const l of (draft.lignes || []))
+    for (const id of [l.avant, l.arriere]) {
+      const a = id && VB.accessoireById(id);
+      if (a && a.casque && !VB.CASQUES_ENFANT.includes(a.casque) && !manque.includes(a.label))
+        manque.push(a.label);
+    }
+  return manque;
+};
+
 VB.hasSizeChoice = () => VB.BIKE.variants.length > 1;
 
 /* Faut-il afficher la taille d'une réservation déjà passée ? Oui si le parc a
@@ -47,16 +147,33 @@ VB.hasSizeChoice = () => VB.BIKE.variants.length > 1;
 VB.showSizeOf = r =>
   !!r.variantLabel && (VB.hasSizeChoice() || r.variantId !== VB.BIKE.variants[0].id);
 
-VB.unitsFor = variantId =>
-  variantId ? VB.variantById(variantId).units : VB.BIKE.totalUnits;
+/* `id` désigne indifféremment une variante de vélo ou un accessoire rare :
+   les deux se comptent de la même façon, et c'est volontaire. Un siège
+   enfant est une ressource du parc exactement comme un vélo, et tout ce
+   qui vaut pour l'un doit valoir pour l'autre — sans quoi on retombe sur
+   la double réservation. */
+VB.unitsFor = id => {
+  const a = VB.accessoireById ? VB.accessoireById(id) : null;
+  if (a) return a.units;
+  return id ? VB.variantById(id).units : VB.BIKE.totalUnits;
+};
 
-VB.reservedQuantity = (day, variantId) => {
+VB.reservedQuantity = (day, id) => {
   const d = VB.startOfDay(day).getTime();
+  const accessoire = VB.accessoireById ? VB.accessoireById(id) : null;
+
   return VB.state.reservations
     .filter(r => r.status !== 'cancelled')
-    .filter(r => !variantId || r.variantId === variantId)
     .filter(r => VB.startOfDay(r.start).getTime() <= d && d <= VB.startOfDay(r.end).getTime())
-    .reduce((sum, r) => sum + r.quantity, 0);
+    .reduce((sum, r) => {
+      if (accessoire) {
+        // Ce qu'une réservation immobilise est écrit dans `ressources`.
+        const pris = (r.ressources || []).find(x => x && x.id === id);
+        return sum + (pris ? Number(pris.quantity) || 0 : 0);
+      }
+      if (id && r.variantId !== id) return sum;
+      return sum + r.quantity;
+    }, 0);
 };
 
 VB.availableOn = (day, variantId) =>
@@ -87,30 +204,6 @@ VB.levelFor = (n, total) => (n <= 0 ? 'full' : n < total ? 'limited' : 'good');
    CancellationPolicy.swift. */
 
 VB.CANCELLATION = { feeWindowHours: 48, feeRatio: 0.5 };
-
-/* ---------- Acompte ----------
-   30 % minimum à la réservation, le solde à la remise du vélo (décision du
-   01/12/2026). Arrondi au centime SUPÉRIEUR, en centimes entiers : 30 % est un
-   minimum, et 0,3 × 19 ne doit pas donner 5,699999… Miroir de
-   `functions/acompte.js` (qui fait foi pour l'encaissement) et de
-   `DepositPolicy` (iOS). Le calcul est ici parce que le montant à payer doit
-   s'afficher avant le paiement, sans aller-retour réseau. */
-
-VB.DEPOSIT = { percent: 30 };
-
-VB.depositAmount = total => {
-  const c = Math.round(total * 100);
-  return c > 0 ? Math.ceil((c * VB.DEPOSIT.percent) / 100) / 100 : 0;
-};
-
-VB.depositSplit = total => {
-  const deposit = VB.depositAmount(total);
-  return { total: VB.round2(total), deposit, balance: (Math.round(total * 100) - Math.round(deposit * 100)) / 100 };
-};
-
-/* Ce que le client a réellement payé, donc ce qu'une annulation peut lui
-   rendre : l'acompte. Une réservation d'avant l'acompte a été payée en entier. */
-VB.paidAmount = r => (typeof r.depositPaid === 'number' ? r.depositPaid : r.totalPrice);
 
 /* Décalage de Paris sur UTC, en millisecondes, à l'instant donné. Le calcul se
    fait à l'heure de Paris quel que soit le fuseau du navigateur : la location
@@ -169,8 +262,19 @@ VB.cancellationTier = (departure, now) => {
 VB.tierRatio = tier => (tier === 'started' ? 1 : tier === 'partial' ? VB.CANCELLATION.feeRatio : 0);
 VB.feePercent = () => Math.round(VB.CANCELLATION.feeRatio * 100);
 VB.incursCancellationFee = departure => VB.cancellationTier(departure) !== 'free';
-VB.cancellationFee = (amount, departure) => VB.round2(amount * VB.tierRatio(VB.cancellationTier(departure)));
-VB.cancellationRefund = (amount, departure) => VB.round2(amount - VB.cancellationFee(amount, departure));
+// La retenue se calcule sur le total, sans jamais dépasser ce qui a été versé
+// (`paid`) : avec un acompte, on ne réclame pas le solde.
+VB.cancellationFee = (amount, departure, paid = amount) =>
+  VB.round2(Math.min(amount * VB.tierRatio(VB.cancellationTier(departure)), paid));
+VB.cancellationRefund = (amount, departure, paid = amount) =>
+  VB.round2(paid - VB.cancellationFee(amount, departure, paid));
+
+/* ---------- Acompte ---------- */
+VB.DEPOSIT_RATIO = 0.3;
+VB.dueNow = (total, plan) => (plan === 'deposit' ? VB.round2(total * VB.DEPOSIT_RATIO) : total);
+/** Les réservations antérieures à l'acompte ont été payées en entier. */
+VB.amountPaid = r => r.amountPaid ?? r.totalPrice;
+VB.balanceDue = r => VB.round2(r.totalPrice - VB.amountPaid(r));
 
 VB.cancellationNoticeTitle = departure => {
   switch (VB.cancellationTier(departure)) {
@@ -180,28 +284,28 @@ VB.cancellationNoticeTitle = departure => {
   }
 };
 
-VB.cancellationNoticeBody = (amount, departure) => {
+VB.cancellationNoticeBody = (amount, departure, paid = amount) => {
   switch (VB.cancellationTier(departure)) {
     case 'started':
       return "La location a commencé : elle ne peut plus être remboursée. Une annulation ne donnera lieu à aucun remboursement.";
     case 'partial':
-      return `Votre location débute ${VB.formatDeparture(departure)}. Vous êtes dans la période de frais d'annulation : toute annulation entraîne une retenue de ${VB.feePercent()} %, soit ${VB.formatEUR(VB.cancellationFee(amount, departure))}.`;
+      return `Votre location débute ${VB.formatDeparture(departure)}. Vous êtes dans la période de frais d'annulation : toute annulation entraîne une retenue de ${VB.feePercent()} %, soit ${VB.formatEUR(VB.cancellationFee(amount, departure, paid))} (dans la limite des sommes versées).`;
     default:
       return "L'annulation est encore sans frais.";
   }
 };
 
-VB.cancellationWarning = (amount, departure) => {
-  const fee = VB.cancellationFee(amount, departure);
-  const refund = VB.cancellationRefund(amount, departure);
+VB.cancellationWarning = (amount, departure, paid = amount) => {
+  const fee = VB.cancellationFee(amount, departure, paid);
+  const refund = VB.cancellationRefund(amount, departure, paid);
   const h = VB.CANCELLATION.feeWindowHours;
   switch (VB.cancellationTier(departure)) {
     case 'started':
-      return `Votre location a déjà commencé : elle ne peut pas être remboursée. En confirmant, la réservation sera annulée et aucun remboursement ne sera effectué (${VB.formatEUR(amount)} restent dus).`;
+      return `Votre location a déjà commencé : elle ne peut pas être remboursée. En confirmant, la réservation sera annulée et aucun remboursement ne sera effectué (${VB.formatEUR(paid)} versés sont conservés).`;
     case 'partial':
-      return `Votre location débute ${VB.formatDeparture(departure)}. À ${h} heures ou moins du départ, des frais d'annulation de ${VB.feePercent()} % s'appliquent : ${VB.formatEUR(fee)} seront retenus et ${VB.formatEUR(refund)} vous seront remboursés.`;
+      return `Votre location débute ${VB.formatDeparture(departure)}. À ${h} heures ou moins du départ, des frais d'annulation de ${VB.feePercent()} % s'appliquent, dans la limite des sommes versées : ${VB.formatEUR(fee)} seront retenus et ${VB.formatEUR(refund)} vous seront remboursés.`;
     default:
-      return `Votre location débute ${VB.formatDeparture(departure)}. L'annulation est sans frais : vous serez remboursé de ${VB.formatEUR(amount)}.`;
+      return `Votre location débute ${VB.formatDeparture(departure)}. L'annulation est sans frais : vous serez remboursé de ${VB.formatEUR(paid)}.`;
   }
 };
 
@@ -385,16 +489,6 @@ VB.invoiceLines = reservation => {
   return lines;
 };
 
-/** Lignes de la facture d'acompte. Miroir de `lignesFactureAcompte`
-    (functions/acompte.js). */
-VB.depositInvoiceLines = reservation => {
-  const d = VB.depositSplit(VB.invoiceTotal({ lines: VB.invoiceLines(reservation) }));
-  return [
-    { label: `Acompte de ${VB.DEPOSIT.percent} % à la réservation — location ${reservation.pricingLabel}`, quantity: 1, unitPrice: d.deposit },
-    { label: `Prix total de la location : ${VB.formatEUR(d.total)}. Solde de ${VB.formatEUR(d.balance)} à régler à la remise du vélo.`, quantity: 0, unitPrice: 0 }
-  ];
-};
-
 VB.invoiceTotal = inv => VB.round2(inv.lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0));
 
 VB.invoicesFor = reservationId =>
@@ -425,15 +519,14 @@ VB.issueInvoice = async (reservation, method) => {
     reservationId: reservation.id,
     customerName: `${reservation.firstName} ${reservation.lastName}`,
     customerEmail: reservation.email,
-    // Facture d'acompte, comme celle du serveur : la somme encaissée, et en
-    // note hors total le prix complet et le solde.
-    part: 'acompte',
-    lines: VB.depositInvoiceLines(reservation),
+    lines: VB.invoiceLines(reservation),
     relatedInvoiceNumber: null,
     paymentMethodLabel: method === 'applePay' ? 'Apple Pay' : 'Carte bancaire',
     // Pointeur vers l'encaissement, jamais un montant : l'app n'enregistre pas
     // les règlements, le prestataire de paiement fait foi pour l'argent.
     paymentReference: reservation.paymentReference || null,
+    amountPaid: VB.amountPaid(reservation),
+    balanceDue: VB.balanceDue(reservation),
     source: 'local'
   };
   VB.state.invoices.push(invoice);
@@ -464,6 +557,8 @@ VB.issueCreditNote = async (reservation, refundAmount, feeAmount) => {
     quantity: 1,
     unitPrice: refundAmount
   }];
+  const unpaid = VB.round2(reservation.totalPrice - feeAmount - refundAmount);
+  if (unpaid > 0) lines.push({ label: 'Solde non réglé, annulé', quantity: 1, unitPrice: unpaid });
   if (feeAmount > 0) {
     lines.push({
       label: `Frais d'annulation retenus (${VB.feePercent()} %, annulation à ${VB.CANCELLATION.feeWindowHours} heures ou moins du départ) : ${VB.formatEUR(feeAmount)} — non remboursés`,

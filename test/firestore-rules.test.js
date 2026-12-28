@@ -232,23 +232,22 @@ test('le calendrier est lisible sans compte', async () => {
 
 test('PERSONNE ne se déclare payé : aucun client n’écrit un encaissement, loueur compris', async () => {
   const paye = { uid: 'u-cliente', reservationId: 'r-cliente', statut: 'payé', montant: 41.1 };
-  await assertFails(setDoc(doc(cliente(), 'paiements/r-cliente-acompte'), paye));
-  await assertFails(setDoc(doc(loueur(), 'paiements/r-cliente-acompte'), paye));
-  await assertFails(setDoc(doc(usurpateur(), 'paiements/r-cliente-acompte'), paye));
+  await assertFails(setDoc(doc(cliente(), 'paiements/r-cliente'), paye));
+  await assertFails(setDoc(doc(loueur(), 'paiements/r-cliente'), paye));
+  await assertFails(setDoc(doc(usurpateur(), 'paiements/r-cliente'), paye));
 });
 
 test('un client lit son encaissement, pas celui d’un autre ; le loueur lit tout', async () => {
   await env.withSecurityRulesDisabled(async ctx => {
-    await setDoc(doc(ctx.firestore(), 'paiements/r-cliente-acompte'), { uid: 'u-cliente', statut: 'payé' });
-    await setDoc(doc(ctx.firestore(), 'paiements/r-autre-acompte'), { uid: 'u-autre', statut: 'payé' });
+    await setDoc(doc(ctx.firestore(), 'paiements/r-cliente'), { uid: 'u-cliente', statut: 'payé' });
+    await setDoc(doc(ctx.firestore(), 'paiements/r-autre'), { uid: 'u-autre', statut: 'payé' });
   });
-  await assertSucceeds(getDoc(doc(cliente(), 'paiements/r-cliente-acompte')));
-  await assertFails(getDoc(doc(cliente(), 'paiements/r-autre-acompte')));
-  await assertSucceeds(getDoc(doc(loueur(), 'paiements/r-autre-acompte')));
-  await assertFails(getDoc(doc(visiteur(), 'paiements/r-cliente-acompte')));
+  await assertSucceeds(getDoc(doc(cliente(), 'paiements/r-cliente')));
+  await assertFails(getDoc(doc(cliente(), 'paiements/r-autre')));
+  await assertSucceeds(getDoc(doc(loueur(), 'paiements/r-autre')));
+  await assertFails(getDoc(doc(visiteur(), 'paiements/r-cliente')));
 });
 
-test('un client ne s’attribue ni acompte réglé ni solde', async () => {
-  await assertFails(updateDoc(doc(cliente(), 'reservations/r-cliente'), { acompteRegle: 999 }));
-  await assertFails(updateDoc(doc(cliente(), 'reservations/r-cliente'), { soldeDu: 0 }));
+test('un client ne s’attribue pas un numéro de facture', async () => {
+  await assertFails(updateDoc(doc(cliente(), 'reservations/r-cliente'), { invoiceNumber: 'FA-2027-9999' }));
 });

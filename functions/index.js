@@ -8,14 +8,15 @@
  * pouvaient coexister, un vidage de cache remettait le compteur à zéro, et la
  * réinitialisation de la démonstration renumérotait l'historique.
  *
- * Désormais le client ne numérote plus : il DEMANDE. Ces deux fonctions sont
- * le seul endroit où une facture naît.
+ * Désormais le client ne numérote plus : il DEMANDE. Ce dossier est le seul
+ * endroit où un encaissement et une facture naissent.
  *
- *   creerPaiementAcompte({ reservationId })            → l'encaissement de l'acompte
- *   emettreFacture({ reservationId, paymentMethod })  → la facture d'acompte
+ *   creerPaiement({ reservationId })                  → l'encaissement
+ *   emettreFacture({ reservationId, paymentMethod })  → la facture de location
  *   emettreAvoir({ reservationId })                   → l'avoir d'annulation
  *
- * Toutes deux :
+ * `emettreFacture` n'émet que si l'encaissement enregistré par le serveur
+ * couvre le montant dû. Les deux émissions :
  *   1. vérifient l'identité de l'appelant (propriétaire de la réservation, ou
  *      loueur listé dans `config/admins`) ;
  *   2. recalculent les lignes depuis la grille tarifaire du serveur, sans
@@ -24,16 +25,10 @@
  *      document — donc jamais de numéro alloué sans facture ;
  *   4. renvoient la facture complète, que le client se contente d'afficher.
  *
- * Idempotence : l'identifiant du document est dérivé de la réservation et de
- * la pièce. Une réservation peut porter plusieurs pièces, une par
- * encaissement :
- *   invoices/{reservationId}-acompte   facture de l'acompte, à la réservation
- *   invoices/{reservationId}-solde     facture du solde, à la remise (à venir)
- *   invoices/{reservationId}-AV        avoir d'annulation
- *   invoices/{reservationId}           facture unique, ANCIEN schéma : lue
- *                                      encore, plus jamais écrite
- * Un double appel — bouton pressé deux fois, réseau qui repart — renvoie la
- * pièce déjà émise sans consommer de numéro.
+ * Idempotence : l'identifiant du document est dérivé de la réservation
+ * (`{reservationId}` pour la facture, `{reservationId}-AV` pour l'avoir). Un
+ * double appel — bouton pressé deux fois, réseau qui repart — renvoie la
+ * facture déjà émise sans consommer de numéro.
  *
  * PAS DE TVA : Mar'O Velo est en franchise en base (article 293 B du CGI).
  * Aucun taux, aucune ligne de TVA, aucun total hors taxes n'est calculé ici.
@@ -53,14 +48,7 @@ const F = require('./facturation');
 const T = require('./tarifs');
 const { allouerNumero } = require('./numerotation');
 const { messageConfirmation } = require('./confirmation');
-const A = require('./acompte');
 const P = require('./paiement');
-const { defineSecret } = require('firebase-functions/params');
-
-/** Clé de l'API SumUp, dans Secret Manager — jamais dans le dépôt. Elle n'est
-    lue que si `PAIEMENT_FOURNISSEUR=sumup` ; en simulation, elle peut porter
-    une valeur quelconque. Voir functions/README.md, « Brancher SumUp ». */
-const SUMUP_API_KEY = defineSecret('SUMUP_API_KEY');
 
 initializeApp();
 const db = getFirestore();
@@ -94,6 +82,16 @@ setGlobalOptions({ region: 'europe-west1', maxInstances: 10 });
  *  dossier, c'est ELLE qui aura besoin du plafond pour de vrai, et il faudra
  *  en plus qu'elle ne réécrive pas son propre document déclencheur. */
 const PLAFOND = { maxInstances: 5 };
+
+/** Options des fonctions qui touchent à l'encaissement.
+ *
+ *  La clé Revolut n'est réclamée que si Revolut est choisi : la déclarer
+ *  toujours ferait échouer tout déploiement tant que le secret n'existe pas,
+ *  alors que la simulation n'en a pas besoin. `PAIEMENT_FOURNISSEUR` vient de
+ *  `functions/.env.<projet>`, lu au déploiement comme à l'exécution. */
+const AVEC_PAIEMENT = String(process.env.PAIEMENT_FOURNISSEUR || '').trim().toLowerCase() === 'revolut'
+  ? { ...PLAFOND, secrets: ['REVOLUT_API_KEY'] }
+  : PLAFOND;
 
 /* ---------- Garde-fous communs ---------- */
 
@@ -144,9 +142,6 @@ function documentFacture(opts) {
     uid: opts.uid,
     number: opts.number,
     kind: opts.kind,
-    // Quelle pièce de la réservation : 'acompte', 'solde' ; absent sur un
-    // avoir et sur les factures uniques de l'ancien schéma.
-    part: opts.part || null,
     issuedAt: opts.issuedAt.toISOString(),
     reservationId: opts.reservationId,
     customerName: opts.customerName,
@@ -156,16 +151,10 @@ function documentFacture(opts) {
     relatedInvoiceNumber: opts.relatedInvoiceNumber || null,
     paymentMethodLabel: opts.paymentMethodLabel || null,
 
-    // POINTEUR vers l'encaissement, jamais un montant que l'app tiendrait pour
-    // vrai : c'est le prestataire de paiement qui fait foi pour l'argent. La
-    // valeur vient du `payload` de la réservation, donc du client — mais elle
-    // est FIGÉE ici, au moment de l'émission, sur un document que les règles
-    // rendent non modifiable. Lue depuis la réservation, elle resterait
-    // altérable par son propriétaire ; lue ici, non.
-    //
-    // Aujourd'hui c'est une référence simulée (`SIMU-…`). Le jour où SumUp
-    // encaisse vraiment, c'est sa référence de transaction qui prendra cette
-    // place, sans changer la forme du document.
+    // POINTEUR vers l'encaissement : c'est le prestataire de paiement qui fait
+    // foi pour l'argent. La valeur vient de `paiements/`, écrit par le serveur
+    // seul, et non du `payload` que le client remplit. Référence simulée
+    // (`SIMU-…`) aujourd'hui, identifiant de commande Revolut ensuite.
     paymentReference: opts.paymentReference || null,
     vatNote: T.MENTION_TVA,
     // Marque l'origine du document. Le client affiche un avertissement sur
@@ -192,140 +181,107 @@ function emailClient(payload) {
   return (payload.email || payload.customerEmail || '').trim();
 }
 
-/** Options des fonctions qui touchent à l'encaissement : le plafond, plus la
-    clé SumUp, que Firebase expose alors dans `process.env.SUMUP_API_KEY`. */
-const AVEC_PAIEMENT = { ...PLAFOND, secrets: [SUMUP_API_KEY] };
+/* ---------- Encaissement ---------- */
 
-/** Relit chez son fournisseur un encaissement resté « en attente », et
-    enregistre le statut relu. Sans effet sur un encaissement simulé, payé ou
-    échoué, ou absent. */
+/** Relit chez son fournisseur un encaissement qui n'est pas encore payé, et
+ *  enregistre ce qui a changé. Un encaissement « échoué » est relu aussi : un
+ *  client peut réessayer sur la même page de paiement, et un paiement abouti
+ *  ne doit pas être perdu de vue. */
 async function actualiserEncaissement(paiementRef) {
   const snap = await paiementRef.get();
   if (!snap.exists) return null;
-  const e = snap.data();
-  if (e.statut !== P.STATUT.attente) return e;
-  const relu = await P.lireEncaissement(e, { config: P.configPaiement(process.env) });
-  if (relu.statut !== e.statut || relu.transactionCode !== e.transactionCode) {
+  const enc = snap.data();
+  if (enc.statut === P.STATUT.paye) return enc;
+  const relu = await P.lireEncaissement(enc);
+  if (relu.statut !== enc.statut) {
     await paiementRef.update({
-      statut: relu.statut,
-      transactionCode: relu.transactionCode || null,
-      montantPaye: relu.montantPaye != null ? relu.montantPaye : null,
-      reluLe: Timestamp.now()
+      statut: relu.statut, montantPaye: relu.montantPaye, reluLe: Timestamp.now()
     });
   }
   return relu;
 }
 
-/* ---------- Encaissement de l'acompte ---------- */
+/** Ce que le client reçoit d'un encaissement : de quoi régler, rien de plus. */
+function vuePaiement(enc) {
+  return {
+    fournisseur: enc.fournisseur,
+    statut: enc.statut,
+    checkoutUrl: enc.checkoutUrl || null,
+    reference: enc.commandeId,
+    plan: enc.plan,
+    montant: enc.montant,
+    total: enc.total
+  };
+}
 
 /**
- * Crée l'encaissement de l'acompte d'une réservation.
+ * Crée l'encaissement dû à la réservation : la totalité, ou l'acompte.
  *
- * Le montant est calculé ICI, depuis la grille du serveur : 30 % du total,
- * arrondi au centime supérieur. Le client ne propose aucun montant.
+ * Seul le CHOIX vient du client. Le montant est calculé ici, depuis la grille
+ * du serveur. En simulation, l'encaissement revient déjà « payé ». Avec
+ * Revolut, il revient « en attente » avec un `checkoutUrl` : le client y paie,
+ * puis `emettreFacture` relit la commande.
  *
- * Renvoie ce dont le client a besoin pour régler : le fournisseur, l'identifiant
- * du checkout, le montant et le solde. En simulation, l'encaissement revient
- * déjà « payé ». Avec SumUp, il revient « en attente » : le client règle le
- * checkout, puis appelle `emettreFacture`, qui relit le statut chez SumUp.
- *
- * Idempotent : un second appel rend l'encaissement déjà créé, tant qu'il n'a
- * pas échoué. Un encaissement échoué est remplacé par un nouveau, sous une
- * nouvelle référence (SumUp refuse de réutiliser une référence).
+ * Idempotent : un second appel rend l'encaissement existant, sauf s'il a
+ * échoué — il est alors remplacé.
  */
-exports.creerPaiementAcompte = onCall(AVEC_PAIEMENT, async request => {
+exports.creerPaiement = onCall(AVEC_PAIEMENT, async request => {
   const uid = uidAppelant(request);
   const reservationId = identifiantReservation(request);
-  const reservationRef = db.collection('reservations').doc(reservationId);
-  const paiementRef = db.collection('paiements').doc(`${reservationId}-acompte`);
+  const paiementRef = db.collection('paiements').doc(reservationId);
 
   try {
-    const reservation = lireReservation(await reservationRef.get());
+    const reservation = lireReservation(
+      await db.collection('reservations').doc(reservationId).get()
+    );
     if (reservation.uid !== uid) {
-      // Seul le client règle son acompte. Le loueur n'a pas à payer à sa place.
       throw new HttpsError('permission-denied', "Cette réservation n'est pas la vôtre.");
     }
     if (reservation.status === 'cancelled') {
       throw new HttpsError('failed-precondition', 'Cette réservation est annulée.');
     }
 
-    const existant = (await paiementRef.get());
-    if (existant.exists && existant.data().statut !== P.STATUT.echec) {
-      return vuePaiement(existant.data());
-    }
-
-    let lignes;
-    try {
-      lignes = F.lignesFacture(reservation);
-    } catch (e) {
-      throw new HttpsError('failed-precondition', e.message);
-    }
-    const d = A.decoupage(F.total(lignes));
-    const tentative = existant.exists ? (existant.data().tentative || 1) + 1 : 1;
-    const reference = tentative === 1 ? `${reservationId}-acompte` : `${reservationId}-acompte-${tentative}`;
-
     let config;
     try {
-      config = P.configPaiement(process.env);
+      config = P.configPaiement();
     } catch (e) {
       console.error('[paiement]', e.message);
       throw new HttpsError('failed-precondition', 'Le paiement en ligne est momentanément indisponible.');
     }
+
+    const valable = e => P.recevable(e) && e.statut !== P.STATUT.echec;
+    const existant = await actualiserEncaissement(paiementRef);
+    if (valable(existant)) return vuePaiement(existant);
+
+    let total;
+    try {
+      total = F.total(F.lignesFacture(reservation));
+    } catch (e) {
+      throw new HttpsError('failed-precondition', e.message);
+    }
+    const plan = reservation.payload.paymentPlan === 'deposit' ? 'deposit' : 'full';
     const enc = await P.creerEncaissement({
-      reference,
-      montant: d.acompte,
-      description: `Mar'O Velo — acompte de ${A.TAUX_ACOMPTE_POURCENT} % sur la réservation ${reservationId}`
+      reference: reservationId,
+      montant: F.montantVerse({ paymentPlan: plan }, total),
+      description: `Mar'O Velo — ${plan === 'deposit' ? 'acompte de la ' : ''}réservation ${reservationId}`
     }, { config });
 
-    const doc = {
-      reservationId,
-      uid,
-      part: 'acompte',
-      tentative,
-      fournisseur: enc.fournisseur,
-      checkoutId: enc.checkoutId,
-      reference,
-      montant: d.acompte,
-      total: d.total,
-      solde: d.solde,
-      statut: enc.statut,
-      transactionCode: enc.transactionCode || null,
-      creeLe: Timestamp.now()
-    };
-    if (existant.exists) {
-      await paiementRef.set(doc);
-    } else {
-      try {
-        await paiementRef.create(doc);
-      } catch (e) {
-        // Deux appels simultanés : le premier a gagné, on rend le sien. Le
-        // checkout créé par le second reste impayé chez le fournisseur, sans
-        // conséquence.
-        const gagnant = await paiementRef.get();
-        if (gagnant.exists) return vuePaiement(gagnant.data());
-        throw e;
-      }
-    }
-    return vuePaiement(doc);
+    const doc = { ...enc, reservationId, uid, plan, total, creeLe: Timestamp.now() };
+    return await db.runTransaction(async tx => {
+      // Deux appels simultanés : le premier enregistré gagne. La commande de
+      // l'autre reste impayée chez le fournisseur : son adresse n'est donnée à
+      // personne.
+      const snap = await tx.get(paiementRef);
+      if (snap.exists && valable(snap.data())) return vuePaiement(snap.data());
+      tx.set(paiementRef, doc);
+      return vuePaiement(doc);
+    });
   } catch (e) {
-    throw enErreurLisible(e, "Le paiement de l'acompte n'a pas pu être préparé.");
+    throw enErreurLisible(e, "Le paiement n'a pas pu être préparé.");
   }
 });
 
-/** Ce que le client reçoit d'un encaissement : de quoi régler, rien de plus. */
-function vuePaiement(e) {
-  return {
-    fournisseur: e.fournisseur,
-    checkoutId: e.checkoutId,
-    statut: e.statut,
-    montant: e.montant,
-    total: e.total,
-    solde: e.solde,
-    transactionCode: e.transactionCode || null
-  };
-}
-
-/* ---------- Facture d'acompte ---------- */
+/* ---------- Facture de location ---------- */
 
 exports.emettreFacture = onCall(AVEC_PAIEMENT, async request => {
   const uid = uidAppelant(request);
@@ -334,33 +290,20 @@ exports.emettreFacture = onCall(AVEC_PAIEMENT, async request => {
   const maintenant = new Date();
 
   const reservationRef = db.collection('reservations').doc(reservationId);
-  const factureRef = db.collection('invoices').doc(`${reservationId}-acompte`);
-  const ancienneRef = db.collection('invoices').doc(reservationId);
-  const paiementRef = db.collection('paiements').doc(`${reservationId}-acompte`);
+  const factureRef = db.collection('invoices').doc(reservationId);
+  const paiementRef = db.collection('paiements').doc(reservationId);
   // Un seul mail de confirmation par réservation : l'identifiant le garantit.
   // Le jour où l'acompte fera émettre deux pièces pour une même location, la
   // confirmation partira toujours une fois, au premier encaissement.
   const mailRef = db.collection('mail').doc(`${reservationId}-confirmation`);
 
   try {
-    // Un encaissement SumUp encore « en attente » est relu chez SumUp AVANT la
-    // transaction : un appel réseau n'a rien à faire dans une transaction
-    // Firestore, qui peut être rejouée. Le statut relu est écrit, puis relu
-    // dans la transaction comme le reste.
+    // Relu AVANT la transaction : Firestore peut rejouer une transaction, un
+    // appel réseau n'a rien à y faire.
     await actualiserEncaissement(paiementRef);
 
     return await db.runTransaction(async tx => {
       // --- Lectures d'abord : Firestore refuse une lecture après une écriture.
-      const ancienneSnap = await tx.get(ancienneRef);
-      if (ancienneSnap.exists) {
-        // Réservation facturée sous l'ancien schéma (facture unique) : on la
-        // rend telle quelle, sans émettre de facture d'acompte par-dessus.
-        const deja = ancienneSnap.data();
-        if (deja.uid !== uid && !(await estLoueur(tx, uid))) {
-          throw new HttpsError('permission-denied', "Cette facture n'est pas la vôtre.");
-        }
-        return sansTimestamp(deja);
-      }
       const factureSnap = await tx.get(factureRef);
       if (factureSnap.exists) {
         // Déjà émise. On ne consomme pas de numéro et on ne réécrit rien :
@@ -377,54 +320,49 @@ exports.emettreFacture = onCall(AVEC_PAIEMENT, async request => {
         throw new HttpsError('permission-denied', "Cette réservation n'est pas la vôtre.");
       }
 
-      let lignesLocation;
+      let lines;
       try {
-        lignesLocation = F.lignesFacture(reservation);
+        lines = F.lignesFacture(reservation);
       } catch (e) {
         throw new HttpsError('failed-precondition', e.message);
       }
 
-      // On ne facture que ce qui a été encaissé. L'acompte dû est recalculé
-      // ici, depuis la grille du serveur ; l'encaissement doit le couvrir.
-      // Sans cette garde, un client pourrait régler l'acompte d'une
-      // demi-journée puis faire facturer une semaine.
-      const acompteDu = A.montantAcompte(F.total(lignesLocation));
+      // On ne facture que ce qui est encaissé. Le montant dû est recalculé ici,
+      // sur le plan que le serveur a encaissé : le `payload` appartient au
+      // client, qui pourrait sinon régler une journée et se faire facturer une
+      // semaine, ou régler un acompte et se dire quitte du tout.
+      const montantTotal = F.total(lines);
       const paiementSnap = await tx.get(paiementRef);
       const encaissement = paiementSnap.exists ? paiementSnap.data() : null;
-      if (!P.couvre(encaissement, acompteDu)) {
-        throw new HttpsError(
-          'failed-precondition',
-          encaissement && encaissement.statut === P.STATUT.paye
-            ? "L'acompte encaissé ne correspond pas à cette réservation : facture non émise."
-            : "L'acompte n'est pas encore réglé : facture non émise."
-        );
+      const paye = P.recevable(encaissement) && encaissement.statut === P.STATUT.paye;
+      if (!paye) {
+        throw new HttpsError('failed-precondition', "Le paiement n'est pas encore réglé : facture non émise.");
       }
-
-      const f = T.formule(reservation.payload.pricingOptionId, reservation.payload.pricingLabel);
-      const lines = A.lignesFactureAcompte(lignesLocation, f.label);
+      if (!P.couvre(encaissement, F.montantVerse({ paymentPlan: encaissement.plan }, montantTotal))) {
+        throw new HttpsError('failed-precondition', 'Le montant encaissé ne couvre pas cette réservation : facture non émise.');
+      }
 
       const { number } = await allouerNumero(db, tx, 'invoice', maintenant);
 
       // --- Écritures.
       const facture = documentFacture({
-        id: `${reservationId}-acompte`,
+        id: reservationId,
         uid: reservation.uid,
         number,
         kind: 'invoice',
-        part: 'acompte',
         issuedAt: maintenant,
         reservationId,
         customerName: nomClient(reservation.payload),
         customerEmail: emailClient(reservation.payload),
         lines,
         relatedInvoiceNumber: null,
-        // Libellé repris tel quel du client. Le paiement est encore SIMULÉ
-        // (référence `SIMU-…`) : voir `facturation.libellePaiement`.
+        // Libellé repris tel quel du client : voir `facturation.libellePaiement`.
         paymentMethodLabel: F.libellePaiement(methode),
-        // La référence vient désormais de l'encaissement enregistré par le
-        // SERVEUR (`paiements/`), plus du `payload` que le client remplit.
-        paymentReference: encaissement.transactionCode || encaissement.checkoutId || null
+        paymentReference: encaissement.commandeId
       });
+      // Ce qui a été encaissé, pas ce que le client déclare avoir versé.
+      facture.amountPaid = Math.min(encaissement.montantPaye, facture.total);
+      facture.balanceDue = F.total([{ unitPrice: facture.total - facture.amountPaid, quantity: 1 }]);
 
       // Le mail de confirmation (article L221-13), construit à partir de la
       // facture qu'on vient d'établir. S'il ne peut pas être construit —
@@ -435,7 +373,7 @@ exports.emettreFacture = onCall(AVEC_PAIEMENT, async request => {
       let mail = null;
       let statutConfirmation;
       try {
-        mail = messageConfirmation({ reservation, facture, lignesLocation });
+        mail = messageConfirmation({ reservation, facture });
         statutConfirmation = 'en file';
       } catch (e) {
         statutConfirmation = `non envoyée : ${e.message}`;
@@ -451,16 +389,7 @@ exports.emettreFacture = onCall(AVEC_PAIEMENT, async request => {
       }
       // Le lien comptable est posé par le serveur, pas par le client : c'est
       // lui qui sait quel numéro a été frappé.
-      // L'acompte réglé et le solde à encaisser sont écrits pour le loueur, qui
-      // les lit à la remise du vélo. Les règles ne laissent pas le client les
-      // modifier (seuls `status` et `payload` lui appartiennent).
-      const d = A.decoupage(F.total(lignesLocation));
-      tx.update(reservationRef, {
-        invoiceNumber: number,
-        confirmation: statutConfirmation,
-        acompteRegle: facture.total,
-        soldeDu: T.centimes(d.total - facture.total)
-      });
+      tx.update(reservationRef, { invoiceNumber: number, confirmation: statutConfirmation });
 
       return facture;
     });
@@ -477,8 +406,7 @@ exports.emettreAvoir = onCall(PLAFOND, async request => {
   const maintenant = new Date();
 
   const reservationRef = db.collection('reservations').doc(reservationId);
-  const factureRef = db.collection('invoices').doc(`${reservationId}-acompte`);
-  const ancienneRef = db.collection('invoices').doc(reservationId);
+  const factureRef = db.collection('invoices').doc(reservationId);
   const avoirRef = db.collection('invoices').doc(`${reservationId}-AV`);
 
   try {
@@ -497,12 +425,7 @@ exports.emettreAvoir = onCall(PLAFOND, async request => {
         throw new HttpsError('permission-denied', "Cette réservation n'est pas la vôtre.");
       }
 
-      // La pièce à créditer : la facture d'acompte, ou à défaut la facture
-      // unique de l'ancien schéma. L'avoir rembourse ce qui a été ENCAISSÉ —
-      // l'acompte —, jamais le prix complet : le solde n'est payé qu'à la
-      // remise du vélo, c'est-à-dire une fois la location commencée.
-      const acompteSnap = await tx.get(factureRef);
-      const factureSnap = acompteSnap.exists ? acompteSnap : await tx.get(ancienneRef);
+      const factureSnap = await tx.get(factureRef);
       if (!factureSnap.exists) {
         throw new HttpsError(
           'failed-precondition',
@@ -521,9 +444,12 @@ exports.emettreAvoir = onCall(PLAFOND, async request => {
       } catch (e) {
         throw new HttpsError('failed-precondition', "Formule inconnue : impossible de dater le départ.");
       }
-      const { fee, refund, palier } = F.fraisEtRemboursement(montantFacture, depart, maintenant);
+      const verse = factureSnap.data().amountPaid ?? montantFacture;
+      const { fee, refund, credit, palier } = F.fraisEtRemboursement(
+        montantFacture, depart, maintenant, verse
+      );
 
-      if (refund <= 0) {
+      if (palier === 'started' || credit <= 0) {
         // Location déjà commencée : rien à rembourser, donc pas d'avoir.
         throw new HttpsError(
           'failed-precondition',
@@ -542,7 +468,7 @@ exports.emettreAvoir = onCall(PLAFOND, async request => {
         reservationId,
         customerName: nomClient(reservation.payload),
         customerEmail: emailClient(reservation.payload),
-        lines: F.lignesAvoir(refund, fee),
+        lines: F.lignesAvoir(refund, fee, F.total([{ unitPrice: credit - refund, quantity: 1 }])),
         relatedInvoiceNumber: factureSnap.data().number || null,
         paymentMethodLabel: null
       });

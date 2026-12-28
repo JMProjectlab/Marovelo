@@ -13,8 +13,13 @@ VB.newDraft = () => {
     selectingEnd: false,
     quantity: 1,
     variantId: VB.selectedVariantId || VB.BIKE.variants[0].id,
-    pricingOptionId: VB.BIKE.pricingOptions[0].id,
+    pricingOptionId: VB.formulesEnLigne()[0].id,
     extraIds: [],
+    // Une combinaison d'accessoires par vélo loué, plus celui qu'on est
+    // en train de configurer. Voir `VB.ajusterLignes`.
+    lignes: [VB.ligneVide()],
+    ligneActive: 0,
+    porteVelo: false,
     includesDelivery: false,
     firstName: account ? account.firstName : '',
     lastName: account ? account.lastName : '',
@@ -29,7 +34,7 @@ VB.newDraft = () => {
 VB.draft = null;
 /** Taille retenue sur la fiche vélo, reprise à l'ouverture du formulaire. */
 VB.selectedVariantId = VB.BIKE.variants[0].id;
-VB.currentOption = d => VB.BIKE.pricingOptions.find(o => o.id === d.pricingOptionId) || VB.BIKE.pricingOptions[0];
+VB.currentOption = d => VB.BIKE.pricingOptions.find(o => o.id === d.pricingOptionId) || VB.formulesEnLigne()[0];
 
 /* Casque et panier sont facturés au jour et par vélo : le nombre d'unités est
    donc le nombre de vélos multiplié par les jours facturés de la formule. La
@@ -42,18 +47,169 @@ VB.selectedExtras = d => VB.BIKE.extras
     return { id: x.id, label: x.label, quantity, unitPrice: x.pricePerDay, total: VB.round2(quantity * x.pricePerDay) };
   });
 VB.extrasTotal = d => VB.round2(VB.selectedExtras(d).reduce((sum, x) => sum + x.total, 0));
-VB.computeTotal = d => VB.round2(VB.currentOption(d).price * d.quantity + VB.extrasTotal(d) + (d.includesDelivery ? VB.BIKE.deliveryFee : 0));
+
+/* Les accessoires suivent la même convention que le casque : facturés au
+   jour, le nombre de jours venant de la formule et non du calendrier. Ce
+   qui change, c'est qu'ils sont comptés par article et non par vélo —
+   deux paniers sur deux vélos font une ligne de deux, pas deux lignes. */
+VB.accessoiresTotal = d => VB.round2(VB.accessoiresFactures(d).reduce((sum, x) => sum + x.total, 0));
+
+VB.computeTotal = d => VB.round2(
+  VB.currentOption(d).price * d.quantity
+  + VB.extrasTotal(d)
+  + VB.accessoiresTotal(d)
+  + (d.includesDelivery ? VB.BIKE.deliveryFee : 0));
+/* Le configurateur se redessine en entier : un choix sur un vélo change
+   ce qui reste disponible sur les autres, et le total avec. */
+VB.redessinerConfigurateur = () => {
+  const hote = document.getElementById('configurateur');
+  if (hote) hote.innerHTML = VB.renderConfigurateur(VB.draft);
+  VB.rafraichirScene3D();
+  VB.refreshSummary();
+  VB.refreshValidation();
+};
+
+/* La 3D se monte là où un écran lui laisse une place, et se démonte
+   dès qu'on en sort : un contexte WebGL qui tourne dans une page qu'on
+   ne regarde plus ne sert personne.
+
+   Si elle ne peut pas se monter — pas de WebGL, un fichier qui ne
+   répond pas, une bibliothèque absente — l'hôte garde la photo qu'il
+   contient déjà. La réservation ne dépend jamais de la 3D. */
+VB.monterScene3D = () => {
+  const hote = document.getElementById('scene3d');
+  if (!hote) { if (VB.Scene3D && VB.Scene3D.monte) VB.Scene3D.demonter(); return; }
+  if (!VB.Scene3D || !VB.Scene3D.monter(hote)) {
+    hote.classList.add('sans-3d');
+    hote.classList.remove('avec-3d');     // la photo reprend sa place
+    return;
+  }
+  hote.classList.remove('sans-3d');
+  hote.classList.add('avec-3d');
+  VB.rafraichirScene3D();
+};
+
+/** Montre au client le vélo qu'il est en train de composer. */
+/* Si un modèle ne répond pas après coup, la scène se démonte : on
+   remontre la photo plutôt que de laisser un cadre vide. */
+document.addEventListener('vb:scene3d-indisponible', () => {
+  const hote = document.getElementById('scene3d');
+  if (hote) { hote.classList.remove('avec-3d'); hote.classList.add('sans-3d'); }
+});
+
+VB.rafraichirScene3D = () => {
+  if (!VB.Scene3D || !VB.Scene3D.monte) return;
+  const d = VB.draft;
+  const ligne = d && d.lignes && d.lignes[d.ligneActive];
+  VB.Scene3D.montrer(ligne || null);
+};
+
 VB.clampQuantity = d => {
   const avail = VB.availableRange(d.start, d.end, d.variantId);
   d.quantity = avail > 0 ? Math.min(d.quantity, avail) : 1;
+  VB.ajusterLignes(d);
+};
+
+/* Un changement de dates peut retirer un accessoire sous le vélo qui le
+   portait : on le décroche partout, et on le dit. Renvoie le libellé de
+   ce qui a été retiré, ou null. */
+VB.libererIndisponibles = d => {
+  let perdu = null;
+  for (const l of (d.lignes || [])) {
+    for (const emplacement of ['avant', 'arriere']) {
+      const id = l[emplacement];
+      const a = id && VB.accessoireById(id);
+      if (a && a.compteur && VB.availableRange(d.start, d.end, id) <= 0) {
+        perdu = a.label; l[emplacement] = null;
+      }
+    }
+  }
+  if (d.porteVelo && VB.availableRange(d.start, d.end, 'porte-velo') <= 0) {
+    perdu = VB.accessoireById('porte-velo').label; d.porteVelo = false;
+  }
+  return perdu;
 };
 
 /* ---------- Routage ---------- */
 
-VB.navigate = route => {
+/* Le site tient dans une seule page. Sans entrée d'historique par écran, le
+   bouton Précédent du navigateur ne revenait pas à l'écran d'avant : il
+   quittait le site. Chaque écran a donc son adresse, derrière un `#`, parce
+   que GitHub Pages ne sert que des fichiers et répondrait 404 à un vrai
+   chemin.
+
+   L'historique ne garde que des noms et des identifiants, jamais une
+   réservation entière : elle porte un nom et un téléphone. */
+VB.adresseDe = r => '#/' + (r.name === 'home' ? '' : r.name + (r.id ? '/' + encodeURIComponent(r.id) : ''));
+
+VB.etatDe = r => ({
+  name: r.name, id: r.id,
+  reservationId: r.reservation?.id, invoiceId: r.invoice?.id
+});
+
+/* Écrans qu'on peut ouvrir par leur adresse. Les autres supposent une saisie
+   en cours ou une session, qu'un rechargement a perdue. */
+VB.ROUTES_DIRECTES = ['home', 'bike', 'fiche', 'reservations', 'legal', 'legalDoc'];
+
+VB.etatDepuisAdresse = () => {
+  const [name, id] = location.hash.replace(/^#\/?/, '').split('/');
+  if (!VB.ROUTES_DIRECTES.includes(name)) return { name: 'home' };
+  try { return { name, id: id && decodeURIComponent(id) }; } catch (e) { return { name: 'home' }; }
+};
+
+/** L'écran à montrer pour un état d'historique, s'il a encore un sens. */
+VB.routeDepuis = etat => {
+  const connecte = Boolean(VB.Accounts.currentId());
+  switch (etat.name) {
+    // Pas de brouillon : la réservation est payée, ou la page a été rechargée.
+    // Rouvrir le paiement ferait payer deux fois.
+    case 'booking': case 'checkout':
+      return VB.draft ? { name: etat.name } : { name: 'bike' };
+    case 'confirmation': {
+      const reservation = VB.reservationById(etat.reservationId);
+      const invoice = VB.state.invoices.find(i => i.id === etat.invoiceId);
+      return reservation ? { name: 'confirmation', reservation, invoice } : { name: 'reservations' };
+    }
+    case 'signin': case 'signup':
+      return connecte ? { name: 'account' } : { name: etat.name };
+    case 'account': case 'completeProfile':
+      return connecte ? { name: etat.name } : { name: 'signin' };
+    case 'loueur':
+      return VB.state.loueur ? { name: 'loueur' } : { name: 'home' };
+    default:
+      return { name: etat.name, id: etat.id };
+  }
+};
+
+/** `remplacer` : l'écran prend la place du précédent dans l'historique. */
+VB.navigate = (route, { remplacer = false } = {}) => {
+  const adresse = VB.adresseDe(route);
+  if (remplacer || adresse === VB.adresseDe(VB.state.route)) {
+    history.replaceState(VB.etatDe(route), '', adresse);
+  } else {
+    // On note où en était la lecture, pour y revenir avec Précédent.
+    history.replaceState({ ...history.state, y: window.scrollY }, '');
+    history.pushState(VB.etatDe(route), '', adresse);
+  }
   VB.state.route = route;
   VB.render();
   window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+};
+
+VB.suivreHistorique = () => {
+  history.scrollRestoration = 'manual';
+  const ouvrir = etat => {
+    const route = VB.routeDepuis(etat);
+    VB.state.route = route;
+    history.replaceState({ ...VB.etatDe(route), y: etat.y }, '', VB.adresseDe(route));
+  };
+  ouvrir(VB.etatDepuisAdresse());
+  window.addEventListener('popstate', e => {
+    VB.closeDialog();
+    ouvrir(e.state?.name ? e.state : VB.etatDepuisAdresse());
+    VB.render();
+    window.scrollTo(0, e.state?.y || 0);
+  });
 };
 
 VB.render = () => {
@@ -62,8 +218,8 @@ VB.render = () => {
 
   switch (r.name) {
     case 'home': root.innerHTML = VB.viewHome(); break;
-    case 'catalog': root.innerHTML = VB.viewCatalog(); break;
     case 'bike': root.innerHTML = VB.viewBike(); break;
+    case 'fiche': root.innerHTML = VB.viewFiche(); break;
     case 'booking': root.innerHTML = VB.viewBooking(VB.draft); break;
     case 'checkout': root.innerHTML = VB.viewCheckout(VB.draft); break;
     case 'confirmation': root.innerHTML = VB.viewConfirmation(r.reservation, r.invoice); break;
@@ -77,13 +233,13 @@ VB.render = () => {
     case 'signup': root.innerHTML = VB.viewAuth('signup'); break;
     case 'account': root.innerHTML = VB.viewAccount(); break;
     case 'completeProfile': root.innerHTML = VB.viewCompleteProfile(); break;
-    default: root.innerHTML = VB.viewCatalog();
+    default: root.innerHTML = VB.viewHome();
   }
 
   // Onglet actif : les écrans enfants restent rattachés à leur section.
   const section =
     r.name === 'home' ? 'home'
-    : ['catalog', 'bike', 'booking', 'checkout', 'confirmation'].includes(r.name) ? 'catalog'
+    : ['bike', 'fiche', 'booking', 'checkout', 'confirmation'].includes(r.name) ? 'bike'
     : r.name === 'loueur' ? 'loueur'
     : ['reservations', 'reservation', 'invoice'].includes(r.name) ? 'reservations'
     : ['signin', 'signup', 'account', 'completeProfile'].includes(r.name) ? 'account'
@@ -95,6 +251,7 @@ VB.render = () => {
 
   VB.renderLoueurNav();
   VB.renderAuthNav();
+  VB.monterScene3D();
   if (r.name === 'checkout') VB.refreshCardButton();
 };
 
@@ -212,7 +369,7 @@ VB.askCancel = id => {
   if (!r) return;
   VB.openDialog({
     title: 'Annuler cette réservation ?',
-    message: VB.cancellationWarning(VB.paidAmount(r), VB.departureInstant(r)),
+    message: VB.cancellationWarning(r.totalPrice, VB.departureInstant(r), VB.amountPaid(r)),
     confirmLabel: "Confirmer l'annulation",
     cancelLabel: 'Conserver ma réservation',
     danger: true,
@@ -239,12 +396,14 @@ VB.doCancel = async id => {
   }
 
   const departure = VB.departureInstant(r);
-  // L'annulation porte sur ce qui a été PAYÉ — l'acompte —, pas sur le prix
-  // complet : le solde n'est réglé qu'à la remise du vélo.
-  const fee = VB.cancellationFee(VB.paidAmount(r), departure);
-  const refund = VB.cancellationRefund(VB.paidAmount(r), departure);
-  // Rien à rembourser (location commencée) : pas d'avoir à émettre.
-  const creditNote = refund > 0 ? await VB.issueCreditNote(r, refund, fee) : null;
+  const paid = VB.amountPaid(r);
+  const fee = VB.cancellationFee(r.totalPrice, departure, paid);
+  const refund = VB.cancellationRefund(r.totalPrice, departure, paid);
+  // Location commencée : pas d'avoir. Sinon l'avoir couvre aussi le solde
+  // non réglé, même quand rien n'est remboursé.
+  const credit = VB.round2(r.totalPrice - fee);
+  const creditNote = !VB.isUnpaid(r) && !VB.hasStarted(departure) && credit > 0
+    ? await VB.issueCreditNote(r, refund, fee) : null;
 
   // Le serveur recalcule les frais et le remboursement depuis la facture qu'il
   // a émise et depuis SON horloge. Quand il a répondu, ses montants
@@ -258,14 +417,16 @@ VB.doCancel = async id => {
   r.cancellationFee = fraisRetenus;
   r.refundedAmount = rembourse;
   r.creditNoteNumber = creditNote ? creditNote.number : null;
-  if (r.paymentStatus === 'paid') r.paymentStatus = 'refunded';
+  if (['paid', 'deposit'].includes(r.paymentStatus) && rembourse > 0) r.paymentStatus = 'refunded';
   VB.saveReservations();
   if (VB.Remote?.active && VB.Accounts.currentId()) {
     // Le détail comptable de l'annulation (frais, avoir) rejoint le serveur.
     VB.Remote.updateReservation(r).catch(e => console.warn('[VB] Avoir non synchronisé :', e));
   }
   VB.render();
-  VB.notify(VB.cancellationResultMessage(fraisRetenus, rembourse, creditNote ? creditNote.number : null));
+  VB.notify(VB.isUnpaid(r)
+    ? "Votre réservation est annulée. Aucun paiement n'avait été encaissé."
+    : VB.cancellationResultMessage(fraisRetenus, rembourse, creditNote ? creditNote.number : null));
 };
 
 VB.askRemove = id => VB.openDialog({
@@ -296,6 +457,15 @@ VB.refreshCardButton = () => {
 };
 
 VB.pay = async method => {
+  // L'écoute Firestore redessine l'écran dès que la réservation est
+  // enregistrée, donc réactive les boutons pendant le paiement : sans ce
+  // verrou, un second clic créerait une seconde réservation.
+  if (VB._paiementEnCours) return;
+  VB._paiementEnCours = true;
+  try { await VB.encaisser(method); } finally { VB._paiementEnCours = false; }
+};
+
+VB.encaisser = async method => {
   if (method === 'card' && !VB.isCardFormValid()) return;
 
   // Avant d'encaisser : le stock a pu changer depuis l'ouverture du
@@ -319,11 +489,14 @@ VB.pay = async method => {
   if (method === 'applePay' && applePayBtn) applePayBtn.innerHTML = '<span class="spinner"></span>';
   else if (cardBtn) cardBtn.textContent = 'Paiement en cours…';
 
+  const plan = VB.draft.paymentPlan === 'deposit' ? 'deposit' : 'full';
+  const dueNow = VB.dueNow(VB.computeTotal(VB.draft), plan);
+  const enLigne = !!(VB.Remote?.active && VB.Accounts.currentId());
+  // Connecté, c'est le serveur qui encaisse, une fois la réservation
+  // enregistrée. Sinon, démonstration locale : le paiement est simulé ici.
+  const result = enLigne ? null : await VB.chargePayment(dueNow, method);
   const d = VB.draft;
   const option = VB.currentOption(d);
-  const total = VB.computeTotal(d);
-  const split = VB.depositSplit(total);
-  const enLigne = !!(VB.Remote?.active && VB.Accounts.currentId());
 
   const reservation = {
     id: 'r-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
@@ -336,73 +509,65 @@ VB.pay = async method => {
     pricingOptionId: option.id,
     pricingLabel: option.label, pricePerUnit: option.price,
     extras: VB.selectedExtras(d),
+    // La combinaison de chaque vélo, et le relevé des ressources rares
+    // qu'elle immobilise. Le second se déduit de la première, mais il
+    // part avec la réservation : c'est lui que la transaction décrémente
+    // et que les règles Firestore figent.
+    lignes: (d.lignes || []).map(l => ({ avant: l.avant, arriere: l.arriere })),
+    accessoires: VB.accessoiresFactures(d),
+    ressources: VB.ressourcesDe(d),
     includesDelivery: d.includesDelivery, deliveryFee: VB.BIKE.deliveryFee,
-    totalPrice: total,
+    totalPrice: VB.computeTotal(d),
     firstName: d.firstName.trim(), lastName: d.lastName.trim().toUpperCase(),
     countryCode: d.countryCode, phone: d.phone.trim(), email: d.email.trim(),
     notes: d.notes.trim(),
     createdAt: new Date(), acceptedTermsAt: new Date(),
-    status: 'confirmed', paymentStatus: 'deposit_pending', paymentMethod: method,
-    // L'acompte et le solde. Indicatifs ici : le serveur les recalcule, et ce
-    // sont ses valeurs qui reviennent de `creerPaiementAcompte`.
-    depositPaid: null, balanceDue: split.balance,
+    status: 'confirmed', paymentStatus: 'pending', paymentMethod: method,
+    paymentPlan: plan, amountPaid: 0,
     paymentReference: null, paidAt: null,
     invoiceNumber: null,
     cancelledAt: null, cancellationFee: null, refundedAmount: null, creditNoteNumber: null
   };
 
   reservation.accountId = VB.Accounts.currentId();
+  const marquerPaye = (montant, reference, date) => {
+    reservation.paymentStatus = plan === 'deposit' ? 'deposit' : 'paid';
+    reservation.amountPaid = montant;
+    reservation.paymentReference = reference;
+    reservation.paidAt = date;
+  };
 
-  // 1. Enregistrement, AVANT l'encaissement : le serveur calcule l'acompte
-  //    depuis la réservation enregistrée, et les vélos sont tenus pendant le
-  //    paiement. En mode Firebase, c'est la transaction qui fait autorité :
-  //    elle relit le stock au moment de l'écriture, donc deux réservations
-  //    simultanées ne peuvent pas passer toutes les deux.
+  // Enregistrement. En mode Firebase, c'est la transaction qui fait autorité :
+  // elle relit le stock au moment de l'écriture, donc deux réservations
+  // simultanées ne peuvent pas passer toutes les deux. Le contrôle local
+  // ci-dessous ne sert qu'à donner un message immédiat en mode hors-ligne.
   if (enLigne) {
     try {
       await VB.Remote.commitReservation(reservation);
     } catch (error) {
       VB.showPaymentProblem(
         (error?.message || 'Enregistrement impossible.')
-        + " Aucune réservation n'a été enregistrée et rien n'a été débité."
+        + " Aucune réservation n'a été enregistrée et aucune facture n'a été émise."
       );
       return;
     }
-  }
 
-  // 2. L'acompte. Demandé au serveur, qui fixe le montant. S'il ne répond pas
-  //    (fonctions pas déployées), repli sur le paiement simulé du navigateur,
-  //    pour le même montant.
-  let encaissement = null;
-  if (enLigne) {
+    // L'encaissement vient APRÈS l'enregistrement : le serveur calcule le
+    // montant depuis la réservation, et les vélos sont tenus pendant qu'on paie.
     try {
-      encaissement = await VB.Remote.creerPaiementAcompte(reservation.id);
+      const encaissement = await VB.Remote.creerPaiement(reservation.id);
+      if (encaissement?.statut !== 'payé') {
+        // Revolut rend un `checkoutUrl` à régler. L'aller-retour vers sa page
+        // reste à écrire : d'ici là, on ne tient pas une réservation impayée.
+        throw new Error("Le paiement en ligne n'est pas encore disponible.");
+      }
+      marquerPaye(encaissement.montant, encaissement.reference, new Date());
     } catch (error) {
-      await VB.releaseUnpaid(reservation);
-      VB.showPaymentProblem(`${error.message} La réservation n'a pas été conservée et rien n'a été débité.`);
+      await VB.libererImpayee(reservation);
+      VB.showPaymentProblem(`${error.message} Votre réservation n'a pas été conservée et rien n'a été débité.`);
       return;
     }
-    if (encaissement && encaissement.statut !== 'payé') {
-      // Avec SumUp, l'encaissement revient « en attente » : c'est au widget de
-      // paiement de le régler. Ce branchement est celui de janvier ; tant
-      // qu'il n'est pas fait, on ne tient pas la réservation.
-      await VB.releaseUnpaid(reservation);
-      VB.showPaymentProblem("Le paiement en ligne n'est pas encore disponible. La réservation n'a pas été conservée et rien n'a été débité.");
-      return;
-    }
-  }
-  if (!encaissement) {
-    const result = await VB.chargePayment(split.deposit, method);
-    encaissement = { montant: split.deposit, solde: split.balance, transactionCode: result.transactionReference };
-  }
-
-  reservation.paymentStatus = 'deposit_paid';
-  reservation.depositPaid = encaissement.montant;
-  reservation.balanceDue = encaissement.solde;
-  reservation.paymentReference = encaissement.transactionCode || encaissement.checkoutId || null;
-  reservation.paidAt = new Date();
-
-  if (!enLigne) {
+  } else {
     // Dernier contrôle, après l'attente du paiement : c'est pendant cette
     // attente que le stock peut avoir été pris. Aucune facture n'est émise si
     // la réservation n'est pas enregistrable.
@@ -413,6 +578,7 @@ VB.pay = async method => {
       );
       return;
     }
+    marquerPaye(result.amount, result.transactionReference, result.processedAt);
   }
 
   // La facture est demandée au serveur, qui la numérote et la chiffre. En
@@ -426,16 +592,20 @@ VB.pay = async method => {
   if (VB.Remote?.active && VB.Accounts.currentId()) {
     VB.Remote.updateReservation(reservation).catch(e => console.warn('[VB] Facture non synchronisée :', e));
   }
-  VB.navigate({ name: 'confirmation', reservation, invoice });
+  // La confirmation prend la place du paiement, et le brouillon s'efface :
+  // Précédent ne doit pas rouvrir un paiement déjà fait.
+  VB.draft = null;
+  VB.navigate({ name: 'confirmation', reservation, invoice }, { remplacer: true });
 };
 
-/** Rend les vélos d'une réservation enregistrée mais pas payée. Sans cela, un
-    paiement refusé laisserait le stock pris pour rien. */
-VB.releaseUnpaid = async reservation => {
-  reservation.status = 'cancelled';
-  reservation.cancelledAt = new Date();
+/** Rend au stock une réservation enregistrée mais pas payée. Sans cela, un
+    paiement refusé immobiliserait les vélos pour rien. */
+VB.libererImpayee = async reservation => {
   try {
-    await VB.Remote.cancelReservation(reservation);
+    await VB.Remote.cancelReservation({
+      ...reservation, status: 'cancelled', cancelledAt: new Date(),
+      cancellationFee: 0, refundedAmount: 0
+    });
   } catch (e) {
     console.warn('[VB] Réservation impayée non libérée :', e);
   }
@@ -625,7 +795,7 @@ VB.handleSignOut = () => VB.openDialog({
   onConfirm: () => {
     VB.closeDialog();
     VB.Accounts.clearSession();
-    VB.navigate({ name: 'catalog' });
+    VB.navigate({ name: 'home' });
   }
 });
 
@@ -676,14 +846,14 @@ VB.toggleTheme = () => {
 
 VB.bindEvents = () => {
   document.addEventListener('click', e => {
-    const t = e.target.closest('[data-action], [data-nav], [data-legal], [data-reservation], [data-invoice], [data-cancel], [data-remove], [data-option], [data-day], [data-month], [data-qty], [data-pay], [data-auth], [data-variant], [data-loueur-filtre]');
+    const t = e.target.closest('[data-action], [data-nav], [data-legal], [data-reservation], [data-invoice], [data-cancel], [data-remove], [data-option], [data-day], [data-month], [data-qty], [data-pay], [data-plan], [data-auth], [data-variant], [data-loueur-filtre], [data-slot], [data-ligne], [data-vue3d]');
     if (!t) return;
 
     // Navigation principale
     if (t.dataset.nav) {
       const map = {
         home: { name: 'home' },
-        catalog: { name: 'catalog' },
+        bike: { name: 'bike' },
         reservations: { name: 'reservations' },
         loueur: { name: 'loueur' },
         legal: { name: 'legal' },
@@ -694,7 +864,7 @@ VB.bindEvents = () => {
 
     switch (t.dataset.action) {
       case 'open-bike': return VB.navigate({ name: 'bike' });
-      case 'go-catalog': return VB.navigate({ name: 'catalog' });
+      case 'go-fiche': return VB.navigate({ name: 'fiche' });
       case 'go-home': return VB.navigate({ name: 'home' });
       case 'go-reservations': return VB.navigate({ name: 'reservations' });
       case 'go-legal': return VB.navigate({ name: 'legal' });
@@ -727,6 +897,19 @@ VB.bindEvents = () => {
     if (t.dataset.invoice) return VB.navigate({ name: 'invoice', id: t.dataset.invoice });
     if (t.dataset.cancel) return VB.askCancel(t.dataset.cancel);
     if (t.dataset.remove) return VB.askRemove(t.dataset.remove);
+    // Changement de formule de paiement : mise à jour sur place, pour ne pas
+    // effacer la saisie de carte en cours.
+    if (t.dataset.plan) {
+      VB.draft.paymentPlan = t.dataset.plan;
+      document.querySelectorAll('[data-plan]').forEach(b =>
+        b.setAttribute('aria-pressed', b.dataset.plan === t.dataset.plan));
+      const total = VB.computeTotal(VB.draft);
+      const due = VB.dueNow(total, t.dataset.plan);
+      document.getElementById('payCardBtn').textContent = `Payer ${VB.formatEUR(due)}`;
+      document.getElementById('dueNow').textContent = VB.formatEUR(due);
+      document.getElementById('balanceLater').textContent = VB.formatEUR(VB.round2(total - due));
+      return;
+    }
     if (t.dataset.pay) return VB.pay(t.dataset.pay);
     if (t.dataset.auth) {
       switch (t.dataset.auth) {
@@ -753,6 +936,26 @@ VB.bindEvents = () => {
     }
 
     // Formulaire de réservation
+    /* Un emplacement ne reçoit qu'une chose : choisir remplace, il n'y a
+       donc rien à décocher. `data-acc` vide veut dire « rien ici ». */
+    if (t.dataset.vue3d) {
+      VB.Scene3D.regarder(Number(t.dataset.vue3d));
+      document.querySelectorAll('[data-vue3d]').forEach(b =>
+        b.setAttribute('aria-pressed', b.dataset.vue3d === t.dataset.vue3d));
+      return;
+    }
+
+    if (t.dataset.slot) {
+      const ligne = VB.draft.lignes[VB.draft.ligneActive];
+      ligne[t.dataset.slot] = t.dataset.acc || null;
+      return VB.redessinerConfigurateur();
+    }
+
+    if (t.dataset.ligne !== undefined) {
+      VB.draft.ligneActive = Number(t.dataset.ligne);
+      return VB.redessinerConfigurateur();
+    }
+
     if (t.dataset.option) {
       VB.draft.pricingOptionId = t.dataset.option;
       document.querySelectorAll('[data-option]').forEach(b =>
@@ -805,6 +1008,11 @@ VB.bindEvents = () => {
   document.addEventListener('change', e => {
     if (!VB.draft) return;
     if (e.target.id === 'fieldCountryCode') { VB.draft.countryCode = e.target.value; VB.refreshValidation(); }
+    if (e.target.id === 'fieldPorteVelo') {
+      VB.draft.porteVelo = e.target.checked;
+      return VB.redessinerConfigurateur();
+    }
+
     if (e.target.id === 'fieldDelivery') { VB.draft.includesDelivery = e.target.checked; VB.refreshSummary(); VB.refreshValidation(); }
     if (e.target.classList.contains('field-extra')) {
       const id = e.target.dataset.extra;
@@ -858,6 +1066,7 @@ VB.boot = () => {
   VB.applyTheme(stored === 'dark' ? 'dark' : 'light');
   VB.bootstrapData();
   VB.bindEvents();
+  VB.suivreHistorique();
   VB.render();
 
   // Sans `firebase-config.js` renseigné, cet appel ne télécharge rien et ne
