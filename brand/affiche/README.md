@@ -1,7 +1,17 @@
 # Affiche tarifs (A4)
 
-`index.html` lit les prix, les options et le contact dans `web/js/data.js`.
-Après un changement de tarif, il faut **régénérer le PDF et le réimprimer** :
+`index.html` lit les prix, les options et le contact dans `web/js/data.js` :
+aucun prix n'est recopié dans l'affiche.
+
+**Mais le papier, lui, ne se met pas à jour.** Le PDF est un instantané. Changer
+un tarif sur le site ne touche ni `affiche-tarifs.pdf` ni l'exemplaire punaisé au
+comptoir : il faut **régénérer le PDF et le réimprimer**. On l'a écrit au loueur à
+l'envers une fois — « l'affiche se met à jour toute seule » — et c'est faux dès
+qu'elle est imprimée.
+
+## Régénérer
+
+Depuis `brand/affiche/`, et **pas d'ailleurs** (voir plus bas) :
 
 ```bash
 chromium --headless --no-sandbox --allow-file-access-from-files \
@@ -9,5 +19,68 @@ chromium --headless --no-sandbox --allow-file-access-from-files \
   --print-to-pdf=affiche-tarifs.pdf "file://$PWD/index.html"
 ```
 
-Le QR code mène à `http://marovelo.fr`, sans `s`, tant que le certificat HTTPS
-du domaine n'est pas en place. Il restera bon après : GitHub Pages redirige.
+Sur un Mac sans `chromium`, Google Chrome fait le même travail :
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless \
+  --disable-gpu --no-sandbox --allow-file-access-from-files \
+  --no-pdf-header-footer --virtual-time-budget=5000 \
+  --print-to-pdf=affiche-tarifs.pdf "file://$PWD/index.html"
+```
+
+## Le chemin vers data.js est fragile, et sa panne est silencieuse
+
+`index.html` atteint les tarifs par `../../web/js/data.js`. Lancé depuis un autre
+dossier — une copie dans `/tmp`, un fichier ouvert seul — le script ne trouve rien,
+et l'affiche sortait alors **réussie en apparence** : l'illustration et le slogan
+en haut, et plus un seul prix en dessous. Aucune erreur, aucun trou visible. On a
+failli en tirer un PDF.
+
+Depuis, l'affiche refuse de se dessiner sans ses tarifs et affiche en rouge
+« TARIFS NON CHARGÉS — ne pas imprimer ». Si tu vois ça, tu génères depuis le
+mauvais dossier.
+
+Vérifie quand même le PDF produit avant de l'envoyer : les trois prix doivent y
+être.
+
+```bash
+python3 - << 'EOF'
+import re, zlib
+d = open('affiche-tarifs.pdf','rb').read()
+t = b''
+for m in re.finditer(rb'stream\r?\n(.*?)endstream', d, re.S):
+    try: t += zlib.decompress(m.group(1))
+    except Exception: pass
+s = t.decode('latin-1')
+print('prix presents :', all(p in s for p in ('29','59','139')))
+print('alerte        :', 'NON CHARG' in s)
+EOF
+```
+
+## Couleurs
+
+L'affiche n'emploie que la palette **« marque imprimée »** de
+[`../charte-graphique.html`](../charte-graphique.html) : Blanc Brume en fond,
+Sable Brière pour les encadrés de prix, Vert Rivière pour le texte.
+
+La version au bloc vert foncé et aux cartes ambre a été refusée par le loueur le
+27/12/2026 — « trop tranché ». Ce qui tranchait était le décor, pas le texte : la
+couture entre le crème du haut et le bloc sombre du bas opposait 11,8:1 sans
+porter un seul mot. Elle a été supprimée plutôt qu'adoucie. Le contraste ne
+subsiste que là où il fait lire un prix de loin (6,9:1 sur les cartes, contre
+6,85:1 avant : la lisibilité n'a pas bougé).
+
+Si tu retouches les couleurs, garde ce partage : **peu de contraste entre les
+blocs, beaucoup sous les chiffres.** C'est une affiche de comptoir, lue debout et
+à deux mètres.
+
+## Le porte-vélo n'est pas sur l'affiche
+
+Retiré à la demande du loueur (27/12/2026). Il reste loué et reste dans
+`VB.ACCESSOIRES` : c'est la ligne de l'affiche qu'il ne voulait plus, pas
+l'option. Ne pas la remettre « parce qu'elle manque ».
+
+## Le QR code
+
+Il mène à `http://marovelo.fr`, sans `s`, tant que le certificat HTTPS du domaine
+n'est pas en place. Il restera bon après : GitHub Pages redirige.
