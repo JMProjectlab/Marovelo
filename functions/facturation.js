@@ -15,11 +15,11 @@ const T = require('./tarifs');
 
 /** Libellé du moyen de paiement, repris à l'identique du client.
  *
- *  ⚠️ NE PAS FAIRE ÉVOLUER ICI. La facture affiche aujourd'hui « Réglé par
- *  Carte bancaire » pour un paiement SIMULÉ (référence `SIMU-…`). Le moyen de
- *  paiement réel n'est pas arrêté — SumUp Tap to Pay est retenu, mais le
- *  découpage acompte / solde ne l'est pas. Ce libellé se décidera avec le
- *  prestataire, pas ici.
+ *  ⚠️ NE PAS FAIRE ÉVOLUER ICI. La facture affiche « Réglé par Carte
+ *  bancaire », que l'encaissement soit simulé (référence `SIMU-…`) ou passé
+ *  par Revolut. Le prestataire est arrêté depuis le 27/12/2026 — Revolut, voir
+ *  `functions/paiement.js` — mais le libellé exact se décidera sur une vraie
+ *  pièce, avec le prestataire, pas ici.
  */
 function libellePaiement(method) {
   if (method === 'applePay') return 'Apple Pay';
