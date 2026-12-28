@@ -178,11 +178,24 @@ navigateur ; connecté, uniquement celles du compte.
 
 ## ⚠️ Les textes juridiques sont des squelettes
 
-Les mentions légales, la politique de confidentialité et les CGL contiennent des
-`[À COMPLÉTER : …]` — SIRET, forme juridique, régime de TVA, assureur, dépôt de
-garantie, médiateur, durées de conservation. L'interface les signale (pastille,
-badge, bandeau) pour qu'un document incomplet ne parte pas en ligne par
-inadvertance.
+Les mentions légales, la politique de confidentialité et les CGL contiennent
+encore des `[À COMPLÉTER : …]`. L'interface les signale (pastille, badge,
+bandeau) pour qu'un document incomplet ne parte pas en ligne par inadvertance.
+
+Ce qui manque, et d'où ça vient :
+
+| Manquant | Vient de |
+|---|---|
+| Forme juridique, capital, SIRET, RCS, directeur de la publication | le loueur, début janvier 2027 |
+| Adresse e-mail dédiée aux demandes RGPD | le loueur |
+| Assureur : nom, numéro de contrat, étendue | le loueur |
+| Médiateur de la consommation | le loueur |
+| Clause de rétractation (CGL, article 8) | un juriste |
+| Entité juridique Revolut | le contrat, à l'ouverture du compte marchand |
+| Date de mise à jour des deux documents | se pose quand les trous ci-dessus sont bouchés |
+
+L'hébergeur, les sous-traitants, les durées de conservation et les mesures de
+sécurité, eux, **sont écrits** : ils ne dépendaient de personne.
 
 Ces textes doivent être complétés **puis relus par un professionnel du droit**.
 Ce ne sont pas des conseils juridiques.

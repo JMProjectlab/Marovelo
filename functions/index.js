@@ -8,13 +8,15 @@
  * pouvaient coexister, un vidage de cache remettait le compteur à zéro, et la
  * réinitialisation de la démonstration renumérotait l'historique.
  *
- * Désormais le client ne numérote plus : il DEMANDE. Ces deux fonctions sont
- * le seul endroit où une facture naît.
+ * Désormais le client ne numérote plus : il DEMANDE. Ce dossier est le seul
+ * endroit où un encaissement et une facture naissent.
  *
+ *   creerPaiement({ reservationId })                  → l'encaissement
  *   emettreFacture({ reservationId, paymentMethod })  → la facture de location
  *   emettreAvoir({ reservationId })                   → l'avoir d'annulation
  *
- * Toutes deux :
+ * `emettreFacture` n'émet que si l'encaissement enregistré par le serveur
+ * couvre le montant dû. Les deux émissions :
  *   1. vérifient l'identité de l'appelant (propriétaire de la réservation, ou
  *      loueur listé dans `config/admins`) ;
  *   2. recalculent les lignes depuis la grille tarifaire du serveur, sans
@@ -46,9 +48,14 @@ const F = require('./facturation');
 const T = require('./tarifs');
 const { allouerNumero } = require('./numerotation');
 const { messageConfirmation } = require('./confirmation');
+const P = require('./paiement');
 
 initializeApp();
 const db = getFirestore();
+
+// Envoie chaque document déposé dans `mail/` — voir mailer.js pour le pourquoi
+// (remplace l'extension Trigger Email, que Firebase arrête le 31/03/2027).
+exports.envoyerMail = require('./mailer').envoyerMail;
 
 // Même région que Firestore : les données d'une activité française restent en
 // Europe, et un aller-retour de moins coûte moins cher.
@@ -79,6 +86,16 @@ setGlobalOptions({ region: 'europe-west1', maxInstances: 10 });
  *  dossier, c'est ELLE qui aura besoin du plafond pour de vrai, et il faudra
  *  en plus qu'elle ne réécrive pas son propre document déclencheur. */
 const PLAFOND = { maxInstances: 5 };
+
+/** Options des fonctions qui touchent à l'encaissement.
+ *
+ *  La clé Revolut n'est réclamée que si Revolut est choisi : la déclarer
+ *  toujours ferait échouer tout déploiement tant que le secret n'existe pas,
+ *  alors que la simulation n'en a pas besoin. `PAIEMENT_FOURNISSEUR` vient de
+ *  `functions/.env.<projet>`, lu au déploiement comme à l'exécution. */
+const AVEC_PAIEMENT = String(process.env.PAIEMENT_FOURNISSEUR || '').trim().toLowerCase() === 'revolut'
+  ? { ...PLAFOND, secrets: ['REVOLUT_API_KEY'] }
+  : PLAFOND;
 
 /* ---------- Garde-fous communs ---------- */
 
@@ -138,16 +155,10 @@ function documentFacture(opts) {
     relatedInvoiceNumber: opts.relatedInvoiceNumber || null,
     paymentMethodLabel: opts.paymentMethodLabel || null,
 
-    // POINTEUR vers l'encaissement, jamais un montant que l'app tiendrait pour
-    // vrai : c'est le prestataire de paiement qui fait foi pour l'argent. La
-    // valeur vient du `payload` de la réservation, donc du client — mais elle
-    // est FIGÉE ici, au moment de l'émission, sur un document que les règles
-    // rendent non modifiable. Lue depuis la réservation, elle resterait
-    // altérable par son propriétaire ; lue ici, non.
-    //
-    // Aujourd'hui c'est une référence simulée (`SIMU-…`). Le jour où SumUp
-    // encaisse vraiment, c'est sa référence de transaction qui prendra cette
-    // place, sans changer la forme du document.
+    // POINTEUR vers l'encaissement : c'est le prestataire de paiement qui fait
+    // foi pour l'argent. La valeur vient de `paiements/`, écrit par le serveur
+    // seul, et non du `payload` que le client remplit. Référence simulée
+    // (`SIMU-…`) aujourd'hui, identifiant de commande Revolut ensuite.
     paymentReference: opts.paymentReference || null,
     vatNote: T.MENTION_TVA,
     // Marque l'origine du document. Le client affiche un avertissement sur
@@ -174,9 +185,109 @@ function emailClient(payload) {
   return (payload.email || payload.customerEmail || '').trim();
 }
 
+/* ---------- Encaissement ---------- */
+
+/** Relit chez son fournisseur un encaissement qui n'est pas encore payé, et
+ *  enregistre ce qui a changé. Un encaissement « échoué » est relu aussi : un
+ *  client peut réessayer sur la même page de paiement, et un paiement abouti
+ *  ne doit pas être perdu de vue. */
+async function actualiserEncaissement(paiementRef) {
+  const snap = await paiementRef.get();
+  if (!snap.exists) return null;
+  const enc = snap.data();
+  if (enc.statut === P.STATUT.paye) return enc;
+  const relu = await P.lireEncaissement(enc);
+  if (relu.statut !== enc.statut) {
+    await paiementRef.update({
+      statut: relu.statut, montantPaye: relu.montantPaye, reluLe: Timestamp.now()
+    });
+  }
+  return relu;
+}
+
+/** Ce que le client reçoit d'un encaissement : de quoi régler, rien de plus. */
+function vuePaiement(enc) {
+  return {
+    fournisseur: enc.fournisseur,
+    statut: enc.statut,
+    checkoutUrl: enc.checkoutUrl || null,
+    reference: enc.commandeId,
+    plan: enc.plan,
+    montant: enc.montant,
+    total: enc.total
+  };
+}
+
+/**
+ * Crée l'encaissement dû à la réservation : la totalité, ou l'acompte.
+ *
+ * Seul le CHOIX vient du client. Le montant est calculé ici, depuis la grille
+ * du serveur. En simulation, l'encaissement revient déjà « payé ». Avec
+ * Revolut, il revient « en attente » avec un `checkoutUrl` : le client y paie,
+ * puis `emettreFacture` relit la commande.
+ *
+ * Idempotent : un second appel rend l'encaissement existant, sauf s'il a
+ * échoué — il est alors remplacé.
+ */
+exports.creerPaiement = onCall(AVEC_PAIEMENT, async request => {
+  const uid = uidAppelant(request);
+  const reservationId = identifiantReservation(request);
+  const paiementRef = db.collection('paiements').doc(reservationId);
+
+  try {
+    const reservation = lireReservation(
+      await db.collection('reservations').doc(reservationId).get()
+    );
+    if (reservation.uid !== uid) {
+      throw new HttpsError('permission-denied', "Cette réservation n'est pas la vôtre.");
+    }
+    if (reservation.status === 'cancelled') {
+      throw new HttpsError('failed-precondition', 'Cette réservation est annulée.');
+    }
+
+    let config;
+    try {
+      config = P.configPaiement();
+    } catch (e) {
+      console.error('[paiement]', e.message);
+      throw new HttpsError('failed-precondition', 'Le paiement en ligne est momentanément indisponible.');
+    }
+
+    const valable = e => P.recevable(e) && e.statut !== P.STATUT.echec;
+    const existant = await actualiserEncaissement(paiementRef);
+    if (valable(existant)) return vuePaiement(existant);
+
+    let total;
+    try {
+      total = F.total(F.lignesFacture(reservation));
+    } catch (e) {
+      throw new HttpsError('failed-precondition', e.message);
+    }
+    const plan = reservation.payload.paymentPlan === 'deposit' ? 'deposit' : 'full';
+    const enc = await P.creerEncaissement({
+      reference: reservationId,
+      montant: F.montantVerse({ paymentPlan: plan }, total),
+      description: `Mar'O Velo — ${plan === 'deposit' ? 'acompte de la ' : ''}réservation ${reservationId}`
+    }, { config });
+
+    const doc = { ...enc, reservationId, uid, plan, total, creeLe: Timestamp.now() };
+    return await db.runTransaction(async tx => {
+      // Deux appels simultanés : le premier enregistré gagne. La commande de
+      // l'autre reste impayée chez le fournisseur : son adresse n'est donnée à
+      // personne.
+      const snap = await tx.get(paiementRef);
+      if (snap.exists && valable(snap.data())) return vuePaiement(snap.data());
+      tx.set(paiementRef, doc);
+      return vuePaiement(doc);
+    });
+  } catch (e) {
+    throw enErreurLisible(e, "Le paiement n'a pas pu être préparé.");
+  }
+});
+
 /* ---------- Facture de location ---------- */
 
-exports.emettreFacture = onCall(PLAFOND, async request => {
+exports.emettreFacture = onCall(AVEC_PAIEMENT, async request => {
   const uid = uidAppelant(request);
   const reservationId = identifiantReservation(request);
   const methode = request.data && request.data.paymentMethod;
@@ -184,12 +295,17 @@ exports.emettreFacture = onCall(PLAFOND, async request => {
 
   const reservationRef = db.collection('reservations').doc(reservationId);
   const factureRef = db.collection('invoices').doc(reservationId);
+  const paiementRef = db.collection('paiements').doc(reservationId);
   // Un seul mail de confirmation par réservation : l'identifiant le garantit.
   // Le jour où l'acompte fera émettre deux pièces pour une même location, la
   // confirmation partira toujours une fois, au premier encaissement.
   const mailRef = db.collection('mail').doc(`${reservationId}-confirmation`);
 
   try {
+    // Relu AVANT la transaction : Firestore peut rejouer une transaction, un
+    // appel réseau n'a rien à y faire.
+    await actualiserEncaissement(paiementRef);
+
     return await db.runTransaction(async tx => {
       // --- Lectures d'abord : Firestore refuse une lecture après une écriture.
       const factureSnap = await tx.get(factureRef);
@@ -215,6 +331,21 @@ exports.emettreFacture = onCall(PLAFOND, async request => {
         throw new HttpsError('failed-precondition', e.message);
       }
 
+      // On ne facture que ce qui est encaissé. Le montant dû est recalculé ici,
+      // sur le plan que le serveur a encaissé : le `payload` appartient au
+      // client, qui pourrait sinon régler une journée et se faire facturer une
+      // semaine, ou régler un acompte et se dire quitte du tout.
+      const montantTotal = F.total(lines);
+      const paiementSnap = await tx.get(paiementRef);
+      const encaissement = paiementSnap.exists ? paiementSnap.data() : null;
+      const paye = P.recevable(encaissement) && encaissement.statut === P.STATUT.paye;
+      if (!paye) {
+        throw new HttpsError('failed-precondition', "Le paiement n'est pas encore réglé : facture non émise.");
+      }
+      if (!P.couvre(encaissement, F.montantVerse({ paymentPlan: encaissement.plan }, montantTotal))) {
+        throw new HttpsError('failed-precondition', 'Le montant encaissé ne couvre pas cette réservation : facture non émise.');
+      }
+
       const { number } = await allouerNumero(db, tx, 'invoice', maintenant);
 
       // --- Écritures.
@@ -229,12 +360,12 @@ exports.emettreFacture = onCall(PLAFOND, async request => {
         customerEmail: emailClient(reservation.payload),
         lines,
         relatedInvoiceNumber: null,
-        // Libellé repris tel quel du client. Le paiement est encore SIMULÉ
-        // (référence `SIMU-…`) : voir `facturation.libellePaiement`.
+        // Libellé repris tel quel du client : voir `facturation.libellePaiement`.
         paymentMethodLabel: F.libellePaiement(methode),
-        paymentReference: F.referencePaiement(reservation.payload)
+        paymentReference: encaissement.commandeId
       });
-      facture.amountPaid = F.montantVerse(reservation.payload, facture.total);
+      // Ce qui a été encaissé, pas ce que le client déclare avoir versé.
+      facture.amountPaid = Math.min(encaissement.montantPaye, facture.total);
       facture.balanceDue = F.total([{ unitPrice: facture.total - facture.amountPaid, quantity: 1 }]);
 
       // Le mail de confirmation (article L221-13), construit à partir de la

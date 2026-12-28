@@ -1,13 +1,12 @@
 # Émission serveur des factures — mode d'emploi
 
-Ce dossier contient les deux seules fonctions qui ont le droit de créer une
-facture ou un avoir chez Mar'O Velo.
+Ce dossier contient les seules fonctions qui ont le droit d'enregistrer un
+encaissement et de créer une facture ou un avoir chez Mar'O Velo.
 
-> **Rien n'est déployé.** Le code est écrit, les règles sont écrites, les tests
-> passent. Le déploiement demande le plan **Blaze** et une carte bancaire : il
-> appartient à Jimmy, pas à l'outil. Tant qu'il n'est pas fait, les deux
-> applications continuent de fonctionner — elles retombent sur une
-> numérotation locale explicitement marquée `DEMO-`.
+> **Déployé depuis le 27/12/2026**, plan Blaze actif. Le mail de confirmation
+> part aussi, par une Cloud Function maison (`envoyerMail`, voir plus bas) —
+> tant que `SMTP_USER`/`SMTP_PASS` ne sont pas posés, les factures s'émettent
+> quand même, seul l'envoi échoue (consigné sur la réservation).
 
 ---
 
@@ -30,10 +29,11 @@ chez le client.
 
 | Fonction | Appel | Ce qu'elle garantit |
 |---|---|---|
-| `emettreFacture` | `{ reservationId, paymentMethod }` | numéro `FA-AAAA-NNNN` alloué dans une transaction Firestore, lignes recalculées depuis la grille du serveur |
+| `creerPaiement` | `{ reservationId }` | montant dû (totalité ou acompte de 30 %) calculé depuis la grille du serveur, encaissement créé chez le fournisseur et enregistré dans `paiements/` |
+| `emettreFacture` | `{ reservationId, paymentMethod }` | émise seulement si l'encaissement est payé et couvre le montant dû ; numéro `FA-AAAA-NNNN` alloué dans une transaction Firestore, lignes recalculées depuis la grille du serveur |
 | `emettreAvoir` | `{ reservationId }` | numéro `AV-AAAA-NNNN`, montant déduit de la facture déjà émise et de l'horloge du serveur |
 
-Les deux :
+Les deux émissions :
 
 1. **vérifient l'appelant** — propriétaire de la réservation, ou loueur listé
    dans `config/admins` ;
@@ -53,6 +53,7 @@ taux, aucune ligne de TVA, aucun total hors taxes nulle part.
 ## Le modèle de données ajouté
 
 ```
+paiements/{reservationId}       l'encaissement — serveur seul
 invoices/{reservationId}        la facture de location
 invoices/{reservationId}-AV     l'avoir d'annulation
 counters/FA-2026                { prefix: "FA", year: 2026, dernier: 12 }
@@ -61,8 +62,9 @@ mail/{reservationId}-confirmation  le mail de confirmation — voir plus bas
 ```
 
 La facture porte aussi `paymentReference` : un **pointeur** vers l'encaissement
-chez le prestataire de paiement, figé à l'émission. Jamais un montant —
-l'application n'enregistre pas les règlements. Voir « l'export du livre des
+chez le prestataire de paiement, repris de `paiements/` et figé à l'émission.
+`amountPaid` et `balanceDue` viennent du même document : ce qui a été encaissé,
+pas ce que le navigateur déclare. Voir « l'export du livre des
 recettes » plus bas.
 
 `counters` est **fermé en lecture comme en écriture** à tout client, loueur
@@ -128,7 +130,7 @@ cd functions && npm install
 ```bash
 cd functions
 npm run lint     # node --check sur chaque fichier
-npm test         # 28 tests : numérotation, lignes, paliers d'annulation, référence d'encaissement
+npm test         # numérotation, lignes, paliers d'annulation, encaissement à blanc, mail
 ```
 
 Avec l'émulateur, pour voir une facture naître sans toucher à la production :
@@ -179,10 +181,75 @@ la numérotation `DEMO-`.
 | « La formule de location n'est pas reconnue » | la réservation porte une formule absente de `functions/tarifs.js` — c'est volontaire : on refuse d'émettre plutôt que de facturer au hasard |
 | Numéro encore préfixé `DEMO-` | l'appel a échoué et le client est retombé en local. Le détail est dans la console du navigateur. |
 
+## L'encaissement à la réservation
+
+Le client choisit : la **totalité**, ou un **acompte de 30 %** avec le solde au
+retrait. Le choix vient de lui, le montant jamais.
+
+1. Le site enregistre la réservation : les vélos sont tenus.
+2. `creerPaiement` calcule le montant dû et crée l'encaissement. En simulation
+   il revient « payé » ; avec Revolut, « en attente » avec un `checkoutUrl`.
+3. `emettreFacture` relit l'encaissement s'il n'est pas encore payé, vérifie
+   qu'il **couvre le montant dû recalculé**, puis émet.
+
+Sans la vérification du point 3, un client pourrait régler une demi-journée,
+changer de formule dans son `payload`, et se faire facturer une semaine.
+
+### ⚠️ L'ordre de mise en ligne
+
+**Règles, puis fonctions, puis site, dans la foulée.**
+
+- Le site sans `creerPaiement` : toute réservation d'un client connecté est
+  refusée. C'est voulu — il n'y a pas de repli simulé, parce qu'un serveur muet
+  ne se distingue pas d'un prestataire en panne.
+- Les fonctions sans le nouveau site : l'ancien site n'appelle pas
+  `creerPaiement`, donc `emettreFacture` refuse. Le client reçoit un document
+  `DEMO-` et pas de mail.
+
+### Brancher Revolut
+
+Tout ce qui dépend de Revolut est dans `functions/paiement.js`.
+
+⚠️ **À relire contre la documentation avant le premier encaissement.**
+`developer.revolut.com` n'était pas joignable quand ce code a été écrit, et il
+n'y a pas de compte. Adresses, version d'API, champs et états ne sont pas
+vérifiés. Les tests vérifient notre contrat, pas celui de Revolut.
+
+```bash
+# La clé, dans Secret Manager.
+firebase functions:secrets:set REVOLUT_API_KEY
+
+# Le reste n'est pas secret : functions/.env.kervelobriere
+PAIEMENT_FOURNISSEUR=revolut
+REVOLUT_ENVIRONNEMENT=sandbox      # puis production
+```
+
+Puis redéployer les fonctions. Sans `PAIEMENT_FOURNISSEUR`, le paiement est
+**simulé**, et aucun secret n'est réclamé au déploiement. Dès qu'il est posé, un
+nom mal tapé, un environnement ou une clé manquants font **refuser** le
+paiement. Il n'est jamais simulé en silence.
+
+⚠️ `sandbox` sur le projet de production émettrait de vrais numéros de facture
+pour de l'argent fictif. Essayer sur un autre projet Firebase.
+
+### Ce qui reste à écrire avant d'encaisser
+
+- **L'aller-retour vers la page de paiement.** Le site ne sait pas encore
+  envoyer le client sur `checkoutUrl` ni reprendre la réservation au retour. Un
+  encaissement « en attente » lui fait renoncer : les vélos sont rendus.
+- **Un webhook.** Un client qui paie puis ferme l'onglet n'a ni facture ni mail
+  tant que personne ne rappelle `emettreFacture`.
+- **L'expiration des réservations impayées**, qui tiennent les vélos.
+- **Le remboursement réel.** L'avoir est émis, l'argent n'est pas rendu.
+- **Le règlement du solde** au retrait, et ce qu'il devient sur la facture.
+- **Le visiteur sans compte** : son paiement reste simulé dans son navigateur.
+
 ## Le mail de confirmation
 
-**Écrit et testé, pas actif.** Il partira le jour où l'extension d'envoi sera
-installée — ce qui demande le plan Blaze et un serveur SMTP.
+**Écrit, testé, et envoyé depuis le 27/12/2026.** `envoyerMail`
+(`functions/mailer.js`) est un déclencheur Firestore sur `mail/{mailId}` qui
+expédie chaque document par SMTP Gmail — voir plus bas pourquoi ce n'est pas
+l'extension Firebase.
 
 ### Pourquoi
 
@@ -202,11 +269,13 @@ mail/{reservationId}-confirmation
   { to, message: { subject, text, html }, reservationId, creeLe }
 ```
 
-C'est le format de l'extension Firebase **Trigger Email**
-(`firestore-send-email`), qui expédie chaque document créé dans cette
-collection. Ce dépôt ne contient **aucun code d'envoi** et **aucune clé** :
-les identifiants SMTP sont saisis à l'installation de l'extension et rangés par
-Firebase dans le Secret Manager.
+C'est le format qu'utilisait l'extension Firebase **Trigger Email**
+(`firestore-send-email`) — un choix abandonné : Firebase arrête tout le
+système d'extensions le **31 mars 2027**, plus moyen d'en installer ni d'en
+modifier après cette date. `envoyerMail` (`functions/mailer.js`) lit la même
+collection, dans le même format, mais c'est une Cloud Function de ce dépôt,
+pas une extension tierce. Aucune clé SMTP n'est dans le dépôt : `SMTP_USER` et
+`SMTP_PASS` sont deux secrets Firebase (Secret Manager), posés à la main.
 
 Trois propriétés, testées contre l'émulateur (`npm run test:integration` à la
 racine) :
@@ -235,23 +304,33 @@ n'importe qui enverrait n'importe quoi, au nom du loueur, et le domaine finirait
 sur liste noire. Les règles la ferment en lecture et en écriture, loueur
 compris. C'est testé.
 
-### Pour l'activer, en janvier
+### Poser les secrets SMTP
 
-Dans cet ordre :
+Un compte Gmail de l'activité existe déjà : `marovelo.location@gmail.com`. Il
+lui faut un **mot de passe d'application**, pas son mot de passe habituel :
+
+1. Activer la validation en deux étapes sur ce compte, si ce n'est pas déjà
+   fait (myaccount.google.com/security).
+2. Générer un mot de passe d'application sur
+   myaccount.google.com/apppasswords.
+3. Poser les deux secrets — **Jimmy les saisit lui-même**, ils ne doivent
+   jamais transiter par un agent ni apparaître dans un commit :
+   ```bash
+   firebase functions:secrets:set SMTP_USER
+   # marovelo.location@gmail.com
+   firebase functions:secrets:set SMTP_PASS
+   # le mot de passe d'application généré à l'étape 2
+   ```
+4. Redéployer : `firebase deploy --only functions` (un secret posé après coup
+   n'atteint pas une fonction déjà déployée).
+
+### Ce qui reste à trancher avant d'ouvrir au public
 
 1. **Le SIRET** dans `functions/vendeur.js`. Tant qu'il est à `null`, le mail
    l'omet. Un champ contenant « [À COMPLÉTER » fait au contraire **refuser** le
    message : il ne partira jamais avec un trou au milieu.
 2. **La clause de rétractation tranchée** (CGL, article 8, encore à compléter).
    Le mail n'en dit rien aujourd'hui, volontairement — voir plus bas.
-3. Plan Blaze actif, fonctions et règles déployées (voir plus haut).
-4. L'extension :
-   ```bash
-   firebase ext:install firebase/firestore-send-email
-   ```
-   Collection : `mail`. URI de connexion SMTP : celle du fournisseur choisi.
-   Adresse d'expédition par défaut : une adresse de l'activité.
-5. Une réservation de test, avec sa propre adresse, avant d'ouvrir au public.
 
 ### Ce qui n'est pas tranché, et que le mail ne tranche pas
 
@@ -296,9 +375,11 @@ Trois limites, qui sont des interdits de conception :
 1. **Ce n'est pas un logiciel de caisse.** L'application n'enregistre pas les
    règlements. Le prestataire de paiement le fait et fait foi pour l'argent.
    La pièce porte une **référence** de transaction, jamais un montant que l'app
-   tiendrait pour vrai — c'est pour cela que `paymentReference` est un pointeur
-   borné à 64 caractères imprimables, et que `functions/facturation.js` ne
-   reprend aucun montant du client. Voir la réserve juridique ci-dessous.
+   tiendrait pour vrai — c'est pour cela que `functions/facturation.js` ne
+   reprend aucun montant du client.
+   ⚠️ `paiements/` garde désormais une **copie** du montant relu chez le
+   prestataire, pour contrôler la facture. À soumettre au comptable avant le
+   premier encaissement réel. Voir la réserve juridique ci-dessous.
 2. **Ce n'est pas un canal de transmission.** L'e-reporting des ventes aux
    particuliers passe par une plateforme agréée. Un backend maison ne peut pas
    en être une. L'export alimente l'outil du comptable ; il ne transmet rien à
@@ -357,14 +438,13 @@ c'est aussi le plus sûr.
 
 ### Pourquoi la référence d'encaissement est figée sur la facture
 
-Elle vient du `payload` de la réservation, donc du client. Le serveur la recopie
-sur la facture **au moment de l'émission**, sur un document que les règles
-rendent non modifiable.
+Elle vient de `paiements/`, que seul le serveur écrit. Elle est recopiée sur la
+facture **au moment de l'émission**, sur un document que les règles rendent non
+modifiable.
 
-Lue depuis la réservation au moment de l'export, elle resterait altérable par son
-propriétaire — les règles laissent le client écrire son propre `payload`. Lue sur
-la facture, non. Pour une pièce qui part chez un comptable, la différence n'est
-pas théorique.
+Lue dans le `payload` de la réservation au moment de l'export, elle resterait
+altérable par son propriétaire. Lue sur la facture, non. Pour une pièce qui part
+chez un comptable, la différence n'est pas théorique.
 
 ### Colonnes
 
@@ -432,8 +512,9 @@ aujourd'hui, pas seulement sur l'export.
 
 Ce qui relève de la conception, et qui est tenu ici :
 
-- aucun montant d'encaissement n'est enregistré comme vrai ; seule une
-  **référence** vers le prestataire l'est ;
+- le prestataire fait foi pour l'argent. Le montant copié dans `paiements/` ne
+  sert qu'à contrôler la facture avant de l'émettre ; la pièce porte une
+  **référence** vers le prestataire ;
 - les montants des pièces sont **recalculés** depuis la grille tarifaire, ils ne
   viennent pas d'un règlement constaté ;
 - rien n'est transmis à l'administration, et rien ne doit l'être : l'e-reporting

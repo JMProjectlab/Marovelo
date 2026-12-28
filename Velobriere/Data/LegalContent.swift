@@ -98,7 +98,7 @@ enum LegalContent {
                 • les remarques que vous saisissez librement.
 
                 Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité, comme l'indiquent les conditions générales de location. L'application ne la demande pas et ne l'enregistre pas.
-                [À COMPLÉTER : à confirmer par Mar'O Velo — nécessité de cette photo, appareil et lieu où elle est conservée, personnes qui y ont accès.]
+                [À COMPLÉTER : à confirmer par Mar'O Velo — nécessité de cette photo, lieu et durée de conservation, personnes qui y ont accès. Durée proposée : jusqu'à la libération de la caution, sauf dommage, vol ou litige.]
 
                 Aucune donnée de carte bancaire n'est enregistrée ni transmise par l'application : le paiement y est encore simulé.
 
@@ -140,10 +140,10 @@ enum LegalContent {
                 id: "conservation",
                 heading: "Durée de conservation",
                 body: """
-                [À COMPLÉTER : durées proposées, à valider par Mar'O Velo —
-                • compte et réservations : 3 ans après la dernière location ;
-                • factures et avoirs : 10 ans, durée légale des pièces comptables (article L123-22 du Code de commerce) ;
-                • photo de la pièce d'identité : supprimée au retour du vélo, une fois la caution libérée ; en cas de dommage, de vol ou de litige, à son règlement.]
+                • Coordonnées et réservations : trois ans à compter de la dernière location.
+                • Factures et avoirs : dix ans à compter de la clôture de l'exercice comptable, comme l'impose l'article L123-22 du Code de commerce.
+
+                Les données gardées sur votre appareil s'effacent quand vous désinstallez l'application.
                 """
             ),
             .init(
@@ -202,7 +202,7 @@ enum LegalContent {
                 id: "tarifs",
                 heading: "3. Tarifs",
                 body: """
-                • Demi-journée (9h – 13h) : 19 €
+                • Demi-journée (9h – 13h) : 19 €, sur demande par téléphone
                 • Journée (9h – 19h) : 29 €
                 • Week-end (du vendredi 19h au dimanche 19h) : 59 €
                 • Semaine (7 jours consécutifs) : 139 €

@@ -250,15 +250,10 @@ RCS : [À COMPLÉTER : ville et numéro d'immatriculation]
 TVA : non applicable, article 293 B du CGI (franchise en base)
 Adresse e-mail : marovelo.location@gmail.com
 Directeur de la publication : [À COMPLÉTER : nom et prénom]` },
-      { heading: 'Hébergement des données', body:
-`Le site marovelo.fr est hébergé par GitHub Pages :
-GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis
-Téléphone : [À COMPLÉTER : numéro de l'hébergeur, à relever sur une page officielle de GitHub]
+      { heading: 'Hébergement', body:
+`Les pages, les images et le code du site sont publiés par GitHub Pages — GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis. GitHub sert le site ; aucune réservation, aucun compte, aucune facture n'y sont stockés.
 
-Les comptes, les réservations et les factures sont hébergés par Firebase, un service de Google :
-Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irlande
-
-Le détail figure dans la politique de confidentialité.` },
+Les comptes, les réservations et les factures sont hébergés par Google Ireland Limited — Gordon House, Barrow Street, Dublin 4, Irlande — sur l'infrastructure Firebase et Google Cloud. Les traitements serveur s'exécutent en région \`europe-west1\` (Belgique) et la base de données est située dans l'Union européenne.` },
       { heading: 'Propriété intellectuelle', body:
 `La marque Mar'O Velo, son logo, sa charte graphique ainsi que les contenus de l'application sont protégés. Toute reproduction, même partielle, sans autorisation écrite préalable est interdite.
 
@@ -290,12 +285,8 @@ Compte tenu de la taille de l'activité, aucun délégué à la protection des d
 
 Si vous créez un compte, elle enregistre aussi votre prénom, votre nom, votre téléphone et votre adresse e-mail. Avec la connexion Google, votre nom et votre adresse e-mail viennent de votre compte Google.
 
-Une facture porte votre nom, votre adresse e-mail et le détail de la location.
-
 Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité, comme l'indiquent les conditions générales de location. Le site ne la demande pas et ne l'enregistre pas.
-[À COMPLÉTER : à confirmer par Mar'O Velo — nécessité de cette photo, appareil et lieu où elle est conservée, personnes qui y ont accès.]
-
-Aucune donnée de carte bancaire n'est enregistrée ni transmise par le site : le paiement en ligne y est encore simulé.
+[À COMPLÉTER : à confirmer par Mar'O Velo — nécessité de cette photo, lieu et durée de conservation, personnes qui y ont accès. Durée proposée : jusqu'à la libération de la caution, sauf dommage, vol ou litige.]
 
 L'application ne collecte aucune donnée de localisation, n'utilise aucun traceur publicitaire et ne réalise aucune mesure d'audience.` },
       { heading: 'Finalité et base légale', body:
@@ -303,29 +294,36 @@ L'application ne collecte aucune donnée de localisation, n'utilise aucun traceu
 
 La base légale est l'exécution de mesures précontractuelles et du contrat de location, au sens de l'article 6.1.b du RGPD.` },
       { heading: 'Où sont stockées vos données', body:
-`Si vous êtes connecté à un compte, vos réservations et vos factures sont enregistrées sur Firebase, un service de Google. La base de données et les traitements du serveur sont situés en Europe. La gestion des comptes et de la connexion peut être traitée aux États-Unis.
+`Si vous êtes connecté à un compte, vos réservations, votre compte et vos factures sont enregistrés chez Google Ireland Limited — Gordon House, Barrow Street, Dublin 4, Irlande — dans la base Firestore du projet Firebase de Mar'O Velo. Les traitements serveur, qui numérotent et émettent les factures puis expédient les confirmations, s'exécutent en région \`europe-west1\` (Belgique).
 
 Si vous n'êtes pas connecté, votre réservation reste dans votre navigateur et n'est transmise à aucun serveur.
 
-Dans les deux cas, votre navigateur garde une copie de vos réservations et votre choix de thème clair ou sombre. Vider les données du site les efface. Sur un ordinateur partagé, pensez à le faire.` },
-      { heading: 'Destinataires', body:
+La gestion des comptes et de la connexion, assurée par Google, peut être traitée aux États-Unis.
+
+Le site lui-même est servi par GitHub Pages. GitHub ne reçoit aucune réservation, mais il reçoit votre adresse IP et les pages consultées.
+
+Votre navigateur garde en plus une copie locale de vos réservations, pour vous les afficher. Vider les données du site efface cette copie ; celle qui est enregistrée chez l'hébergeur subsiste, et s'efface sur demande.` },
+      { heading: 'Destinataires et sous-traitants', body:
 `Vos données sont destinées aux seules personnes habilitées de Mar'O Velo chargées de la gestion des locations. Elles ne sont ni vendues, ni cédées, ni transmises à des tiers à des fins commerciales.
 
-Des prestataires interviennent pour faire fonctionner le service :
-• Google (Firebase), pour les comptes, les réservations et les factures ;
-• Google (Gmail), pour l'envoi du mail de confirmation et les échanges par e-mail ;
-• GitHub, pour l'hébergement du site ;
-• Cloudflare (cdnjs), jsDelivr et Google, qui fournissent des composants techniques chargés par les pages du site ;
-• Revolut, pour le paiement et la caution. Le paiement en ligne n'est pas encore actif.
+Les prestataires suivants interviennent :
 
-GitHub, Cloudflare, jsDelivr et Google reçoivent votre adresse IP dès que votre navigateur charge le site, comme tout serveur web. Certains de ces prestataires sont établis aux États-Unis, où ces données peuvent être traitées.
+• Google Ireland Limited (Firebase, Google Cloud) — héberge la base de données, exécute les traitements serveur et achemine les mails de confirmation depuis la messagerie de l'activité (Gmail).
+• GitHub, Inc. (GitHub Pages) — publie le site. Reçoit les requêtes de consultation des pages, dont votre adresse IP, mais aucune donnée de réservation.
+• Cloudflare (cdnjs), jsDelivr et Google — fournissent des composants techniques chargés par les pages du site. Reçoivent votre adresse IP, aucune donnée de réservation.
+• Revolut — encaissera le paiement et portera l'empreinte bancaire de la caution. Le paiement en ligne n'est pas encore actif : il est simulé, et aucune donnée de carte n'est transmise. Une fois actif, les coordonnées de votre carte seront saisies chez lui et ne transiteront pas par Mar'O Velo.
+  [À COMPLÉTER : entité juridique et adresse de Revolut retenues, à relever sur le contrat à l'ouverture du compte marchand.]
 
-[À COMPLÉTER : logiciel de gestion ou de comptabilité, une fois choisi par Mar'O Velo.]` },
+GitHub, Cloudflare et Google sont des groupes américains : ces données techniques peuvent être traitées aux États-Unis.
+
+Il n'y a pas d'outil d'e-mailing tiers, pas de logiciel de gestion externe, pas de mesure d'audience.` },
       { heading: 'Durée de conservation', body:
-`[À COMPLÉTER : durées proposées, à valider par Mar'O Velo —
-• compte et réservations : 3 ans après la dernière location ;
-• factures et avoirs : 10 ans, durée légale des pièces comptables (article L123-22 du Code de commerce) ;
-• photo de la pièce d'identité : supprimée au retour du vélo, une fois la caution libérée ; en cas de dommage, de vol ou de litige, à son règlement.]` },
+`• Compte client et coordonnées : trois ans à compter de la dernière location, durée recommandée par la CNIL pour la gestion de la relation client.
+• Réservations : trois ans à compter de la fin de la location, puis effacement.
+• Factures et avoirs : dix ans à compter de la clôture de l'exercice comptable. Cette durée est imposée par l'article L123-22 du Code de commerce et ne peut pas être raccourcie, même sur demande d'effacement.
+• Mails de confirmation déposés pour envoi : un an, le temps de prouver qu'un envoi a bien eu lieu.
+
+Passé ces durées, les données sont effacées. Une demande d'effacement reçue avant l'échéance est exécutée pour tout ce qui n'est pas une pièce comptable.` },
       { heading: 'Vos droits', body:
 `Vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation et d'opposition, ainsi que d'un droit à la portabilité de vos données.
 
@@ -333,11 +331,12 @@ Pour les exercer, écrivez à [À COMPLÉTER : adresse e-mail dédiée] ou à l'
 
 Si vous estimez que vos droits ne sont pas respectés, vous pouvez introduire une réclamation auprès de la CNIL (www.cnil.fr).` },
       { heading: 'Sécurité', body:
-`• Les échanges entre votre navigateur et le site sont chiffrés (HTTPS).
-• Votre mot de passe est géré par Firebase. Mar'O Velo ne le reçoit pas et ne peut pas le lire.
-• Une fois connecté, vous n'accédez qu'à vos propres réservations et factures. Mar'O Velo accède à l'ensemble pour gérer les locations.
-• L'accès de Mar'O Velo est réservé à des comptes désignés.
-• Les factures sont émises par le serveur et ne peuvent pas être modifiées depuis un navigateur.` }
+`• Chiffrement : les échanges entre votre navigateur et les serveurs passent en HTTPS. Les données sont chiffrées au repos par l'hébergeur.
+• Contrôle d'accès : chaque réservation est rattachée à un compte, et des règles serveur limitent ce que chacun peut lire ou écrire. Un client ne voit que ses propres réservations. Seul le loueur voit le planning complet, à partir d'une liste d'adresses tenue côté serveur.
+• Pièces comptables : les factures et les compteurs de numérotation sont écrits par le serveur seul. Aucun navigateur ne peut les créer ni les modifier.
+• Mails : la file d'envoi n'est accessible à aucun client, afin que l'adresse de Mar'O Velo ne puisse pas servir de relais.
+• Paiement : Mar'O Velo ne conserve aucun numéro de carte bancaire.
+• Identifiants : les mots de passe et les clés d'accès aux services ne figurent dans aucun code publié.` }
     ]
   },
   {

@@ -14,6 +14,14 @@ struct PricingOption: Identifiable, Hashable {
     /// la semaine pour sept.
     let billedDays: Int
     let price: Double
+    /// La formule existe toujours, mais elle ne se réserve plus dans l'app : le
+    /// client appelle (demande du loueur, 27/12/2026). Elle reste dans le
+    /// catalogue parce que `CancellationPolicy` y retrouve l'heure de départ des
+    /// réservations déjà prises. Miroir de `surDemande` (web/js/data.js).
+    ///
+    /// `var` et non `let` : un `let` déjà initialisé sort de l'initialiseur
+    /// membre à membre, et `BikeCatalog` ne pourrait plus le passer.
+    var onRequest: Bool = false
 
     var displayPrice: String {
         price.formatted(.currency(code: "EUR"))

@@ -544,7 +544,16 @@ VB.viewConfirmation = (reservation, invoice) => `
 
 /* ---------- Mes réservations ---------- */
 
+/** Enregistrée, mais aucun encaissement constaté : l'onglet a pu être fermé
+    pendant le paiement. À ne jamais afficher comme payée. */
+VB.isUnpaid = r => r.paymentStatus === 'pending';
+
+VB.badgeLabel = r => (r.status === 'cancelled' ? 'Annulée'
+  : VB.isUnpaid(r) ? 'En attente de paiement'
+    : VB.balanceDue(r) > 0 ? 'Acompte versé' : 'Payée');
+
 VB.statusLabel = r => {
+  if (VB.isUnpaid(r)) return r.status === 'cancelled' ? 'Annulée · non payée' : 'En attente de paiement';
   if (r.status === 'confirmed') return VB.balanceDue(r) > 0 ? 'Confirmée · acompte versé' : 'Confirmée · payée';
   if (r.status === 'cancelled') {
     return r.cancellationFee > 0
@@ -600,7 +609,7 @@ VB.viewReservations = () => {
             <span class="reservation-dates">${VB.formatShort(r.start)} → ${VB.formatShort(r.end)} · ${r.quantity} vélo${r.quantity > 1 ? 's' : ''}${VB.showSizeOf(r) ? ` · taille ${VB.esc(r.variantLabel)}` : ''}</span>
             <span class="reservation-amount">${VB.esc(r.pricingLabel)} · ${VB.formatEUR(r.totalPrice)}</span>
           </button>
-          <span class="status-badge ${r.status}">${r.status === 'cancelled' ? 'Annulée' : 'Payée'}</span>
+          <span class="status-badge ${r.status}">${VB.badgeLabel(r)}</span>
           ${r.status === 'cancelled'
             ? `<button class="btn btn-secondary" data-remove="${r.id}">Retirer</button>`
             : `<button class="btn btn-danger" data-cancel="${r.id}">Annuler</button>`}
@@ -619,7 +628,7 @@ VB.viewReservationDetail = id => {
     <button class="back-link" data-action="go-reservations">‹ Mes réservations</button>
     <div class="page-head">
       <h1>Réservation</h1>
-      <p><span class="status-badge ${r.status}">${r.status === 'cancelled' ? 'Annulée' : VB.balanceDue(r) > 0 ? 'Acompte versé' : 'Payée'}</span></p>
+      <p><span class="status-badge ${r.status}">${VB.badgeLabel(r)}</span></p>
     </div>
 
     <div class="split">
@@ -743,7 +752,7 @@ VB.viewLoueur = () => {
                     <span class="reservation-dates">${VB.formatShort(r.start)} → ${VB.formatShort(r.end)} · ${r.quantity} vélo${r.quantity > 1 ? 's' : ''}${VB.showSizeOf(r) ? ` · taille ${VB.esc(r.variantLabel)}` : ''}${r.includesDelivery ? ' · livraison' : ''}</span>
                     <span class="reservation-amount">${VB.esc(r.pricingLabel || '')} · ${VB.formatEUR(r.totalPrice)}${r.invoiceNumber ? ' · ' + VB.esc(r.invoiceNumber) : ''}</span>
                   </button>
-                  <span class="status-badge ${r.status}">${r.status === 'cancelled' ? 'Annulée' : 'Payée'}</span>
+                  <span class="status-badge ${r.status}">${VB.badgeLabel(r)}</span>
                 </div>`).join('')}
             </div>`}
       </div>

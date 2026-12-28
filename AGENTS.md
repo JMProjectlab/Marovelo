@@ -24,6 +24,7 @@ ranger quoi** et **ce qu'il ne faut pas casser**.
 | Le dialogue avec Firestore | `web/js/remote.js` |
 | La 3D du vélo | `web/js/scene3d.js`, modèles dans `web/assets/*.glb` |
 | Ce que le serveur émet (factures, mails, numéros) | `functions/` |
+| L'encaissement, le prestataire de paiement | `functions/paiement.js`, et lui seul |
 | Qui a le droit d'écrire quoi | `firestore.rules` |
 
 ---
@@ -37,6 +38,13 @@ recalcule chaque ligne depuis `functions/tarifs.js`, et n'accepte du navigateur
 que ce que les règles Firestore figent déjà : la variante, les dates, la
 quantité, les ressources. Si le serveur reprenait le `pricePerUnit` qu'on lui
 tend, n'importe qui se ferait établir une facture de 0 €.
+
+Une facture n'est émise que si l'encaissement enregistré par le serveur dans
+`paiements/` couvre le montant dû. Le client choisit totalité ou acompte ; il ne
+dit jamais combien il a payé.
+
+Un réglage de paiement incomplet **refuse** le paiement. Il ne retombe jamais
+sur la simulation.
 
 Même chose pour un identifiant d'accessoire : un article inconnu du serveur ne
 devient pas une ligne.
@@ -186,8 +194,9 @@ compte.** Sans lui, la transaction refuse toute réservation. Trois ont été cr
 ## Ce qui reste ouvert
 
 - **L'app iOS est en retard** sur le web : elle ne connaît ni les accessoires,
-  ni la 3D, ni la facturation serveur, et propose encore la demi-journée, que le
-  site ne vend plus qu'au téléphone. Elle n'est pas publiée.
+  ni la 3D, ni la facturation serveur. Elle n'est pas publiée. La demi-journée,
+  elle, n'y est plus réservable : comme sur le site, elle s'affiche « sur
+  demande » et renvoie au téléphone.
 - **Le modèle 3D n'est pas le vrai vélo.** Aucun modèle du Crossover E n'existe :
   celui du site est assemblé à partir de deux vélos du commerce, repeint, et
   débarrassé de sa barre supérieure et de ses garde-boue par découpe dans les

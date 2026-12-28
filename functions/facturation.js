@@ -15,34 +15,16 @@ const T = require('./tarifs');
 
 /** Libellé du moyen de paiement, repris à l'identique du client.
  *
- *  ⚠️ NE PAS FAIRE ÉVOLUER ICI. La facture affiche aujourd'hui « Réglé par
- *  Carte bancaire » pour un paiement SIMULÉ (référence `SIMU-…`). Le moyen de
- *  paiement réel n'est pas arrêté — SumUp Tap to Pay est retenu, mais le
- *  découpage acompte / solde ne l'est pas. Ce libellé se décidera avec le
- *  prestataire, pas ici.
+ *  ⚠️ NE PAS FAIRE ÉVOLUER ICI. La facture affiche « Réglé par Carte
+ *  bancaire », que l'encaissement soit simulé (référence `SIMU-…`) ou passé
+ *  par Revolut. Le prestataire est arrêté depuis le 27/12/2026 — Revolut, voir
+ *  `functions/paiement.js` — mais le libellé exact se décidera sur une vraie
+ *  pièce, avec le prestataire, pas ici.
  */
 function libellePaiement(method) {
   if (method === 'applePay') return 'Apple Pay';
   if (method === 'card') return 'Carte bancaire';
   return null;
-}
-
-/** Référence de l'encaissement portée par la réservation.
- *
- *  C'est un POINTEUR, pas un montant. L'application n'enregistre pas les
- *  règlements : le prestataire de paiement le fait et fait foi pour l'argent.
- *  Ce champ ne sert qu'à retrouver l'encaissement chez lui.
- *
- *  Borné à 64 caractères imprimables : la valeur vient du client, elle finit
- *  sur une pièce comptable, elle ne doit pas pouvoir y faire passer n'importe
- *  quoi.
- */
-function referencePaiement(payload) {
-  const brut = payload && payload.paymentReference;
-  if (typeof brut !== 'string') return null;
-  const propre = brut.trim();
-  if (!propre || propre.length > 64) return null;
-  return /^[\x20-\x7E]+$/.test(propre) ? propre : null;
 }
 
 /** Lignes d'une facture de location.
@@ -136,8 +118,8 @@ function lignesAvoir(refund, fee, solde = 0) {
 }
 
 /** Part réglée à la réservation : la totalité, ou un acompte de 30 %. Le
-    montant est recalculé ici ; seul le CHOIX vient du client. Le paiement est
-    encore simulé : avec Revolut, c'est lui qui fera foi. */
+    montant est recalculé ici ; seul le CHOIX vient du client. Ce qui a
+    réellement été encaissé se lit dans `paiements/`. */
 const PART_ACOMPTE = 0.3;
 function montantVerse(payload, montant) {
   return payload && payload.paymentPlan === 'deposit'
@@ -208,6 +190,6 @@ function fraisEtRemboursement(montantFacture, depart, maintenant, verse = montan
 }
 
 module.exports = {
-  libellePaiement, referencePaiement, lignesFacture, lignesAvoir, total,
+  libellePaiement, lignesFacture, lignesAvoir, total,
   palierAnnulation, fraisEtRemboursement, instantParis, instantDepart, montantVerse
 };
