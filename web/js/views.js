@@ -311,7 +311,7 @@ VB.viewBooking = draft => {
     <button class="back-link" data-action="open-bike">‹ Retour au vélo</button>
     <div class="page-head">
       <h1>Réserver</h1>
-      <p class="lede">${VB.esc(bike.name)} — choisissez vos dates, votre formule, puis réglez en ligne.</p>
+      <p class="lede">${VB.esc(bike.name)} — choisissez vos dates, votre formule, puis ${VB.peutPayer() ? 'réglez en ligne' : 'appelez-nous pour réserver'}.</p>
     </div>
 
     <div id="formAlert" class="form-alert" role="alert"></div>
@@ -437,7 +437,7 @@ VB.viewBooking = draft => {
             <button class="btn-link" data-legal="cgl">Lire les conditions générales de location</button>
           </p>
           <button class="btn btn-primary btn-block" style="margin-top:18px;" data-action="go-checkout">
-            Continuer vers le paiement
+            ${VB.peutPayer() ? 'Continuer vers le paiement' : 'Voir le récapitulatif'}
           </button>
         </div>
       </div>
@@ -447,22 +447,37 @@ VB.viewBooking = draft => {
 
 /* ---------- Paiement ---------- */
 
+/** Ce que voit un client tant que la vente en ligne est fermée. */
+VB.renderAppelReserver = () => `
+        <div class="card">
+          <p class="section-label">Pour réserver</p>
+          <p>Rien n'est encore réservé ni débité. Appelez ${VB.esc(VB.CONTACT.name)} avec les dates et les
+          options de votre récapitulatif : nous confirmons votre location de vive voix.</p>
+          <a class="btn btn-primary btn-block" style="margin-top:16px;" href="${VB.CONTACT.phoneHref}">
+            Appeler le ${VB.esc(VB.CONTACT.phone)}
+          </a>
+        </div>`;
+
 VB.viewCheckout = draft => {
   const option = VB.currentOption(draft);
   const base = VB.round2(option.price * draft.quantity);
   const total = VB.computeTotal(draft);
   const plan = draft.paymentPlan === 'deposit' ? 'deposit' : 'full';
   const due = VB.dueNow(total, plan);
+  const payable = VB.peutPayer();
 
   return `
     <button class="back-link" data-action="back-to-booking">‹ Modifier ma réservation</button>
     <div class="page-head">
-      <h1>Paiement</h1>
-      <p class="lede">Dernière étape : réglez votre location pour la confirmer.</p>
+      <h1>${payable ? 'Paiement' : 'Réserver par téléphone'}</h1>
+      <p class="lede">${payable
+        ? 'Dernière étape : réglez votre location pour la confirmer.'
+        : "La réservation en ligne n'est pas encore ouverte. Appelez-nous pour réserver."}</p>
     </div>
 
     <div class="split">
       <div class="stack">
+        ${payable ? `
         <div class="notice notice-warning">
           <span aria-hidden="true">⚠</span>
           <span><strong>Paiement simulé</strong> — aucun montant n'est réellement débité.
@@ -502,6 +517,7 @@ VB.viewCheckout = draft => {
           <p class="fine-print">Aucune donnée de carte n'est transmise ni conservée : ce formulaire est une maquette.
           En production, la saisie doit être confiée au SDK du prestataire de paiement.</p>
         </div>
+        ` : VB.renderAppelReserver()}
       </div>
 
       <div class="split-sticky">
@@ -513,12 +529,13 @@ VB.viewCheckout = draft => {
           ${VB.renderExtraLines(draft)}
           ${draft.includesDelivery ? `<div class="summary-line"><span>Livraison</span><span class="amt">${VB.formatEUR(VB.BIKE.deliveryFee)}</span></div>` : ''}
           <div class="summary-total"><span>Total</span><span class="amt">${VB.formatEUR(total)}</span></div>
+          ${payable ? `
           <div class="summary-line"><span>À payer maintenant</span><span class="amt" id="dueNow">${VB.formatEUR(due)}</span></div>
           <div class="summary-line"><span>Solde au retrait</span><span class="amt" id="balanceLater">${VB.formatEUR(VB.round2(total - due))}</span></div>
           <p class="fine-print">Le paiement vaut acceptation des conditions générales de location.
           En cas d'annulation ${VB.CANCELLATION.feeWindowHours} heures ou moins avant l'heure de départ
           (${option.departHour} h le jour du début), ${VB.feePercent()} % du montant est retenu, dans la limite des sommes versées ;
-          une location commencée n'est pas remboursable.</p>
+          une location commencée n'est pas remboursable.</p>` : `<p class="fine-print">Prix indicatif. La disponibilité vous est confirmée au téléphone.</p>`}
         </div>
       </div>
     </div>

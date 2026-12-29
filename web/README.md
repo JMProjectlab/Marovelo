@@ -122,7 +122,11 @@ Un avoir est émis dès qu'il y a un remboursement. Aucune réservation payée n
 peut être supprimée d'un clic : elle passe par l'annulation, avec sa
 confirmation et son avoir.
 
-## ⚠️ Le paiement est simulé
+## ⚠️ Le paiement est simulé, et fermé aux clients
+
+Tant que `VB.VENTE_EN_LIGNE` vaut `false` (`js/domain.js`), un client voit le
+téléphone à la place du paiement. Seul un compte listé dans `config/admins` peut
+essayer le parcours. À passer à `true` quand Revolut encaissera.
 
 `VB.chargePayment` (dans `js/domain.js`) attend puis renvoie une référence
 factice. **Aucun montant n'est débité, aucune donnée de carte n'est transmise
