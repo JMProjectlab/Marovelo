@@ -466,6 +466,8 @@ VB.pay = async method => {
 };
 
 VB.encaisser = async method => {
+  // Le rôle a pu tomber (déconnexion) pendant que l'écran était ouvert.
+  if (!VB.peutPayer()) return VB.render();
   if (method === 'card' && !VB.isCardFormValid()) return;
 
   // Avant d'encaisser : le stock a pu changer depuis l'ouverture du

@@ -588,6 +588,19 @@ VB.issueCreditNote = async (reservation, refundAmount, feeAmount) => {
    ⚠️ SIMULÉ : n'encaisse aucun argent réel. Voir web/README.md pour ce
    qu'implique le branchement d'un vrai prestataire. */
 
+/** La vente en ligne est-elle ouverte aux clients ?
+ *
+ *  Non tant que le site est en démonstration : un client croirait avoir réservé
+ *  et payé, alors que rien n'est encaissé — et, sans compte, que le loueur ne
+ *  reçoit rien. Il voit le téléphone à la place. À passer à `true` le jour où
+ *  Revolut encaisse. */
+VB.VENTE_EN_LIGNE = false;
+
+/** Le loueur garde l'accès au paiement simulé, pour essayer le parcours. Son
+    rôle arrive après la connexion : d'ici là, on bloque. Ce verrou est celui de
+    l'écran, pas une sécurité. */
+VB.peutPayer = () => VB.VENTE_EN_LIGNE || VB.state.loueur === true;
+
 VB.chargePayment = (amount, method) => new Promise(resolve => {
   setTimeout(() => resolve({
     method,
