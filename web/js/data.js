@@ -289,7 +289,7 @@ Compte tenu de la taille de l'activité, aucun délégué à la protection des d
 
 Si vous créez un compte, elle enregistre aussi votre prénom, votre nom, votre téléphone et votre adresse e-mail. Avec la connexion Google, votre nom et votre adresse e-mail viennent de votre compte Google.
 
-Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité, comme l'indiquent les conditions générales de location. Le site ne la demande pas et ne l'enregistre pas.
+Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité (carte nationale d'identité, passeport ou France Identité), comme l'indiquent les conditions générales de location. Le site ne la demande pas et ne l'enregistre pas.
 [À COMPLÉTER : à confirmer par Mar'O Velo — nécessité de cette photo, lieu et durée de conservation, personnes qui y ont accès. Durée proposée : jusqu'à la libération de la caution, sauf dommage, vol ou litige.]
 
 L'application ne collecte aucune donnée de localisation, n'utilise aucun traceur publicitaire et ne réalise aucune mesure d'audience.` },
@@ -357,7 +357,7 @@ Toute réservation implique l'acceptation sans réserve des présentes condition
 `Le contrat est formé au paiement de la réservation. Mar'O Velo vous recontacte pour arrêter les modalités de retrait ou de livraison.
 
 Âge minimum du locataire : 18 ans
-Pièces à présenter au retrait : pièce d'identité, dont Mar'O Velo prend une photo.` },
+Pièce à présenter sur place au retrait du vélo, obligatoire : carte nationale d'identité, passeport ou identité numérique France Identité. Mar'O Velo en prend une photo.` },
       { heading: '3. Tarifs', body:
 `• Demi-journée (9h – 13h) : 19 €, sur demande par téléphone
 • Journée (9h – 19h) : 29 €
