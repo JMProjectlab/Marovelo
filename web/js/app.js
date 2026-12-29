@@ -231,6 +231,13 @@ VB.render = () => {
   const root = document.getElementById('app');
   const r = VB.state.route;
 
+  // Revérifié ici, pas seulement dans routeDepuis : `VB.navigate({name:'loueur'})`
+  // depuis la console contournerait sinon l'historique pour afficher l'écran.
+  if (r.name === 'loueur' && !VB.state.loueur) {
+    VB.navigate({ name: 'home' }, { remplacer: true });
+    return;
+  }
+
   switch (r.name) {
     case 'home': root.innerHTML = VB.viewHome(); break;
     case 'bike': root.innerHTML = VB.viewBike(); break;
