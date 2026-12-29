@@ -8,7 +8,11 @@ struct NewReservationView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var startDate = Calendar.current.startOfDay(for: .now).addingTimeInterval(86_400)
-    @State private var endDate = Calendar.current.startOfDay(for: .now).addingTimeInterval(2 * 86_400)
+    // Une seule date, parce que la formule par défaut est la première formule
+    // en ligne — la Journée, qui n'en couvre qu'une. Ouvrir l'écran sur deux
+    // dates faisait facturer 29 € une location de deux jours à tout client qui
+    // ne touchait pas à la formule.
+    @State private var endDate = Calendar.current.startOfDay(for: .now).addingTimeInterval(86_400)
     @State private var quantity = 1
     @State private var selectedVariantID: String
     @State private var selectedPricingOptionID: String
@@ -405,7 +409,13 @@ struct NewReservationView: View {
         let available = availableForSelectedRange
         let hasAvailabilityIssue = endDate < startDate || available <= 0 || quantity > available
 
-        guard missingFields.isEmpty, !hasAvailabilityIssue, acceptedTerms else {
+        // La règle appartient au magasin, qui la fait respecter dans `validate`.
+        // On la consulte ici pour que le client voie le problème dans le même
+        // message que les autres, et non après avoir corrigé son adresse.
+        let immobilisedDays = ReservationStore.immobilisedDays(from: startDate, to: endDate)
+        let formulaIssue = selectedPricingOption.map { immobilisedDays > $0.coveredDays } ?? false
+
+        guard missingFields.isEmpty, !hasAvailabilityIssue, !formulaIssue, acceptedTerms else {
             var message = ""
             if !missingFields.isEmpty {
                 message += "Merci de renseigner \(listFormatted(missingFields))."
@@ -413,6 +423,13 @@ struct NewReservationView: View {
             if hasAvailabilityIssue {
                 if !message.isEmpty { message += " " }
                 message += "Il ne reste pas assez de vélos en taille \(selectedVariant.size) sur la période choisie : changez de taille, de dates ou de quantité."
+            }
+            if formulaIssue, let option = selectedPricingOption {
+                if !message.isEmpty { message += " " }
+                message += ReservationError.formulaDoesNotCoverDates(formula: option.label,
+                                                                      covered: option.coveredDays,
+                                                                      selected: immobilisedDays)
+                    .localizedDescription
             }
             if !acceptedTerms {
                 if !message.isEmpty { message += " " }

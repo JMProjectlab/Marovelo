@@ -13,6 +13,16 @@ struct PricingOption: Identifiable, Hashable {
     /// La demi-journée et la journée comptent pour un, le week-end pour deux,
     /// la semaine pour sept.
     let billedDays: Int
+    /// Dates de calendrier que la formule donne le droit d'immobiliser, bornes
+    /// comprises. Différent de `billedDays`, et ce n'est pas une incohérence :
+    /// le week-end part vendredi 19 h et rend dimanche 19 h, donc il occupe
+    /// trois dates en ne facturant que deux journées d'option.
+    ///
+    /// Miroir de `joursCouverts` (functions/tarifs.js et web/js/data.js). C'est
+    /// la copie serveur qui fait foi : `lignesFacture` refuse d'émettre une
+    /// facture dont la formule ne couvre pas les dates, et l'app n'a aucun
+    /// moyen de passer outre.
+    let coveredDays: Int
     let price: Double
     /// La formule existe toujours, mais elle ne se réserve plus dans l'app : le
     /// client appelle (demande du loueur, 27/12/2026). Elle reste dans le
