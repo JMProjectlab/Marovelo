@@ -57,6 +57,9 @@ const db = getFirestore();
 // (remplace l'extension Trigger Email, que Firebase arrête le 31/03/2027).
 exports.envoyerMail = require('./mailer').envoyerMail;
 
+// Efface chaque semaine ce qui a dépassé sa durée de conservation : purge.js.
+exports.purgeAutomatique = require('./purge').purgeAutomatique;
+
 // Même région que Firestore : les données d'une activité française restent en
 // Europe, et un aller-retour de moins coûte moins cher.
 //

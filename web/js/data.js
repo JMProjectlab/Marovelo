@@ -322,12 +322,13 @@ GitHub, Cloudflare et Google sont des groupes américains : ces données techniq
 
 Il n'y a pas d'outil d'e-mailing tiers, pas de logiciel de gestion externe, pas de mesure d'audience.` },
       { heading: 'Durée de conservation', body:
-`• Compte client et coordonnées : trois ans à compter de la dernière location, durée recommandée par la CNIL pour la gestion de la relation client.
-• Réservations : trois ans à compter de la fin de la location, puis effacement.
-• Factures et avoirs : dix ans à compter de la clôture de l'exercice comptable. Cette durée est imposée par l'article L123-22 du Code de commerce et ne peut pas être raccourcie, même sur demande d'effacement.
+`• Compte client et coordonnées : trois ans à compter de la dernière location ou de la dernière connexion.
+• Réservations de moins de 120 € : trois ans à compter de la fin de la location.
+• Réservations de 120 € et plus : dix ans à compter de la fin de la location. Cette durée est imposée par l'article L213-1 du Code de la consommation pour les contrats conclus en ligne.
+• Factures, avoirs et encaissements : dix ans à compter de la clôture de l'exercice comptable. Cette durée est imposée par l'article L123-22 du Code de commerce.
 • Mails de confirmation déposés pour envoi : un an, le temps de prouver qu'un envoi a bien eu lieu.
 
-Passé ces durées, les données sont effacées. Une demande d'effacement reçue avant l'échéance est exécutée pour tout ce qui n'est pas une pièce comptable.` },
+Passé ces durées, les données sont effacées automatiquement, sauf litige en cours. Une demande d'effacement reçue avant l'échéance est exécutée pour tout ce que la loi n'oblige pas à conserver.` },
       { heading: 'Vos droits', body:
 `Vous disposez d'un droit d'accès, de rectification, d'effacement, de limitation et d'opposition, ainsi que d'un droit à la portabilité de vos données.
 

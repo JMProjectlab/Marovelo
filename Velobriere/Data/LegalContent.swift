@@ -140,7 +140,8 @@ enum LegalContent {
                 id: "conservation",
                 heading: "Durée de conservation",
                 body: """
-                • Coordonnées et réservations : trois ans à compter de la dernière location.
+                • Coordonnées et réservations de moins de 120 € : trois ans à compter de la dernière location.
+                • Réservations de 120 € et plus : dix ans à compter de la fin de la location, comme l'impose l'article L213-1 du Code de la consommation pour les contrats conclus en ligne.
                 • Factures et avoirs : dix ans à compter de la clôture de l'exercice comptable, comme l'impose l'article L123-22 du Code de commerce.
 
                 Les données gardées sur votre appareil s'effacent quand vous désinstallez l'application.
