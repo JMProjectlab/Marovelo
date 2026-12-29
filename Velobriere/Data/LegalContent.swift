@@ -34,7 +34,7 @@ enum LegalContent {
                 SIRET : [À COMPLÉTER : numéro SIRET]
                 RCS : [À COMPLÉTER : ville et numéro d'immatriculation]
                 TVA : non applicable, article 293 B du CGI (franchise en base)
-                Adresse e-mail : [À COMPLÉTER : adresse de contact]
+                Adresse e-mail : marovelo.location@gmail.com
                 Directeur de la publication : [À COMPLÉTER : nom et prénom]
                 """
             ),
@@ -42,10 +42,9 @@ enum LegalContent {
                 id: "hebergement",
                 heading: "Hébergement des données",
                 body: """
-                Dans cette version de l'application, les demandes de réservation sont enregistrées uniquement sur l'appareil de l'utilisateur. Aucune donnée n'est transmise à un serveur distant.
+                Dans cette version de l'application, les demandes de réservation sont enregistrées uniquement sur l'appareil de l'utilisateur. Aucune donnée n'est transmise à un serveur distant : l'application n'a pas d'hébergeur.
 
-                Lorsqu'un service de réception des réservations sera mis en place, l'hébergeur sera :
-                [À COMPLÉTER : raison sociale, adresse et téléphone de l'hébergeur]
+                Le site marovelo.fr a ses propres hébergeurs, indiqués dans ses mentions légales.
                 """
             ),
             .init(
@@ -63,7 +62,7 @@ enum LegalContent {
                 body: """
                 Pour toute question relative à l'application ou à une réservation :
                 Téléphone : 06 07 34 37 97
-                E-mail : [À COMPLÉTER : adresse de contact]
+                E-mail : marovelo.location@gmail.com
                 """
             )
         ]
@@ -98,6 +97,11 @@ enum LegalContent {
                 • les dates, la formule et le nombre de vélos souhaités ;
                 • les remarques que vous saisissez librement.
 
+                Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité, comme l'indiquent les conditions générales de location. L'application ne la demande pas et ne l'enregistre pas.
+                [À COMPLÉTER : à confirmer par Mar'O Velo — nécessité de cette photo, lieu et durée de conservation, personnes qui y ont accès. Durée proposée : jusqu'à la libération de la caution, sauf dommage, vol ou litige.]
+
+                Aucune donnée de carte bancaire n'est enregistrée ni transmise par l'application : le paiement y est encore simulé.
+
                 L'application ne collecte aucune donnée de localisation, n'utilise aucun traceur publicitaire et ne réalise aucune mesure d'audience.
                 """
             ),
@@ -116,7 +120,7 @@ enum LegalContent {
                 body: """
                 Dans cette version, vos données restent enregistrées localement sur votre appareil et ne sont transmises à aucun serveur. Désinstaller l'application les efface.
 
-                [À COMPLÉTER : à réécrire dès qu'un service d'envoi des réservations sera mis en place — préciser le destinataire, l'hébergeur et le lieu d'hébergement des données.]
+                Les réservations faites sur le site marovelo.fr suivent la politique de confidentialité du site.
                 """
             ),
             .init(
@@ -125,15 +129,21 @@ enum LegalContent {
                 body: """
                 Vos données sont destinées aux seules personnes habilitées de Mar'O Velo chargées de la gestion des locations. Elles ne sont ni vendues, ni cédées, ni transmises à des tiers à des fins commerciales.
 
-                Revolut, pour le paiement et la caution.
-                [À COMPLÉTER : lister les autres sous-traitants — outil d'e-mailing, prestataire de paiement, logiciel de gestion.]
+                Des prestataires interviennent pour les échanges et la location :
+                • Google (Gmail), pour les échanges par e-mail ;
+                • Revolut, pour le paiement et la caution. Le paiement dans l'application n'est pas encore actif.
+
+                [À COMPLÉTER : logiciel de gestion ou de comptabilité, une fois choisi par Mar'O Velo.]
                 """
             ),
             .init(
                 id: "conservation",
                 heading: "Durée de conservation",
                 body: """
-                [À COMPLÉTER : durée retenue — par exemple 3 ans à compter de la dernière location pour les données clients, et la durée légale applicable pour les pièces comptables.]
+                • Coordonnées et réservations : trois ans à compter de la dernière location.
+                • Factures et avoirs : dix ans à compter de la clôture de l'exercice comptable, comme l'impose l'article L123-22 du Code de commerce.
+
+                Les données gardées sur votre appareil s'effacent quand vous désinstallez l'application.
                 """
             ),
             .init(
@@ -153,9 +163,7 @@ enum LegalContent {
                 id: "securite",
                 heading: "Sécurité",
                 body: """
-                Vos données bénéficient des protections offertes par le système d'exploitation de votre appareil.
-
-                [À COMPLÉTER : décrire les mesures de sécurité mises en place côté serveur lorsque celui-ci existera — chiffrement, contrôle d'accès, sauvegardes.]
+                Vos données restent sur votre appareil et bénéficient des protections offertes par son système d'exploitation. Aucune n'est transmise à un serveur.
                 """
             )
         ]
