@@ -373,8 +373,12 @@ VB.claimGuestReservations = async account => {
 };
 
 /** Réservations visibles : celles du compte connecté, ou les réservations
-    anonymes de ce navigateur si personne n'est connecté. */
+    anonymes de ce navigateur si personne n'est connecté — moins celles que
+    le client a retirées de sa liste (`hiddenAt`). Le loueur, lui, regarde
+    `VB.state.reservations` directement : rien ne doit disparaître de son
+    planning. */
 VB.visibleReservations = () => {
   const id = VB.Accounts.currentId();
-  return VB.state.reservations.filter(r => (id ? r.accountId === id : !r.accountId));
+  return VB.state.reservations.filter(r =>
+    !r.hiddenAt && (id ? r.accountId === id : !r.accountId));
 };
