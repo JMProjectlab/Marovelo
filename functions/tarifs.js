@@ -18,15 +18,24 @@
 
 'use strict';
 
-/** Formules de location. `billedDays` = jours facturés pour les options au
-    jour (casque, panier). */
+/** Formules de location.
+ *
+ *  `billedDays` = jours facturés pour les options au jour (casque, panier).
+ *
+ *  `joursCouverts` = jours de CALENDRIER que la formule donne le droit
+ *  d'immobiliser, bornes comprises. Les deux diffèrent, et ce n'est pas une
+ *  incohérence : le week-end part le vendredi à 19 h et rend le dimanche à
+ *  19 h, donc il occupe trois dates au calendrier (vendredi, samedi,
+ *  dimanche) tout en ne facturant que deux journées d'option. C'est
+ *  `joursCouverts` qui sert de garde-fou à la facturation — voir
+ *  `lignesFacture`. */
 const FORMULES = [
-  { id: 'half-day', label: 'Demi-journée', billedDays: 1, price: 19, horaire: '9h – 13h', heureDepart: 9 },
-  { id: 'day',      label: 'Journée',      billedDays: 1, price: 29, horaire: '9h – 19h', heureDepart: 9 },
-  { id: 'weekend',  label: 'Week-end',     billedDays: 2, price: 59, horaire: 'Vendredi 19h au dimanche 19h', heureDepart: 19 },
+  { id: 'half-day', label: 'Demi-journée', billedDays: 1, joursCouverts: 1, price: 19, horaire: '9h – 13h', heureDepart: 9 },
+  { id: 'day',      label: 'Journée',      billedDays: 1, joursCouverts: 1, price: 29, horaire: '9h – 19h', heureDepart: 9 },
+  { id: 'weekend',  label: 'Week-end',     billedDays: 2, joursCouverts: 3, price: 59, horaire: 'Vendredi 19h au dimanche 19h', heureDepart: 19 },
   // La Semaine part à 9 h, comme les autres retraits de jour (décision du
   // 12/12/2026) — son libellé « 7 jours consécutifs » ne le dit pas.
-  { id: 'week',     label: 'Semaine',      billedDays: 7, price: 139, horaire: '7 jours consécutifs', heureDepart: 9 }
+  { id: 'week',     label: 'Semaine',      billedDays: 7, joursCouverts: 7, price: 139, horaire: '7 jours consécutifs', heureDepart: 9 }
 ];
 // `horaire` est un texte d'affichage, recopié de `schedule` dans web/js/data.js.
 // Il sert au mail de confirmation : le client doit savoir quand venir chercher

@@ -40,11 +40,17 @@ VB.BIKE = {
     /* `departHour` : heure de départ, à Paris, le jour du début. Le délai
        d'annulation de 48 heures se compte à partir de cet instant. Miroir de
        `heureDepart` (functions/tarifs.js) et `departureHour` (BikeCatalog.swift). */
-    { id: 'half-day', label: 'Demi-journée', schedule: '9h – 13h', departHour: 9, billedDays: 1, price: 19, surDemande: true },
-    { id: 'day', label: 'Journée', schedule: '9h – 19h', departHour: 9, billedDays: 1, price: 29 },
-    { id: 'weekend', label: 'Week-end', schedule: 'Vendredi 19h au dimanche 19h', departHour: 19, billedDays: 2, price: 59 },
+    /* `joursCouverts` : dates de calendrier que la formule donne le droit
+       d'immobiliser, bornes comprises. Différent de `billedDays` — le week-end
+       part vendredi 19 h et rend dimanche 19 h, donc il occupe trois dates en
+       ne facturant que deux journées d'option. Miroir de `joursCouverts`
+       (functions/tarifs.js), où il fait foi : le serveur refuse d'émettre une
+       facture dont la formule ne couvre pas les dates. */
+    { id: 'half-day', label: 'Demi-journée', schedule: '9h – 13h', departHour: 9, billedDays: 1, joursCouverts: 1, price: 19, surDemande: true },
+    { id: 'day', label: 'Journée', schedule: '9h – 19h', departHour: 9, billedDays: 1, joursCouverts: 1, price: 29 },
+    { id: 'weekend', label: 'Week-end', schedule: 'Vendredi 19h au dimanche 19h', departHour: 19, billedDays: 2, joursCouverts: 3, price: 59 },
     // La Semaine part à 9 h (décision du 12/12/2026), même si son libellé ne le dit pas.
-    { id: 'week', label: 'Semaine', schedule: '7 jours consécutifs', departHour: 9, billedDays: 7, price: 139 }
+    { id: 'week', label: 'Semaine', schedule: '7 jours consécutifs', departHour: 9, billedDays: 7, joursCouverts: 7, price: 139 }
   ],
   /* Options facturées par vélo et par jour de location, valables pour
      toute la réservation. L'antivol, lui, est inclus et n'apparaît donc
