@@ -139,6 +139,9 @@ VB.Accounts = {
         };
         await VB.Remote.saveProfile(uid, profile);
         await VB.Accounts._onAuthChanged({ uid, email: normalized });
+        // Tant que ce courriel n'est pas ouvert, l'adresse n'est pas prouvée :
+        // voir VB.claimGuestReservations, qui s'appuie dessus.
+        await VB.Remote.sendVerificationEmail();
         return { ok: true, account: VB.Accounts._cache };
       } catch (error) {
         return { ok: false, error: VB.Remote.errorMessage(error, 'inscription') };
@@ -341,9 +344,23 @@ VB.passwordProblem = password => {
  * Rattache au compte les réservations passées faites sans être connecté,
  * lorsque l'adresse e-mail correspond. C'est ce qui permet de « retrouver »
  * ses anciennes réservations en créant un compte après coup.
- * @returns {number} nombre de réservations récupérées
+ *
+ * ⚠️ Une simple égalité d'adresse ne prouve pas qu'on la possède : sur un
+ * ordinateur partagé, n'importe qui pourrait créer un compte avec l'adresse
+ * d'un autre client et s'attribuer ainsi ses réservations. En mode Firebase,
+ * on exige donc que l'adresse soit prouvée — `VB.Remote.emailVerified()`,
+ * courriel envoyé par `VB.Accounts.signUp` — avant de rattacher quoi que ce
+ * soit. La simulation locale n'a pas de courriel à envoyer : elle reste ce
+ * qu'elle a toujours été, une démonstration sans vraie authentification (voir
+ * l'avertissement en tête de ce fichier).
+ *
+ * @returns {Promise<number>} nombre de réservations récupérées
  */
-VB.claimGuestReservations = account => {
+VB.claimGuestReservations = async account => {
+  if (!account) return 0;
+  const adresseProuvee = VB.Accounts.distant() ? await VB.Remote.emailVerified() : true;
+  if (!adresseProuvee) return 0;
+
   let claimed = 0;
   VB.state.reservations.forEach(r => {
     if (!r.accountId && r.email && VB.Accounts.normalizeEmail(r.email) === account.email) {

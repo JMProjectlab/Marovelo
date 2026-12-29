@@ -706,13 +706,19 @@ VB.handleSignUp = async () => {
   if (!result.ok) return VB.showAuthError(result.error);
 
   VB.Accounts.setSession(result.account.id);
-  const claimed = VB.claimGuestReservations(result.account);
+  const claimed = await VB.claimGuestReservations(result.account);
+  const enAttente = !claimed && VB.Accounts.distant()
+    ? VB.state.reservations.filter(r => !r.accountId && r.email
+        && VB.Accounts.normalizeEmail(r.email) === result.account.email).length
+    : 0;
   VB.navigate({ name: 'reservations' });
   VB.openDialog({
     title: 'Compte créé',
     message: claimed > 0
       ? `Bienvenue ${result.account.firstName} ! ${claimed} réservation${claimed > 1 ? 's' : ''} faite${claimed > 1 ? 's' : ''} avec cette adresse e-mail ${claimed > 1 ? 'ont' : 'a'} été rattachée${claimed > 1 ? 's' : ''} à votre compte.`
-      : `Bienvenue ${result.account.firstName} ! Vos prochaines réservations seront rattachées à ce compte.`,
+      : enAttente > 0
+        ? `Bienvenue ${result.account.firstName} ! Un courriel de vérification vient de vous être envoyé. Une fois l'adresse confirmée, reconnectez-vous pour rattacher à ce compte ${enAttente} réservation${enAttente > 1 ? 's' : ''} faite${enAttente > 1 ? 's' : ''} sans compte avec cette adresse.`
+        : `Bienvenue ${result.account.firstName} ! Vos prochaines réservations seront rattachées à ce compte.`,
     confirmLabel: 'OK', cancelLabel: 'Fermer', danger: false,
     onConfirm: () => VB.closeDialog()
   });
@@ -728,7 +734,7 @@ VB.handleSignIn = async () => {
   if (!result.ok) return VB.showAuthError(result.error);
 
   VB.Accounts.setSession(result.account.id);
-  const claimed = VB.claimGuestReservations(result.account);
+  const claimed = await VB.claimGuestReservations(result.account);
   VB.navigate({ name: 'reservations' });
   if (claimed > 0) {
     VB.openDialog({
@@ -746,7 +752,7 @@ VB.handleGoogleSignIn = async () => {
   if (!result.ok) return VB.showAuthError(result.error);
   if (result.redirection) return;   // la page part en redirection, rien à faire
 
-  const claimed = VB.claimGuestReservations(result.account);
+  const claimed = await VB.claimGuestReservations(result.account);
 
   // Un dossier à trous ne doit pas entrer dans l'application : facture sans
   // nom, client injoignable. On passe par le complément d'abord.
