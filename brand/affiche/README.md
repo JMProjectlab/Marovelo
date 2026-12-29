@@ -57,21 +57,37 @@ Depuis, l'affiche refuse de se dessiner sans ses tarifs et affiche en rouge
 « TARIFS NON CHARGÉS — ne pas imprimer ». Si tu vois ça, tu génères depuis le
 mauvais dossier.
 
-Vérifie quand même le PDF produit avant de l'envoyer : les trois prix doivent y
-être.
+## Relire le PDF avec ses yeux, pas avec un grep
+
+**Le texte de ce PDF ne s'extrait pas.** Les polices sont embarquées en
+sous-ensembles, et chercher une chaîne dans les flux décompressés ne retrouve
+même pas le mot « rayon ». Une telle recherche rend des coïncidences — `29` et
+`59` se trouvent dans n'importe quelle suite d'octets — et donne l'illusion
+d'avoir vérifié. Une affiche fausse est passée en production comme ça le
+29/12/2026.
+
+Le seul contrôle qui vaut est de **regarder l'image** :
 
 ```bash
-python3 - << 'EOF'
-import re, zlib
-d = open('../../web/assets/affiche-tarifs.pdf','rb').read()
-t = b''
-for m in re.finditer(rb'stream\r?\n(.*?)endstream', d, re.S):
-    try: t += zlib.decompress(m.group(1))
-    except Exception: pass
-s = t.decode('latin-1')
-print('prix presents :', all(p in s for p in ('29','59','139')))
-print('alerte        :', 'NON CHARG' in s)
-EOF
+sips -s format png --out /tmp/affiche.png ../../web/assets/affiche-tarifs.pdf
+open /tmp/affiche.png
+```
+
+Et de relire, ligne à ligne, ce que l'affiche promet au client : les trois prix,
+le tarif et le **rayon** de livraison, les options, le téléphone et l'adresse.
+
+## Régénérer depuis un dépôt à jour
+
+Le PDF fige les valeurs de `web/js/data.js` **au moment du tirage**. Générer
+depuis une branche en retard produit une affiche d'apparence impeccable qui
+annonce les anciens chiffres.
+
+C'est arrivé le 29/12/2026 : le PDF a été produit sur une branche partie avant
+la correction du rayon de livraison, et l'affiche mise en ligne annonçait
+« dans un rayon de 15 km » quand le site disait déjà 10 km.
+
+```bash
+git fetch origin main && git status   # être à jour avant de générer
 ```
 
 ## Couleurs
