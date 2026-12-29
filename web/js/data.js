@@ -209,18 +209,22 @@ VB.APP = {
   playStore: null  // ex. 'https://play.google.com/store/apps/details?id=com.marovelo.app'
 };
 
-/* Les comptes de l'enseigne n'existent pas encore : la recherche du 25/11 n'a
-   trouvé aucune trace en ligne de Mar'O Velo ni de ses deux noms précédents.
-   Même principe que ci-dessus — tant qu'une adresse reste nulle, la tuile
-   s'affiche en « bientôt » plutôt qu'en lien mort. Sur le site d'un loueur,
-   un profil qui n'existe pas coûte plus cher qu'un lien absent : le visiteur
-   qui tombe sur une page vide doute de l'enseigne entière.
+/* Le compte Instagram est ouvert depuis le 29/12/2026 ; la page Facebook ne
+   l'est pas. Même principe que ci-dessus — tant qu'une adresse reste nulle, la
+   tuile s'affiche en « bientôt » plutôt qu'en lien mort. Sur le site d'un
+   loueur, un profil qui n'existe pas coûte plus cher qu'un lien absent : le
+   visiteur qui tombe sur une page vide doute de l'enseigne entière.
+
+   L'adresse est donnée sans ses paramètres de suivi : celle que partage
+   Instagram traîne un « knvt » et un « utm_source=qr » qui identifient le QR
+   code scanné par le loueur. Les recopier ici ferait compter chaque visiteur
+   du site comme un scan de ce QR, et fausserait ses propres statistiques.
 
    La fiche Google n'est pas un réseau social, c'est le premier levier de la
    recherche locale. Elle se crée début 2027 : Google vérifie par vidéo sur
    place, donc après que l'enseigne physique porte le nouveau nom. */
 VB.SOCIAL = {
-  instagram: null, // ex. 'https://www.instagram.com/marovelo/'
+  instagram: 'https://www.instagram.com/maro_o_velo',
   facebook: null,  // ex. 'https://www.facebook.com/marovelo'
   google: null     // fiche d'établissement, ex. 'https://g.page/r/XXXXXXXXXXXX'
 };
