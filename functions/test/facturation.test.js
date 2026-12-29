@@ -210,6 +210,73 @@ test('le week-end facture deux jours d’option, pas deux nuits de plus', () => 
   assert.equal(F.total(lignes), 2 * 59 + 4);
 });
 
+/* ---------- La formule doit couvrir les dates ---------- */
+
+test('du 14 au 14 fait un jour, du 14 au 21 en fait huit — bornes comprises', () => {
+  assert.equal(F.joursImmobilises('2027-07-14', '2027-07-14'), 1);
+  assert.equal(F.joursImmobilises('2027-07-14', '2027-07-21'), 8);
+  assert.equal(F.joursImmobilises('2027-02-28', '2027-03-01'), 2);
+});
+
+test('une borne absente, malformée ou inversée ne donne pas de durée', () => {
+  assert.equal(F.joursImmobilises(undefined, '2027-07-14'), null);
+  assert.equal(F.joursImmobilises('2027-07-14', null), null);
+  assert.equal(F.joursImmobilises('14/07/2027', '2027-07-14'), null);
+  assert.equal(F.joursImmobilises('2027-07-21', '2027-07-14'), null);
+});
+
+test('une semaine déclarée en demi-journée ne se facture pas', () => {
+  assert.throws(
+    () => F.lignesFacture(reservation(
+      { pricingOptionId: 'half-day', pricingLabel: 'Demi-journée' },
+      { startDay: '2027-07-14', endDay: '2027-07-21' }
+    )),
+    /couvre 1 jour, or cette réservation en immobilise 8/
+  );
+});
+
+test('la formule qui couvre exactement les dates passe', () => {
+  const lignes = F.lignesFacture(reservation(
+    { pricingOptionId: 'week', pricingLabel: 'Semaine' },
+    { startDay: '2027-07-14', endDay: '2027-07-20' }   // 7 dates, bornes comprises
+  ));
+  assert.equal(F.total(lignes), 2 * 139);
+});
+
+test('immobiliser moins de jours que la formule n’en couvre reste permis', () => {
+  // Un client qui paie la semaine et rend au bout de trois jours fait ce qu'il
+  // veut de ce qu'il a payé : la facture reste celle de la semaine.
+  const lignes = F.lignesFacture(reservation(
+    { pricingOptionId: 'week', pricingLabel: 'Semaine' },
+    { startDay: '2027-07-14', endDay: '2027-07-16' }
+  ));
+  assert.equal(F.total(lignes), 2 * 139);
+});
+
+test('le week-end couvre trois dates au calendrier, pas deux', () => {
+  // Vendredi 19 h au dimanche 19 h : trois dates occupées, deux jours facturés.
+  const lignes = F.lignesFacture(reservation(
+    { pricingOptionId: 'weekend', pricingLabel: 'Week-end' },
+    { startDay: '2027-07-16', endDay: '2027-07-18' }
+  ));
+  assert.equal(F.total(lignes), 2 * 59);
+
+  assert.throws(
+    () => F.lignesFacture(reservation(
+      { pricingOptionId: 'weekend', pricingLabel: 'Week-end' },
+      { startDay: '2027-07-16', endDay: '2027-07-19' }
+    )),
+    /couvre 3 jours, or cette réservation en immobilise 4/
+  );
+});
+
+test('une réservation sans dates lisibles ne se facture pas', () => {
+  assert.throws(
+    () => F.lignesFacture(reservation({}, { startDay: undefined, endDay: undefined })),
+    /dates de cette réservation sont illisibles/
+  );
+});
+
 test('la livraison est une ligne à 15 €, une seule fois', () => {
   const lignes = F.lignesFacture(reservation({ includesDelivery: true }));
   const livraison = lignes.find(l => l.label === 'Livraison à domicile');

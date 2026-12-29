@@ -8,7 +8,11 @@ VB.newDraft = () => {
   const account = VB.Accounts.current();
   return {
     start: VB.addDays(new Date(), 1),
-    end: VB.addDays(new Date(), 2),
+    // Une seule date, parce que la formule par défaut est la Journée. Ouvrir le
+    // formulaire sur deux dates et une formule qui n'en couvre qu'une faisait
+    // facturer 29 € une location de deux jours à tout client qui ne touchait
+    // pas à la formule — voir `VB.validationProblems`.
+    end: VB.addDays(new Date(), 1),
     visibleMonth: VB.startOfDay(new Date()),
     selectingEnd: false,
     quantity: 1,
@@ -50,6 +54,12 @@ VB.draft = null;
 /** Taille retenue sur la fiche vélo, reprise à l'ouverture du formulaire. */
 VB.selectedVariantId = VB.BIKE.variants[0].id;
 VB.currentOption = d => VB.BIKE.pricingOptions.find(o => o.id === d.pricingOptionId) || VB.formulesEnLigne()[0];
+
+/* Dates de calendrier qu'un brouillon immobilise, bornes comprises. On passe
+   par `daysBetween`, qui est exactement ce qui sert à écrire les compteurs de
+   disponibilité : le contrôle doit porter sur ce qui est réellement bloqué, pas
+   sur un calcul parallèle qui pourrait en diverger. */
+VB.joursImmobilises = d => VB.Remote.daysBetween(d.start, d.end).length;
 
 /* Casque et panier sont facturés au jour et par vélo : le nombre d'unités est
    donc le nombre de vélos multiplié par les jours facturés de la formule. La
@@ -293,6 +303,12 @@ VB.validationProblems = () => {
   if (!VB.isValidEmail(d.email)) problems.push('email');
   const avail = VB.availableRange(d.start, d.end, d.variantId);
   if (avail <= 0 || d.quantity > avail) problems.push('availability');
+  /* La formule doit couvrir les dates choisies. Les deux se règlent
+     séparément — un calendrier, des boutons de formule — et rien ne les
+     recoupait : on pouvait retenir huit dates et rester sur « Journée ».
+     Le serveur refuse désormais d'émettre une telle facture ; ce contrôle-ci
+     est là pour que le client le sache avant de payer, pas après. */
+  if (VB.joursImmobilises(d) > VB.currentOption(d).joursCouverts) problems.push('formule');
   if (!d.acceptedTerms) problems.push('terms');
   return problems;
 };
@@ -308,6 +324,15 @@ VB.alertMessage = problems => {
   if (problems.includes('availability')) {
     if (msg) msg += ' ';
     msg += "Il ne reste pas assez de vélos disponibles sur la période choisie : ajustez les dates ou la quantité.";
+  }
+  if (problems.includes('formule')) {
+    if (msg) msg += ' ';
+    const o = VB.currentOption(VB.draft);
+    const jours = VB.joursImmobilises(VB.draft);
+    msg += `La formule « ${o.label} » couvre ${o.joursCouverts} `
+      + `jour${o.joursCouverts > 1 ? 's' : ''}, or vous avez choisi ${jours} `
+      + `dates : choisissez la formule qui correspond à vos dates, ou réduisez `
+      + `la période.`;
   }
   if (problems.includes('terms')) {
     if (msg) msg += ' ';

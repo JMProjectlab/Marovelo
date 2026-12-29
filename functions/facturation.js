@@ -27,9 +27,32 @@ function libellePaiement(method) {
   return null;
 }
 
+/** Nombre de dates au calendrier qu'une réservation immobilise, bornes
+ *  comprises : du 14 au 14 fait un jour, du 14 au 21 en fait huit.
+ *
+ *  Les deux bornes sont des chaînes `AAAA-MM-JJ`, figées par les règles
+ *  Firestore à la création. On les lit en UTC : il n'est question ici que
+ *  d'arithmétique de dates, aucun fuseau n'intervient.
+ *
+ *  @returns {number|null} `null` si une borne est absente ou malformée.
+ */
+function joursImmobilises(startDay, endDay) {
+  const JOUR = 24 * 60 * 60 * 1000;
+  const valide = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  if (!valide(startDay) || !valide(endDay)) return null;
+
+  const debut = Date.parse(`${startDay}T00:00:00Z`);
+  const fin = Date.parse(`${endDay}T00:00:00Z`);
+  if (!Number.isFinite(debut) || !Number.isFinite(fin) || fin < debut) return null;
+
+  return Math.round((fin - debut) / JOUR) + 1;
+}
+
 /** Lignes d'une facture de location.
  *  @throws {Error} si la formule est inconnue : on refuse d'émettre plutôt que
  *          de facturer un montant inventé.
+ *  @throws {Error} si la formule ne couvre pas les dates immobilisées : même
+ *          raison, le montant serait faux.
  */
 function lignesFacture(reservation) {
   const payload = reservation.payload || {};
@@ -43,6 +66,40 @@ function lignesFacture(reservation) {
     throw new Error(
       "La formule de location de cette réservation n'est pas reconnue : "
       + 'facture non émise. Contactez le loueur.'
+    );
+  }
+
+  /* LA FORMULE DOIT COUVRIR LES DATES, et c'est le serveur qui en juge.
+   *
+   *  Les règles Firestore figent `startDay` et `endDay`, mais laissent le
+   *  client écrire `payload` — donc la formule. Rien, jusqu'ici, ne recoupait
+   *  les deux : une réservation du 14 au 21 juillet déclarée « Demi-journée »
+   *  bloquait huit dates au compteur de disponibilité et se facturait 19 €.
+   *  `creerPaiement` calculant le montant à encaisser avec cette même
+   *  fonction, l'encaissement collait à la facture : toute la chaîne était
+   *  cohérente, et fausse.
+   *
+   *  La borne est volontairement d'un seul côté. Immobiliser MOINS de jours
+   *  que la formule n'en couvre reste permis : un client qui paie la semaine
+   *  et rend le vélo au bout de trois jours fait ce qu'il veut de ce qu'il a
+   *  payé. C'est l'inverse — prendre plus que ce qu'on paie — qui est refusé.
+   *
+   *  Sans dates exploitables, on refuse aussi : une réservation sans bornes
+   *  n'a pas pu naître des règles, et une pièce comptable ne s'émet pas sur
+   *  une donnée qu'on ne sait pas lire. */
+  const immobilises = joursImmobilises(reservation.startDay, reservation.endDay);
+  if (immobilises === null) {
+    throw new Error(
+      "Les dates de cette réservation sont illisibles : facture non émise. "
+      + 'Contactez le loueur.'
+    );
+  }
+  if (immobilises > f.joursCouverts) {
+    throw new Error(
+      `La formule « ${f.label} » couvre ${f.joursCouverts} `
+      + `jour${f.joursCouverts > 1 ? 's' : ''}, or cette réservation en `
+      + `immobilise ${immobilises} : facture non émise. Choisissez la formule `
+      + 'qui correspond à vos dates, ou contactez le loueur.'
     );
   }
 
@@ -190,6 +247,6 @@ function fraisEtRemboursement(montantFacture, depart, maintenant, verse = montan
 }
 
 module.exports = {
-  libellePaiement, lignesFacture, lignesAvoir, total,
+  libellePaiement, joursImmobilises, lignesFacture, lignesAvoir, total,
   palierAnnulation, fraisEtRemboursement, instantParis, instantDepart, montantVerse
 };
