@@ -19,6 +19,21 @@ VB.newDraft = () => {
     // en train de configurer. Voir `VB.ajusterLignes`.
     lignes: [VB.ligneVide()],
     ligneActive: 0,
+    /* Le porte-vélo n'est plus proposé en ligne depuis le 29/12/2026, à la
+       demande du loueur. On a retiré ce qui le proposait — la case du
+       configurateur et son écouteur — et rien d'autre : `porteVelo` reste
+       donc faux pour toujours, et tout ce qui en dépend (`VB.ressourcesDe`,
+       `VB.accessoiresFactures`, `VB.demandeInterne`, le compteur
+       `availability/porte-velo`, la ligne de `functions/tarifs.js`) ne
+       s'exécute plus jamais.
+
+       Ce code dort, il n'est pas mort. Le porte-vélo n'est pas un accessoire
+       comme les autres : il se pose sur la réservation entière et non sur un
+       vélo, et cette exception traverse la facturation. La remettre en service
+       coûte une ligne ici ; la reconstruire après suppression coûterait bien
+       plus. Tant que le loueur n'a pas tranché définitivement, on ne touche à
+       rien en aval — surtout pas à `functions/tarifs.js`, qui doit rester
+       capable de chiffrer une réservation qui en porterait un. */
     porteVelo: false,
     includesDelivery: false,
     firstName: account ? account.firstName : '',
@@ -1016,11 +1031,6 @@ VB.bindEvents = () => {
   document.addEventListener('change', e => {
     if (!VB.draft) return;
     if (e.target.id === 'fieldCountryCode') { VB.draft.countryCode = e.target.value; VB.refreshValidation(); }
-    if (e.target.id === 'fieldPorteVelo') {
-      VB.draft.porteVelo = e.target.checked;
-      return VB.redessinerConfigurateur();
-    }
-
     if (e.target.id === 'fieldDelivery') { VB.draft.includesDelivery = e.target.checked; VB.refreshSummary(); VB.refreshValidation(); }
     if (e.target.classList.contains('field-extra')) {
       const id = e.target.dataset.extra;

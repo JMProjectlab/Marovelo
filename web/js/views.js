@@ -261,8 +261,6 @@ VB.renderSlot = (draft, emplacement) => {
 VB.renderConfigurateur = draft => {
   VB.ajusterLignes(draft);
   const manquants = VB.casquesManquants(draft);
-  const pvReste = VB.accessoireDisponible(draft, 'porte-velo', -1);
-  const pv = VB.accessoireById('porte-velo');
 
   return `
     ${draft.lignes.length > 1 ? `
@@ -290,15 +288,7 @@ VB.renderConfigurateur = draft => {
       Le casque est obligatoire pour tout enfant de moins de douze ans, passager compris.
       Nous n'en avons pas encore à la location : merci d'apporter le vôtre pour
       ${VB.esc(manquants.join(' et '))}.
-    </div>` : ''}
-
-    <label class="toggle-row">
-      <input type="checkbox" id="fieldPorteVelo" ${draft.porteVelo ? 'checked' : ''}
-             ${pvReste <= 0 && !draft.porteVelo ? 'disabled' : ''}>
-      <span class="toggle-track"></span>
-      <span class="toggle-label">${VB.esc(pv.label)} (+${VB.formatEUR(pv.pricePerDay)} par jour)${
-        pvReste <= 0 && !draft.porteVelo ? ' — déjà loué sur ces dates' : ''}</span>
-    </label>`;
+    </div>` : ''}`;
 };
 
 /* ---------- Réservation ---------- */
