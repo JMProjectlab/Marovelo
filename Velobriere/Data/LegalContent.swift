@@ -98,7 +98,8 @@ enum LegalContent {
                 • les remarques que vous saisissez librement.
 
                 Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité (carte nationale d'identité, passeport ou France Identité), comme l'indiquent les conditions générales de location. L'application ne la demande pas et ne l'enregistre pas.
-                [À COMPLÉTER : à confirmer par Mar'O Velo — nécessité de cette photo, lieu et durée de conservation, personnes qui y ont accès. Durée proposée : jusqu'à la libération de la caution, sauf dommage, vol ou litige.]
+                Cette photo sert à vous identifier en cas de vol, de dommage ou de litige. Elle est effacée une fois la caution libérée, ou à la fin du dossier si un dommage, un vol ou un litige est en cours.
+                [À COMPLÉTER : appareil ou service où la photo est conservée, et personnes qui y ont accès.]
 
                 Aucune donnée de carte bancaire n'est enregistrée ni transmise par l'application : le paiement y est encore simulé.
 
