@@ -767,6 +767,17 @@ VB.viewLoueur = () => {
             ligne(`Disponibles ${VB.esc(v.size)}`, `${VB.availableOn(today, v.id)} / ${v.units}`)).join('')}
         </div>
 
+        <div class="card">
+          <p class="section-label">Affiche du comptoir</p>
+          <!-- Une seule ligne dans la source : .invoice-note est en
+               white-space: pre-line, et un retour à la ligne écrit ici se
+               retrouverait tel quel au milieu d'une phrase à l'écran. -->
+          <p class="invoice-note">Les tarifs sont ceux du site au moment où l'affiche a été produite. Le papier ne se met pas à jour tout seul : après un changement de prix, il faut la réimprimer.</p>
+          <a class="btn btn-secondary btn-block" style="margin-top:12px;"
+             href="assets/affiche-tarifs.pdf" target="_blank" rel="noopener">
+            Ouvrir l'affiche (PDF, A4)</a>
+        </div>
+
         ${departs.length > 0 ? `
           <div class="card">
             <p class="section-label">À préparer ce matin</p>

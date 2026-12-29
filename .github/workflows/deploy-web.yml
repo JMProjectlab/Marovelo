@@ -49,7 +49,8 @@ jobs:
                    web/assets/bike-crossover-e.jpg \
                    web/js/scene3d.js \
                    web/assets/crossover-e-cadre.glb \
-                   web/assets/crossover-e-roues.glb; do
+                   web/assets/crossover-e-roues.glb \
+                   web/assets/affiche-tarifs.pdf; do
             test -f "$f" || { echo "::error::Fichier manquant : $f"; exit 1; }
           done
           echo "Tous les fichiers de l'application web sont présents."
