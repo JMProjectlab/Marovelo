@@ -62,7 +62,7 @@ avant mise en production.
 - **Fiche vélo** : photo du vélo, présentation, points forts et la grille
   tarifaire réelle (demi-journée 9h–13h 19 €, journée 9h–19h 29 €, week-end du
   vendredi 19h au dimanche 19h 59 €, semaine de 7 jours consécutifs 139 €,
-  livraison +15 € dans un rayon de 15 km).
+  livraison +15 € dans un rayon de 10 km).
 - **Demi-journée sur demande** depuis le 27/12/2026 : affichée au tarif, mais
   réservable par téléphone seulement (`surDemande` dans `data.js`).
 - **Options** : l'antivol et le support téléphone sont inclus avec chaque vélo ; le casque et le panier

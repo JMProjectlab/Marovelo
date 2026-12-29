@@ -59,7 +59,7 @@ VB.BIKE = {
     { id: 'casque', label: 'Casque', pricePerDay: 1 }
   ],
   deliveryFee: 15,
-  deliveryRadiusKm: 15,
+  deliveryRadiusKm: 10,
   totalUnits: 4, // = somme des exemplaires de chaque variante
 
   /* Ce qui part avec chaque vélo sans supplément. Lu par le site et par
@@ -368,7 +368,7 @@ Pièce à présenter sur place au retrait du vélo, obligatoire : carte national
 L'antivol et le support téléphone sont inclus avec chaque vélo.
 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
 Le siège enfant est proposé à 4 € par jour et par vélo, le porte-vélo de voiture à 2 € par jour et par réservation.
-La livraison est proposée en option à 15 €, dans un rayon de 15 km.
+La livraison est proposée en option à 15 €, dans un rayon de 10 km.
 
 Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
 

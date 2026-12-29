@@ -210,7 +210,7 @@ enum LegalContent {
 
                 L'antivol est inclus avec chaque vélo.
                 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
-                La livraison est proposée en option à 15 €, dans un rayon de 15 km.
+                La livraison est proposée en option à 15 €, dans un rayon de 10 km.
 
                 Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
 

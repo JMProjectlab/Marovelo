@@ -10,7 +10,7 @@ import Foundation
 /// plutôt que d'afficher des chiffres non vérifiés. Les tarifs, eux, sont
 /// ceux communiqués par Mar'O Velo — antivol inclus avec chaque vélo, casque
 /// et panier en option à 1 € par jour et par vélo, livraison en option
-/// (+15 €, rayon de 15 km).
+/// (+15 €, rayon de 10 km).
 enum BikeCatalog {
     static let eActv100 = Bike(
         id: "e-actv-100-lf-c2",
@@ -42,7 +42,7 @@ enum BikeCatalog {
             BikeExtra(id: "panier", label: "Panier", pricePerDay: 1)
         ],
         deliveryFee: 15,
-        deliveryRadiusKm: 15,
+        deliveryRadiusKm: 10,
         productURL: URL(string: "https://www.decathlonpro.fr/e-actv-100-lf-c2-id-8983925.html")
     )
 
