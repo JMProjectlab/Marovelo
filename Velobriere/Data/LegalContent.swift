@@ -97,8 +97,9 @@ enum LegalContent {
                 • les dates, la formule et le nombre de vélos souhaités ;
                 • les remarques que vous saisissez librement.
 
-                Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité, comme l'indiquent les conditions générales de location. L'application ne la demande pas et ne l'enregistre pas.
-                [À COMPLÉTER : à confirmer par Mar'O Velo — nécessité de cette photo, lieu et durée de conservation, personnes qui y ont accès. Durée proposée : jusqu'à la libération de la caution, sauf dommage, vol ou litige.]
+                Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité (carte nationale d'identité, passeport ou France Identité), comme l'indiquent les conditions générales de location. L'application ne la demande pas et ne l'enregistre pas.
+                Cette photo sert à vous identifier en cas de vol, de dommage ou de litige. Elle est effacée une fois la caution libérée, ou à la fin du dossier si un dommage, un vol ou un litige est en cours.
+                [À COMPLÉTER : appareil ou service où la photo est conservée, et personnes qui y ont accès.]
 
                 Aucune donnée de carte bancaire n'est enregistrée ni transmise par l'application : le paiement y est encore simulé.
 
@@ -195,7 +196,7 @@ enum LegalContent {
                 Le contrat est formé à la confirmation expresse par Mar'O Velo.
 
                 Âge minimum du locataire : 18 ans
-                Pièces à présenter au retrait : pièce d'identité, dont Mar'O Velo prend une photo.
+                Pièce à présenter sur place au retrait du vélo, obligatoire : carte nationale d'identité, passeport ou identité numérique France Identité. Mar'O Velo en prend une photo.
                 """
             ),
             .init(
