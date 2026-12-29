@@ -430,6 +430,9 @@ h2 {
 .btn-danger:hover:not(:disabled) { filter: brightness(97%); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn-block { display: block; width: 100%; }
+/* Un bouton peut être un lien quand il mène à un fichier plutôt qu'à un écran :
+   le téléchargement doit rester un vrai `href`, pas un clic à intercepter. */
+a.btn { text-decoration: none; box-sizing: border-box; }
 .btn-link {
   background: none; border: none; padding: 0; cursor: pointer;
   font: 500 13.5px/1.4 var(--font-body); color: var(--ink-soft); text-align: left;

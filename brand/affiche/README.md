@@ -9,6 +9,20 @@ comptoir : il faut **régénérer le PDF et le réimprimer**. On l'a écrit au l
 l'envers une fois — « l'affiche se met à jour toute seule » — et c'est faux dès
 qu'elle est imprimée.
 
+## Où vit le PDF
+
+La source est ici ; **le PDF produit vit dans `web/assets/affiche-tarifs.pdf`**,
+et nulle part ailleurs.
+
+Il y est parce que le loueur l'ouvre depuis son espace, et que
+`.github/workflows/deploy-web.yml` ne publie que `web/`. Un PDF rangé dans
+`brand/` ne serait pas servi : le bouton de l'espace loueur donnerait un 404.
+Il n'en existe donc qu'un seul exemplaire — en garder une copie ici
+rouvrirait la vieille plaie du dépôt, deux fichiers qui divergent en silence.
+
+Le déploiement vérifie sa présence : s'il manque, la mise en ligne échoue au
+lieu de livrer un bouton mort.
+
 ## Régénérer
 
 Depuis `brand/affiche/`, et **pas d'ailleurs** (voir plus bas) :
@@ -16,7 +30,7 @@ Depuis `brand/affiche/`, et **pas d'ailleurs** (voir plus bas) :
 ```bash
 chromium --headless --no-sandbox --allow-file-access-from-files \
   --no-pdf-header-footer --virtual-time-budget=5000 \
-  --print-to-pdf=affiche-tarifs.pdf "file://$PWD/index.html"
+  --print-to-pdf=../../web/assets/affiche-tarifs.pdf "file://$PWD/index.html"
 ```
 
 Sur un Mac sans `chromium`, Google Chrome fait le même travail :
@@ -25,8 +39,11 @@ Sur un Mac sans `chromium`, Google Chrome fait le même travail :
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless \
   --disable-gpu --no-sandbox --allow-file-access-from-files \
   --no-pdf-header-footer --virtual-time-budget=5000 \
-  --print-to-pdf=affiche-tarifs.pdf "file://$PWD/index.html"
+  --print-to-pdf=../../web/assets/affiche-tarifs.pdf "file://$PWD/index.html"
 ```
+
+Le PDF étant sous `web/`, le régénérer déclenche un déploiement : l'affiche que
+le loueur ouvre depuis son espace est toujours la dernière produite.
 
 ## Le chemin vers data.js est fragile, et sa panne est silencieuse
 
@@ -46,7 +63,7 @@ Vérifie quand même le PDF produit avant de l'envoyer : les trois prix doivent 
 ```bash
 python3 - << 'EOF'
 import re, zlib
-d = open('affiche-tarifs.pdf','rb').read()
+d = open('../../web/assets/affiche-tarifs.pdf','rb').read()
 t = b''
 for m in re.finditer(rb'stream\r?\n(.*?)endstream', d, re.S):
     try: t += zlib.decompress(m.group(1))
