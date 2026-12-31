@@ -484,7 +484,13 @@ VB.askRemove = id => VB.openDialog({
   danger: true,
   onConfirm: () => {
     VB.closeDialog();
-    VB.removeReservation(id);
+    const r = VB.removeReservation(id);
+    if (r && VB.Remote?.active && VB.Accounts.currentId()) {
+      // Sans cette synchronisation, l'écoute Firestore en cours renverrait la
+      // réservation telle que le serveur la connaît encore — sans `hiddenAt`
+      // — et l'annulerait de la vue au prochain instantané.
+      VB.Remote.updateReservation(r).catch(e => console.warn('[VB] Masquage non synchronisé :', e));
+    }
     VB.navigate({ name: 'reservations' });
   }
 });
