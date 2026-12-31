@@ -24,11 +24,7 @@ enum BikeCatalog {
             "Jusqu'à 60 km d'autonomie, batterie intégrée au cadre",
             "Freins à disque hydrauliques, éclairage et garde-boue",
             "Taille unique : quatre vélos identiques, aucun choix à faire",
-            /* Le site ajoute « et support téléphone » depuis le 27/12/2026. Pas
-               repris ici : les CGL de l'app ne portent que l'antivol, et promettre
-               dans l'argumentaire ce que le contrat ne dit pas serait pire que cet
-               écart. Les deux se corrigent ensemble, ailleurs. */
-            "Antivol inclus avec chaque vélo",
+            "Antivol et support téléphone inclus avec chaque vélo",
             "Casque et panier en option, 1 € par jour"
         ],
         /* Une seule taille et une seule couleur depuis décembre 2026 : les

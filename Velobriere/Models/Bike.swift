@@ -19,8 +19,8 @@ struct Bike: Identifiable, Hashable {
     let highlights: [String]
     let variants: [BikeVariant]
     let pricingOptions: [PricingOption]
-    /// Options facturées au jour et par vélo. L'antivol, lui, est inclus avec
-    /// chaque vélo : il n'est donc pas une option.
+    /// Options facturées au jour et par vélo. L'antivol et le support téléphone,
+    /// eux, sont inclus avec chaque vélo : ils ne sont donc pas des options.
     let extras: [BikeExtra]
     let deliveryFee: Double
     let deliveryRadiusKm: Int
