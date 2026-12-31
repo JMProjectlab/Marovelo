@@ -133,6 +133,10 @@ VB.renderCalendar = draft => {
   const monthLabel = VB.capitalize(new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(cal));
   const canGoBack = !(cal.getFullYear() === today.getFullYear() && cal.getMonth() === today.getMonth());
   const start = VB.startOfDay(draft.start), end = VB.startOfDay(draft.end);
+  /* On ne choisit plus qu'un jour : celui du DÉPART. La formule donne la
+     date de fin, et la traînée grisée la montre. Un jour qui ne peut pas
+     être un départ — le week-end part le vendredi — n'est pas cliquable. */
+  const option = VB.currentOption(draft);
 
   let cells = '';
   for (let i = 0; i < leading; i++) cells += '<span class="day-cell empty"></span>';
@@ -144,11 +148,24 @@ VB.renderCalendar = draft => {
     const isEdge = VB.sameDay(date, start) || VB.sameDay(date, end);
     const inRange = date >= start && date <= end;
     const level = VB.levelFor(avail, VB.unitsFor(draft.variantId));
-    const disabled = isPast || avail <= 0;
+    const departOk = VB.departPossible(date, option);
+    /* Ce qui compte n'est pas la disponibilité de ce jour-là, mais celle de
+       toute la période que la formule en déduirait, pour le nombre de vélos
+       demandé. Un vendredi libre dont le dimanche est complet n'est pas un
+       départ de week-end possible — le loueur demandait le 31/12/2026 que
+       les dispos tiennent compte du nombre de vélos. */
+    const dispoFormule = departOk && !isPast
+      ? VB.availableRange(date, VB.finDeLaFormule(date, option), draft.variantId)
+      : 0;
+    const assez = dispoFormule >= Math.max(1, draft.quantity || 1);
+    const disabled = isPast || avail <= 0 || !departOk || !assez;
     const classes = ['day-cell'];
     if (isPast) classes.push('past');
     if (isEdge) classes.push('edge'); else if (inRange) classes.push('in-range');
-    const label = `${d} ${monthLabel} — ${isPast ? 'passé' : avail + ' vélo' + (avail > 1 ? 's' : '') + ' disponible' + (avail > 1 ? 's' : '')}`;
+    const label = `${d} ${monthLabel} — ${isPast ? 'passé'
+      : !departOk ? `la formule « ${option.label} » ne part pas ce jour-là`
+      : !assez ? `pas assez de vélos sur les ${option.joursCouverts} jour${option.joursCouverts > 1 ? 's' : ''} de la formule`
+      : avail + ' vélo' + (avail > 1 ? 's' : '') + ' disponible' + (avail > 1 ? 's' : '')}`;
     cells += `
       <button type="button" class="${classes.join(' ')}" ${disabled ? 'disabled' : ''}
               data-day="${iso}" aria-label="${VB.esc(label)}">
@@ -174,6 +191,11 @@ VB.renderCalendar = draft => {
       <span><i class="limited"></i>Places limitées</span>
       <span><i class="full"></i>Complet</span>
     </div>
+    <p class="cal-help">Choisissez le jour de départ : la formule
+      « ${VB.esc(option.label)} » couvre ${option.joursCouverts}
+      jour${option.joursCouverts > 1 ? 's' : ''}${VB.joursDeDepartPossibles(option) ? ' et part le vendredi' : ''}.
+      Seuls les jours où ${draft.quantity > 1 ? `les ${draft.quantity} vélos sont libres` : 'un vélo est libre'}
+      sur toute la période sont proposés. ${VB.formatShort(start)} → ${VB.formatShort(end)}.</p>
     <p class="cal-summary ${ok ? 'ok' : 'ko'}">
       <span>${ok ? '✓' : '⚠'}</span>
       <span>${ok
@@ -326,11 +348,6 @@ VB.viewBooking = draft => {
         </div>` : ''}
 
         <div class="card">
-          <p class="section-label">Dates${VB.hasSizeChoice() ? ` · taille ${VB.esc(VB.variantById(draft.variantId).size)}` : ''}</p>
-          <div id="calendar">${VB.renderCalendar(draft)}</div>
-        </div>
-
-        <div class="card">
           <p class="section-label">Formule</p>
           <div class="segmented" role="group" aria-label="Durée de location">
             ${VB.formulesEnLigne().map(o => `
@@ -360,6 +377,11 @@ VB.viewBooking = draft => {
           <p class="fine-print" id="stepperWarning" style="${rangeAvail > 0 ? 'display:none' : 'color:var(--warning)'}">
             Complet sur cette période. Merci de choisir d'autres dates.
           </p>
+        </div>
+
+        <div class="card">
+          <p class="section-label">Dates${VB.hasSizeChoice() ? ` · taille ${VB.esc(VB.variantById(draft.variantId).size)}` : ''}</p>
+          <div id="calendar">${VB.renderCalendar(draft)}</div>
         </div>
 
         <div class="card">

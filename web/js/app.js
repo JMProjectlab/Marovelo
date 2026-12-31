@@ -14,7 +14,6 @@ VB.newDraft = () => {
     // pas à la formule — voir `VB.validationProblems`.
     end: VB.addDays(new Date(), 1),
     visibleMonth: VB.startOfDay(new Date()),
-    selectingEnd: false,
     quantity: 1,
     variantId: VB.selectedVariantId || VB.BIKE.variants[0].id,
     pricingOptionId: VB.formulesEnLigne()[0].id,
@@ -1018,12 +1017,26 @@ VB.bindEvents = () => {
     }
 
     if (t.dataset.option) {
-      VB.draft.pricingOptionId = t.dataset.option;
+      const d = VB.draft;
+      d.pricingOptionId = t.dataset.option;
+      /* Changer de formule change la durée, donc les dates. Le week-end
+         impose en plus un départ le vendredi : si le jour retenu n'en est
+         pas un, on avance jusqu'au prochain. Sans ce recalage, le client
+         gardait son mardi à l'écran pour une formule qui part le
+         vendredi 19 h. */
+      if (!VB.departPossible(VB.startOfDay(d.start), VB.currentOption(d))) {
+        let j = VB.startOfDay(d.start);
+        for (let i = 0; i < 7 && !VB.departPossible(j, VB.currentOption(d)); i++) j = VB.addDays(j, 1);
+        d.start = j;
+        d.visibleMonth = new Date(j.getFullYear(), j.getMonth(), 1);
+      }
+      VB.alignerDates(d);
+      VB.clampQuantity(d);
       document.querySelectorAll('[data-option]').forEach(b =>
         b.setAttribute('aria-pressed', b.dataset.option === t.dataset.option));
       const schedule = document.getElementById('optionSchedule');
-      if (schedule) schedule.textContent = VB.currentOption(VB.draft).schedule;
-      VB.refreshSummary();
+      if (schedule) schedule.textContent = VB.currentOption(d).schedule;
+      VB.refreshCalendar(); VB.refreshStepper(); VB.refreshSummary();
       return VB.refreshValidation();
     }
     if (t.dataset.month) {
@@ -1032,10 +1045,13 @@ VB.bindEvents = () => {
       return VB.refreshCalendar();
     }
     if (t.dataset.day) {
-      const day = VB.fromISO(t.dataset.day);
+      /* Un seul clic : le jour choisi est le DÉPART, et la formule donne la
+         date de fin. Avant, deux clics posaient un intervalle libre que la
+         formule ne couvrait pas forcément — c'est le bug signalé par le
+         loueur le 31/12/2026. Voir `VB.alignerDates`. */
       const d = VB.draft;
-      if (d.selectingEnd && day >= VB.startOfDay(d.start)) { d.end = day; d.selectingEnd = false; }
-      else { d.start = day; d.end = day; d.selectingEnd = true; }
+      d.start = VB.fromISO(t.dataset.day);
+      VB.alignerDates(d);
       VB.clampQuantity(d);
       VB.refreshCalendar(); VB.refreshStepper(); VB.refreshSummary();
       return VB.refreshValidation();

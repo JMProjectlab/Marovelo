@@ -37,3 +37,42 @@ struct PricingOption: Identifiable, Hashable {
         price.formatted(.currency(code: "EUR"))
     }
 }
+
+/// La formule décide des dates.
+///
+/// Miroir de `VB.finDeLaFormule`, `VB.alignerDates` et `VB.departPossible`
+/// (`web/js/domain.js`). Une formule a une durée : la journée couvre une date,
+/// le week-end trois, la semaine sept. Le calendrier laissait choisir
+/// n'importe quel intervalle et les deux ne se parlaient pas — le loueur l'a
+/// signalé le 31/12/2026 (« deux semaines ne me facturent qu'une semaine »).
+/// La date de fin se déduit donc du jour de départ, elle ne se choisit plus.
+extension PricingOption {
+    /// La date de fin qu'impose la formule à partir d'un jour de départ.
+    func endDate(from start: Date, calendar: Calendar = .current) -> Date {
+        let day = calendar.startOfDay(for: start)
+        return calendar.date(byAdding: .day, value: max(1, coveredDays) - 1, to: day) ?? day
+    }
+
+    /// Le week-end part le vendredi à 19 h : aucun autre jour de départ n'a de
+    /// sens. `nil` = la formule part n'importe quel jour.
+    /// `weekday` suit la convention de `Calendar` : dimanche = 1, vendredi = 6.
+    var allowedDepartureWeekdays: Set<Int>? {
+        id == "weekend" ? [6] : nil
+    }
+
+    func canDepart(on day: Date, calendar: Calendar = .current) -> Bool {
+        guard let allowed = allowedDepartureWeekdays else { return true }
+        return allowed.contains(calendar.component(.weekday, from: day))
+    }
+
+    /// Le premier jour de départ possible à partir d'une date, la date
+    /// elle-même comprise. Sert à recaler l'écran quand on change de formule.
+    func nextPossibleDeparture(from day: Date, calendar: Calendar = .current) -> Date {
+        var candidate = calendar.startOfDay(for: day)
+        for _ in 0..<7 {
+            if canDepart(on: candidate, calendar: calendar) { return candidate }
+            candidate = calendar.date(byAdding: .day, value: 1, to: candidate) ?? candidate
+        }
+        return candidate
+    }
+}

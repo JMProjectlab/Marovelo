@@ -372,6 +372,44 @@ VB.retoursLe = jour => VB.state.reservations
    Le jour où les réservations passeront par un serveur, c'est ce contrôle-là
    qui devra devenir une transaction côté serveur. */
 
+/* ---------- La formule décide des dates ----------
+ *
+ * Une formule a une durée : la journée en couvre une, le week-end trois
+ * dates de calendrier, la semaine sept. Le calendrier, lui, laissait
+ * choisir n'importe quel intervalle, et les deux ne se parlaient pas.
+ * Le loueur l'a signalé le 31/12/2026 de deux façons, qui n'en font
+ * qu'une : « ce que tu sélectionnes dans le calendrier n'est pas pris en
+ * compte », et « deux semaines ne me facturent qu'une semaine dans le
+ * total en bas ». Le prix venait de la formule, les dates du calendrier,
+ * et rien ne les recoupait avant l'écran de paiement.
+ *
+ * Désormais la date de fin se DÉDUIT : on choisit un jour de départ, la
+ * formule donne le reste. Le contrôle de `VB.validationProblems` devient
+ * donc inatteignable depuis l'interface ; il reste, parce qu'il protège
+ * une réservation reprise d'ailleurs, et le serveur garde le sien.
+ */
+
+/** La date de fin qu'impose la formule à partir d'un jour de départ. */
+VB.finDeLaFormule = (start, option) =>
+  VB.addDays(start, Math.max(1, option.joursCouverts) - 1);
+
+/** Pose les dates d'un brouillon à partir de son jour de départ et de sa
+    formule. À appeler après tout changement de l'un ou de l'autre. */
+VB.alignerDates = draft => {
+  draft.start = VB.startOfDay(draft.start);
+  draft.end = VB.finDeLaFormule(draft.start, VB.currentOption(draft));
+  return draft;
+};
+
+/** Le week-end part le vendredi à 19 h : aucun autre jour de départ n'a
+    de sens. Les autres formules partent n'importe quel jour. */
+VB.joursDeDepartPossibles = option => option.id === 'weekend' ? [5] : null;
+
+VB.departPossible = (day, option) => {
+  const jours = VB.joursDeDepartPossibles(option);
+  return !jours || jours.includes(day.getDay());
+};
+
 /** Renvoie un message d'erreur, ou `null` si la réservation est recevable.
     `excludeId` retire une réservation du calcul de disponibilité, pour pouvoir
     revalider une réservation déjà enregistrée sans qu'elle se compte elle-même. */

@@ -103,12 +103,16 @@ struct NewReservationView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                AvailabilityCalendarView(
-                    bike: bike,
-                    variant: selectedVariant,
-                    startDate: $startDate,
-                    endDate: $endDate
-                )
+                if let option = selectedPricingOption {
+                    AvailabilityCalendarView(
+                        bike: bike,
+                        variant: selectedVariant,
+                        startDate: $startDate,
+                        endDate: $endDate,
+                        option: option,
+                        quantity: quantity
+                    )
+                }
 
                 card(title: "Formule") {
                     Picker("Durée", selection: $selectedPricingOptionID) {
@@ -315,6 +319,13 @@ struct NewReservationView: View {
         .onChange(of: startDate) { _, _ in clampQuantity() }
         .onChange(of: endDate) { _, _ in clampQuantity() }
         .onChange(of: selectedVariantID) { _, _ in clampQuantity() }
+        /* Changer de formule change la durée, donc les dates. Le week-end
+           impose en plus un départ le vendredi : si le jour retenu n'en est
+           pas un, on avance jusqu'au prochain. Sans ce recalage, le client
+           gardait son mardi à l'écran pour une formule qui part le
+           vendredi 19 h. Miroir du gestionnaire `data-option` (web/js/app.js). */
+        .onChange(of: selectedPricingOptionID) { _, _ in alignDates() }
+        .onAppear { alignDates() }
         .alert(
             "Impossible de confirmer",
             isPresented: Binding(
@@ -397,6 +408,16 @@ struct NewReservationView: View {
     private func clampQuantity() {
         let available = availableForSelectedRange
         quantity = available > 0 ? min(quantity, available) : 1
+    }
+
+    /// Pose les dates à partir du jour de départ et de la formule. Miroir de
+    /// `VB.alignerDates` (web/js/domain.js).
+    private func alignDates() {
+        guard let option = selectedPricingOption else { return }
+        let calendar = Calendar.current
+        let depart = option.nextPossibleDeparture(from: startDate, calendar: calendar)
+        startDate = depart
+        endDate = option.endDate(from: depart, calendar: calendar)
     }
 
     private func attemptSubmit() {
