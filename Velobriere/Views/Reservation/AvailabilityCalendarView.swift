@@ -7,10 +7,15 @@ struct AvailabilityCalendarView: View {
     let variant: BikeVariant
     @Binding var startDate: Date
     @Binding var endDate: Date
+    /// La formule en cours : c'est elle qui donne la durée, donc la date de
+    /// fin, et qui dit quels jours peuvent être un départ.
+    let option: PricingOption
+    /// Le nombre de vélos demandé : un jour dont la période entière ne sert
+    /// pas cette quantité n'est pas un départ possible.
+    let quantity: Int
 
     @EnvironmentObject private var reservationStore: ReservationStore
     @State private var visibleMonth = Calendar.current.startOfDay(for: .now)
-    @State private var isSelectingRangeEnd = false
 
     private let calendar = Calendar.current
 
@@ -117,6 +122,16 @@ struct AvailabilityCalendarView: View {
         let available = reservationStore.availableUnits(for: bike, variant: variant, on: day)
         let isRangeEdge = calendar.isDate(day, inSameDayAs: startDate) || calendar.isDate(day, inSameDayAs: endDate)
         let isInRange = isInSelectedRange(day)
+        /* Ce qui compte n'est pas la disponibilité de ce jour-là, mais celle
+           de toute la période que la formule en déduirait, pour le nombre de
+           vélos demandé. Un vendredi libre dont le dimanche est complet n'est
+           pas un départ de week-end possible. */
+        let canDepart = !isPast && option.canDepart(on: day, calendar: calendar)
+        let availableOverPeriod = canDepart
+            ? reservationStore.availableUnits(for: bike, variant: variant,
+                                              from: day, to: option.endDate(from: day, calendar: calendar))
+            : 0
+        let enoughBikes = availableOverPeriod >= max(1, quantity)
 
         return Button {
             select(day: day)
@@ -141,7 +156,7 @@ struct AvailabilityCalendarView: View {
             )
         }
         .buttonStyle(.plain)
-        .disabled(isPast || available <= 0)
+        .disabled(isPast || available <= 0 || !canDepart || !enoughBikes)
     }
 
     private func indicatorColor(available: Int, isPast: Bool) -> Color {
@@ -194,15 +209,12 @@ struct AvailabilityCalendarView: View {
         return day >= start && day <= end
     }
 
+    /// Un seul geste : le jour choisi est le DÉPART, la formule donne la fin.
+    /// Avant, deux appuis posaient un intervalle libre que la formule ne
+    /// couvrait pas forcément — voir `PricingOption.endDate(from:)`.
     private func select(day: Date) {
-        if isSelectingRangeEnd, day >= calendar.startOfDay(for: startDate) {
-            endDate = day
-            isSelectingRangeEnd = false
-        } else {
-            startDate = day
-            endDate = day
-            isSelectingRangeEnd = true
-        }
+        startDate = day
+        endDate = option.endDate(from: day, calendar: calendar)
     }
 
     // MARK: - Month navigation

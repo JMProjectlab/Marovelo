@@ -54,8 +54,14 @@ fusion dans `main`.
   reparaît dès qu'une deuxième entre dans `VB.BIKE` — voir `VB.hasSizeChoice`
 - Calendrier de disponibilité : chaque jour indique les vélos restants
   (vert disponible / sable places limitées / rouge complet)
-- Réservation : dates, formule, livraison en option, quantité plafonnée à
-  la disponibilité réelle
+- **La formule décide des dates** depuis le 31/12/2026 : on choisit la formule,
+  puis le nombre de vélos, puis le **jour de départ** — la date de fin se
+  déduit (`VB.alignerDates`). Un jour n'est proposé que si la période entière
+  sert la quantité demandée, et le week-end ne part que le vendredi
+  (`VB.departPossible`). Avant, deux clics posaient un intervalle libre que la
+  formule ne couvrait pas : quatorze dates s'affichaient à 139 €
+- Réservation : formule, quantité, dates, livraison en option, quantité
+  plafonnée à la disponibilité réelle
 - Contrôles de saisie : prénom, nom (mis en majuscules), indicatif pays +
   numéro de téléphone, e-mail avec vérification du domaine, acceptation des CGL
   obligatoire
