@@ -41,7 +41,7 @@ enum BikeCatalog {
             BikeExtra(id: "casque", label: "Casque", pricePerDay: 1),
             BikeExtra(id: "panier", label: "Panier", pricePerDay: 1)
         ],
-        deliveryFee: 15,
+        deliveryFee: 10,
         deliveryRadiusKm: 10,
         productURL: URL(string: "https://www.decathlonpro.fr/e-actv-100-lf-c2-id-8983925.html")
     )

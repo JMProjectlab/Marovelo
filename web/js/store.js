@@ -59,7 +59,7 @@ VB.seedReservations = () => {
       start: VB.addDays(today, 9), end: VB.addDays(today, 10), quantity: 2,
       pricingOptionId: 'week', pricingLabel: 'Semaine', pricePerUnit: 139, includesDelivery: true,
       extras: [{ id: 'casque', label: 'Casque', quantity: 14, unitPrice: 1, total: 14 }],
-      deliveryFee: VB.BIKE.deliveryFee, totalPrice: 2 * 139 + 14 + 15,
+      deliveryFee: VB.BIKE.deliveryFee, totalPrice: 2 * 139 + 14 + 10,
       firstName: 'Groupe', lastName: 'RANDO', countryCode: '+33', phone: '06 98 76 54 32',
       email: 'groupe.rando@example.com', notes: 'Casques enfants si possible',
       createdAt: VB.addDays(today, -1), acceptedTermsAt: VB.addDays(today, -1),
