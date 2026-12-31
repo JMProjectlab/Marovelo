@@ -64,7 +64,7 @@ VB.BIKE = {
   extras: [
     { id: 'casque', label: 'Casque', pricePerDay: 1 }
   ],
-  deliveryFee: 15,
+  deliveryFee: 10,
   deliveryRadiusKm: 10,
   totalUnits: 4, // = somme des exemplaires de chaque variante
 
@@ -152,9 +152,11 @@ VB.ACCESSOIRES = [
     note: 'Pour les courses et les sacs',
     pricePerDay: 1, units: 4, compteur: false },
 
-  { id: 'panier-arriere',  emplacement: 'arriere', label: 'Panier arrière',
-    note: 'Sur le porte-bagages',
-    pricePerDay: 1, units: 4, compteur: false },
+  /* Le panier arrière a quitté le catalogue le 31/12/2026 : le loueur n'en
+     achètera pas. Il reste connu de `functions/tarifs.js`, qui doit pouvoir
+     refacturer une réservation prise avant cette date, et de `scene3d.js`,
+     qui sait encore le poser sur le porte-bagages. Rien ici ne le propose
+     plus : l'arrière ne reçoit donc qu'un siège enfant. */
 
   { id: 'siege-yepp-maxi', emplacement: 'arriere', label: 'Siège enfant',
     note: 'Thule Yepp Maxi — enfant de 22 kg au plus, 3 à 6 ans',
@@ -374,7 +376,7 @@ Pièce à présenter sur place au retrait du vélo, obligatoire : carte national
 L'antivol et le support téléphone sont inclus avec chaque vélo.
 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
 Le siège enfant est proposé à 4 € par jour et par vélo, le porte-vélo de voiture à 2 € par jour et par réservation.
-La livraison est proposée en option à 15 €, dans un rayon de 10 km.
+La livraison est proposée en option à 10 €, dans un rayon de 10 km.
 
 Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
 
@@ -393,7 +395,7 @@ Après un retour sans dégât, la caution est libérée sous 48 heures. La banqu
 `Le locataire s'engage à :
 • respecter le code de la route ;
 • ne pas prêter le vélo à un tiers non déclaré ;
-• utiliser systématiquement l'antivol fourni avec le vélo lors de tout stationnement ;
+• utiliser systématiquement l'antivol fourni avec le vélo lors de tout stationnement, en attachant le cadre à un point fixe — un vélo seulement cadenassé sur lui-même n'est pas couvert par l'assurance ;
 • ne pas transporter de passager ni de charge excédant les préconisations du constructeur ;
 • ne pas pratiquer d'usage sportif intensif ou tout-terrain.
 

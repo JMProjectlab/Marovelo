@@ -277,12 +277,12 @@ test('une réservation sans dates lisibles ne se facture pas', () => {
   );
 });
 
-test('la livraison est une ligne à 15 €, une seule fois', () => {
+test('la livraison est une ligne à 10 €, une seule fois', () => {
   const lignes = F.lignesFacture(reservation({ includesDelivery: true }));
   const livraison = lignes.find(l => l.label === 'Livraison à domicile');
   assert.equal(livraison.quantity, 1);
-  assert.equal(livraison.unitPrice, 15);
-  assert.equal(F.total(lignes), 58 + 15);
+  assert.equal(livraison.unitPrice, 10);
+  assert.equal(F.total(lignes), 58 + 10);
 });
 
 test('un prix envoyé par le client est ignoré : la grille du serveur fait foi', () => {

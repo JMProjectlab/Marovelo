@@ -73,6 +73,8 @@ const OPTIONS = [
  * réservation entière : il ne se multiplie pas par les vélos. */
 const ACCESSOIRES = [
   { id: 'panier-avant',    label: 'Panier avant',          pricePerDay: 1, parVelo: true },
+  // Retiré du catalogue client le 31/12/2026 (le loueur n'en achètera pas).
+  // Gardé ici pour refacturer une réservation prise avant cette date.
   { id: 'panier-arriere',  label: 'Panier arrière',        pricePerDay: 1, parVelo: true },
   { id: 'siege-yepp-maxi', label: 'Siège enfant',          pricePerDay: 4, parVelo: true },
   { id: 'siege-qibbel',    label: 'Siège grand enfant',    pricePerDay: 4, parVelo: true },
@@ -87,7 +89,7 @@ const TAILLES = [
 
 const VELO = { name: 'Nakamura Crossover E' };
 
-const LIVRAISON = { label: 'Livraison à domicile', fee: 15 };
+const LIVRAISON = { label: 'Livraison à domicile', fee: 10 };
 
 /** Fenêtre de frais d'annulation, en HEURES avant l'heure de départ. Miroir de
     `VB.CANCELLATION` et de `CancellationPolicy`.
