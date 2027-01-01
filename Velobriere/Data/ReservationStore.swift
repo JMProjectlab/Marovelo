@@ -149,11 +149,17 @@ final class ReservationStore: ObservableObject {
         // Formule introuvable : on laisse passer. Les réservations d'avant
         // `pricingOptionId` n'en portent pas, et le serveur reste l'autorité
         // sur l'argent — c'est lui qui refuse d'émettre, pas cet écran.
+        //
+        // La Durée libre prend sa durée dans ces mêmes dates : `coveredDays`
+        // devient donc la durée demandée tant qu'elle reste dans ses bornes, et
+        // `nil` au-delà — hors bornes, elle n'a pas de prix, et le serveur
+        // refusera d'émettre.
         if let option = Self.pricingOption(for: reservation, in: bike) {
             let selected = Self.immobilisedDays(from: start, to: end)
-            guard selected <= option.coveredDays else {
+            let covered = option.coveredDays(requesting: selected)
+            guard let covered, selected <= covered else {
                 throw ReservationError.formulaDoesNotCoverDates(formula: option.label,
-                                                                covered: option.coveredDays,
+                                                                covered: covered ?? option.maxDays,
                                                                 selected: selected)
             }
         }

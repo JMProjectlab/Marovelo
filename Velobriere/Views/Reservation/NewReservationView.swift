@@ -57,7 +57,7 @@ struct NewReservationView: View {
                 ReservationExtra(
                     id: extra.id,
                     label: extra.label,
-                    quantity: option.billedDays * quantity,
+                    quantity: option.billedDays(requesting: immobilisedDays) * quantity,
                     unitPrice: extra.pricePerDay
                 )
             }
@@ -67,8 +67,28 @@ struct NewReservationView: View {
         selectedExtras.reduce(0) { $0 + $1.total }
     }
 
+    /// Les dates immobilisées, bornes comprises : c'est d'elles que la Durée
+    /// libre tire son palier et ses jours facturés.
+    private var immobilisedDays: Int {
+        ReservationStore.immobilisedDays(from: startDate, to: endDate)
+    }
+
+    /// Le prix de la formule pour la période retenue. `nil` si cette durée n'a
+    /// pas de palier : `attemptSubmit` refuse alors la réservation.
+    private var formulaPrice: Double? {
+        selectedPricingOption?.price(requesting: immobilisedDays)
+    }
+
+    /// Le prix affiché sur la ligne de résumé. Pour une durée sans palier, on
+    /// retombe sur le plancher de la formule plutôt que sur zéro : la
+    /// réservation sera de toute façon refusée à la validation.
+    private func rowPrice(for option: PricingOption) -> Double {
+        let tarife: Double? = option.price(requesting: immobilisedDays)
+        return tarife ?? option.price
+    }
+
     private var totalPrice: Double {
-        let base = (selectedPricingOption?.price ?? 0) * Double(quantity)
+        let base = (formulaPrice ?? 0) * Double(quantity)
         return base + extrasTotal + (includesDelivery ? bike.deliveryFee : 0)
     }
 
@@ -260,7 +280,7 @@ struct NewReservationView: View {
                                 .font(Theme.Fonts.body(14))
                                 .foregroundStyle(Theme.Colors.ink)
                             Spacer()
-                            Text((option.price * Double(quantity)).formatted(.currency(code: "EUR")))
+                            Text((rowPrice(for: option) * Double(quantity)).formatted(.currency(code: "EUR")))
                                 .font(Theme.Fonts.body(14))
                                 .foregroundStyle(Theme.Colors.ink)
                         }
@@ -417,7 +437,7 @@ struct NewReservationView: View {
         let calendar = Calendar.current
         let depart = option.nextPossibleDeparture(from: startDate, calendar: calendar)
         startDate = depart
-        endDate = option.endDate(from: depart, calendar: calendar)
+        endDate = option.endDate(from: depart, chosen: option.isFreeDuration ? endDate : nil, calendar: calendar)
     }
 
     private func attemptSubmit() {
@@ -433,8 +453,10 @@ struct NewReservationView: View {
         // La règle appartient au magasin, qui la fait respecter dans `validate`.
         // On la consulte ici pour que le client voie le problème dans le même
         // message que les autres, et non après avoir corrigé son adresse.
-        let immobilisedDays = ReservationStore.immobilisedDays(from: startDate, to: endDate)
-        let formulaIssue = selectedPricingOption.map { immobilisedDays > $0.coveredDays } ?? false
+        let formulaIssue = selectedPricingOption.map { option in
+            guard let covered = option.coveredDays(requesting: immobilisedDays) else { return true }
+            return immobilisedDays > covered || option.price(requesting: immobilisedDays) == nil
+        } ?? false
 
         guard missingFields.isEmpty, !hasAvailabilityIssue, !formulaIssue, acceptedTerms else {
             var message = ""
@@ -447,9 +469,10 @@ struct NewReservationView: View {
             }
             if formulaIssue, let option = selectedPricingOption {
                 if !message.isEmpty { message += " " }
-                message += ReservationError.formulaDoesNotCoverDates(formula: option.label,
-                                                                      covered: option.coveredDays,
-                                                                      selected: immobilisedDays)
+                message += ReservationError.formulaDoesNotCoverDates(
+                    formula: option.label,
+                    covered: option.coveredDays(requesting: immobilisedDays) ?? (option.isFreeDuration ? option.maxDays : option.coveredDays),
+                    selected: immobilisedDays)
                     .localizedDescription
             }
             if !acceptedTerms {
@@ -574,7 +597,7 @@ struct NewReservationView: View {
             quantity: quantity,
             pricingOptionId: selectedPricingOption?.id,
             pricingLabel: selectedPricingOption?.label ?? "",
-            pricePerUnit: selectedPricingOption?.price ?? 0,
+            pricePerUnit: formulaPrice ?? 0,
             extras: selectedExtras,
             includesDelivery: includesDelivery,
             deliveryFee: bike.deliveryFee,

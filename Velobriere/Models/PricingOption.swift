@@ -33,8 +33,63 @@ struct PricingOption: Identifiable, Hashable {
     /// membre à membre, et `BikeCatalog` ne pourrait plus le passer.
     var onRequest: Bool = false
 
+    /// Paliers de prix de la **Durée libre**, une entrée par durée en jours.
+    /// Vide pour toute autre formule, et c'est ce vide qui distingue les deux :
+    /// voir `isFreeDuration`.
+    ///
+    /// Elle est la seule formule dont la durée ne vient pas de la grille mais
+    /// des dates choisies. Son prix ne se multiplie donc pas, il se lit ici.
+    /// Les montants sont calés sur les deux prix publiés — 29 € la journée,
+    /// 139 € la semaine — interpolés et arrondis à l'euro, si bien que le
+    /// septième jour retomberait exactement sur le prix de la Semaine. Écrits
+    /// en clair dans les trois copies plutôt que calculés : un arrondi qui
+    /// diverge ferait refuser la facture côté serveur.
+    ///
+    /// Miroir de `paliers` (web/js/data.js et functions/tarifs.js).
+    ///
+    /// TARIF PROVISOIRE du 01/01/2027, en attente du barème du loueur.
+    var tiers: [Int: Double] = [:]
+    /// Bornes de la Durée libre, en jours. Nulles pour les autres formules.
+    var minDays: Int = 0
+    var maxDays: Int = 0
+
+    var isFreeDuration: Bool { !tiers.isEmpty }
+
     var displayPrice: String {
         price.formatted(.currency(code: "EUR"))
+    }
+}
+
+/// Durée et prix, pour une durée demandée.
+///
+/// Ces trois fonctions sont les **seuls** points de lecture de la durée et du
+/// prix d'une formule. Les propriétés `coveredDays`, `billedDays` et `price`
+/// restent justes pour les formules à durée fixe ; pour la Durée libre elles ne
+/// portent que son plancher — deux jours — et les lire directement
+/// facturerait deux jours quelle que soit la période prise.
+///
+/// Miroir de `joursCouvertsDe`, `joursFactures` et `prixFormule`
+/// (web/js/domain.js et functions/tarifs.js). C'est la copie serveur qui fait
+/// foi : elle refuse d'émettre une facture dont la formule ne couvre pas les
+/// dates, ou dont la durée n'a pas de palier.
+extension PricingOption {
+    /// Les dates que la formule autorise à immobiliser, pour la durée demandée.
+    /// `nil` si elle ne l'autorise pas.
+    func coveredDays(requesting days: Int) -> Int? {
+        guard isFreeDuration else { return self.coveredDays }
+        return (minDays...maxDays).contains(days) ? days : nil
+    }
+
+    /// Les jours facturés des options au jour, pour la durée demandée.
+    func billedDays(requesting days: Int) -> Int {
+        isFreeDuration ? days : self.billedDays
+    }
+
+    /// Le prix de la formule pour cette durée, ou `nil` si elle n'est pas
+    /// tarifée. Un `nil` ne se remplace pas par une estimation : la réservation
+    /// est refusée avant le paiement.
+    func price(requesting days: Int) -> Double? {
+        isFreeDuration ? tiers[days] : self.price
     }
 }
 
@@ -48,9 +103,22 @@ struct PricingOption: Identifiable, Hashable {
 /// La date de fin se déduit donc du jour de départ, elle ne se choisit plus.
 extension PricingOption {
     /// La date de fin qu'impose la formule à partir d'un jour de départ.
-    func endDate(from start: Date, calendar: Calendar = .current) -> Date {
+    ///
+    /// La Durée libre n'en impose pas : c'est le client qui la pose, et on se
+    /// contente de ramener `chosen` dans les bornes tarifées. Sans `chosen`,
+    /// elle rend le plancher de la formule — deux jours.
+    func endDate(from start: Date, chosen: Date? = nil, calendar: Calendar = .current) -> Date {
         let day = calendar.startOfDay(for: start)
-        return calendar.date(byAdding: .day, value: max(1, coveredDays) - 1, to: day) ?? day
+        guard isFreeDuration else {
+            return calendar.date(byAdding: .day, value: max(1, coveredDays) - 1, to: day) ?? day
+        }
+        let minimum = calendar.date(byAdding: .day, value: minDays - 1, to: day) ?? day
+        let maximum = calendar.date(byAdding: .day, value: maxDays - 1, to: day) ?? day
+        guard let chosen else { return minimum }
+        let end = calendar.startOfDay(for: chosen)
+        if end < minimum { return minimum }
+        if end > maximum { return maximum }
+        return end
     }
 
     /// Le week-end part le vendredi à 19 h : aucun autre jour de départ n'a de
