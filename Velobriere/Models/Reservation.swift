@@ -138,6 +138,10 @@ enum ReservationError: LocalizedError, Equatable {
     /// Le stock de la taille demandée est insuffisant sur au moins un jour de
     /// la période.
     case notEnoughUnits(available: Int, requested: Int)
+    /// La formule choisie ne couvre pas toutes les dates retenues — une semaine
+    /// de dates déclarée en « Journée », par exemple. Le serveur refuse
+    /// d'émettre une telle facture : autant le dire avant le paiement.
+    case formulaDoesNotCoverDates(formula: String, covered: Int, selected: Int)
     /// Mode partagé : personne n'est connecté, la réservation ne peut pas être
     /// rattachée à un compte.
     case notSignedIn
@@ -160,6 +164,10 @@ enum ReservationError: LocalizedError, Equatable {
             }
             return "Il ne reste que \(available) vélo\(available > 1 ? "s" : "") de cette taille "
                  + "sur la période choisie, pour \(requested) demandé\(requested > 1 ? "s" : "")."
+        case .formulaDoesNotCoverDates(let formula, let covered, let selected):
+            return "La formule « \(formula) » couvre \(covered) jour\(covered > 1 ? "s" : ""), "
+                 + "or vous avez choisi \(selected) dates : choisissez la formule qui "
+                 + "correspond à vos dates, ou réduisez la période."
         case .notSignedIn:
             return "Connectez-vous pour enregistrer votre réservation."
         case .unknownVariant:

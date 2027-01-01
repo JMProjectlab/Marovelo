@@ -99,6 +99,30 @@ final class ReservationStore: ObservableObject {
         save()
     }
 
+    /// La formule d'une réservation, retrouvée par identifiant puis par libellé
+    /// pour celles d'avant `pricingOptionId`. Même repli que `VB.departHourFor`
+    /// côté web.
+    static func pricingOption(for reservation: Reservation, in bike: Bike) -> PricingOption? {
+        bike.pricingOptions.first { $0.id == reservation.pricingOptionId }
+            ?? bike.pricingOptions.first { $0.label == reservation.pricingLabel }
+    }
+
+    /// Dates de calendrier qu'une période immobilise, bornes comprises : du 14
+    /// au 14 fait un jour, du 14 au 21 en fait huit. Même parcours que
+    /// `availableUnits(from:to:)`, qui décide de ce qui est réellement bloqué.
+    static func immobilisedDays(from start: Date, to end: Date) -> Int {
+        let calendar = Calendar.current
+        var day = calendar.startOfDay(for: start)
+        let last = calendar.startOfDay(for: end)
+        var count = 0
+        while day <= last {
+            count += 1
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return max(1, count)
+    }
+
     /// Vérifie qu'une réservation peut être enregistrée. Lève `ReservationError`
     /// sinon.
     func validate(_ reservation: Reservation, now: Date = .now) throws {
@@ -112,6 +136,33 @@ final class ReservationStore: ObservableObject {
 
         let bike = BikeCatalog.all.first { $0.id == reservation.bikeId } ?? BikeCatalog.crossoverE
         let variant = bike.variants.first { $0.id == reservation.variantId }
+
+        // La formule doit couvrir les dates retenues. Les deux se choisissent
+        // séparément — un calendrier, une liste de formules — et rien ne les
+        // recoupait : on pouvait retenir huit dates en restant sur « Journée »,
+        // qui n'en couvre qu'une.
+        //
+        // La borne est d'un seul côté : immobiliser MOINS de jours que la
+        // formule n'en couvre reste permis. C'est prendre plus que ce qu'on
+        // paie qui est refusé.
+        //
+        // Formule introuvable : on laisse passer. Les réservations d'avant
+        // `pricingOptionId` n'en portent pas, et le serveur reste l'autorité
+        // sur l'argent — c'est lui qui refuse d'émettre, pas cet écran.
+        //
+        // La Durée libre prend sa durée dans ces mêmes dates : `coveredDays`
+        // devient donc la durée demandée tant qu'elle reste dans ses bornes, et
+        // `nil` au-delà — hors bornes, elle n'a pas de prix, et le serveur
+        // refusera d'émettre.
+        if let option = Self.pricingOption(for: reservation, in: bike) {
+            let selected = Self.immobilisedDays(from: start, to: end)
+            let covered = option.coveredDays(requesting: selected)
+            guard let covered, selected <= covered else {
+                throw ReservationError.formulaDoesNotCoverDates(formula: option.label,
+                                                                covered: covered ?? option.maxDays,
+                                                                selected: selected)
+            }
+        }
 
         // La disponibilité se calcule sans la réservation examinée : sans cela,
         // revalider une réservation déjà enregistrée la compterait deux fois.

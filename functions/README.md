@@ -244,6 +244,32 @@ pour de l'argent fictif. Essayer sur un autre projet Firebase.
 - **Le règlement du solde** au retrait, et ce qu'il devient sur la facture.
 - **Le visiteur sans compte** : son paiement reste simulé dans son navigateur.
 
+## La purge automatique
+
+`purgeAutomatique` (`functions/purge.js`) tourne chaque lundi à 4 h 17. Elle
+efface ce qui a dépassé la durée annoncée dans la politique de confidentialité.
+
+| Donnée | Durée |
+|---|---|
+| `mail/` | 1 an |
+| `reservations/` sous 120 € | 3 ans après la fin de la location |
+| `reservations/` de 120 € et plus | 10 ans après la fin de la location |
+| `invoices/`, `paiements/` | 10 ans après le 31 décembre de l'année d'émission |
+| comptes et `users/` | 3 ans sans location ni connexion |
+
+- **Dans le doute, elle garde** : date ou montant illisible, rien n'est effacé.
+- **Litige en cours** : poser `conserver: true` sur le document, dans la console.
+- **Les comptes du loueur** (`config/admins`) ne sont jamais effacés. Sans ce
+  document, aucun compte ne l'est.
+- **Le journal** ne contient que des nombres. Une étape en échec fait échouer la
+  fonction, donc se voit dans la console.
+
+Le premier déploiement active l'API **Cloud Scheduler**. Le compte de service
+des fonctions doit pouvoir supprimer des utilisateurs Firebase Auth : à vérifier
+dans le journal au premier passage qui efface un compte.
+
+⚠️ Un effacement est définitif. Le dépôt ne configure aucune sauvegarde.
+
 ## Le mail de confirmation
 
 **Écrit, testé, et envoyé depuis le 27/12/2026.** `envoyerMail`

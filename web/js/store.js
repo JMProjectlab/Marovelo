@@ -59,7 +59,7 @@ VB.seedReservations = () => {
       start: VB.addDays(today, 9), end: VB.addDays(today, 10), quantity: 2,
       pricingOptionId: 'week', pricingLabel: 'Semaine', pricePerUnit: 139, includesDelivery: true,
       extras: [{ id: 'casque', label: 'Casque', quantity: 14, unitPrice: 1, total: 14 }],
-      deliveryFee: VB.BIKE.deliveryFee, totalPrice: 2 * 139 + 14 + 15,
+      deliveryFee: VB.BIKE.deliveryFee, totalPrice: 2 * 139 + 14 + 10,
       firstName: 'Groupe', lastName: 'RANDO', countryCode: '+33', phone: '06 98 76 54 32',
       email: 'groupe.rando@example.com', notes: 'Casques enfants si possible',
       createdAt: VB.addDays(today, -1), acceptedTermsAt: VB.addDays(today, -1),
@@ -80,7 +80,8 @@ VB.saveReservations = () => {
       createdAt: r.createdAt.toISOString(),
       acceptedTermsAt: r.acceptedTermsAt ? r.acceptedTermsAt.toISOString() : null,
       paidAt: r.paidAt ? r.paidAt.toISOString() : null,
-      cancelledAt: r.cancelledAt ? r.cancelledAt.toISOString() : null
+      cancelledAt: r.cancelledAt ? r.cancelledAt.toISOString() : null,
+      hiddenAt: r.hiddenAt ? r.hiddenAt.toISOString() : null
     }))));
   } catch (e) { /* stockage indisponible : la démo continue sans persistance */ }
 };
@@ -98,7 +99,8 @@ VB.loadReservations = () => {
       createdAt: new Date(r.createdAt),
       acceptedTermsAt: r.acceptedTermsAt ? new Date(r.acceptedTermsAt) : null,
       paidAt: r.paidAt ? new Date(r.paidAt) : null,
-      cancelledAt: r.cancelledAt ? new Date(r.cancelledAt) : null
+      cancelledAt: r.cancelledAt ? new Date(r.cancelledAt) : null,
+      hiddenAt: r.hiddenAt ? new Date(r.hiddenAt) : null
     }));
   } catch (e) {
     return VB.seedReservations();
@@ -107,11 +109,22 @@ VB.loadReservations = () => {
 
 VB.reservationById = id => VB.state.reservations.find(r => r.id === id);
 
-/** Retire une réservation. Réservé aux réservations déjà annulées : une
-    réservation payée passe par l'annulation, qui applique frais et avoir. */
+/** Masque une réservation de la liste du client. Réservé aux réservations
+    déjà annulées : une réservation payée passe par l'annulation, qui
+    applique frais et avoir.
+
+    On ne l'efface pas de `VB.state.reservations` : `firestore.rules` interdit
+    de toute façon de supprimer le document (l'historique comptable doit
+    rester consultable), et l'écoute Firestore en cours redessinerait la
+    réservation à la prochaine mise à jour du serveur si on l'avait sortie du
+    tableau local. `hiddenAt` est donc posé sur la réservation elle-même et
+    suit le même chemin de synchronisation que l'annulation. */
 VB.removeReservation = id => {
-  VB.state.reservations = VB.state.reservations.filter(r => r.id !== id);
+  const r = VB.reservationById(id);
+  if (!r) return null;
+  r.hiddenAt = new Date();
   VB.saveReservations();
+  return r;
 };
 
 /* ---------- Factures ---------- */

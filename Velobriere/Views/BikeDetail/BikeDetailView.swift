@@ -59,10 +59,18 @@ struct BikeDetailView: View {
                             Spacer()
                             // Le prix reste dans le catalogue et dans les CGL ;
                             // c'est le bouton de réservation qu'on retire, pas
-                            // le tarif.
-                            Text(option.onRequest ? "Sur demande" : option.displayPrice)
-                                .font(Theme.Fonts.body(14, weight: .semibold))
-                                .foregroundStyle(Theme.Colors.primaryStrong)
+                            // le tarif. Et « Sur demande » appelle, comme sur le
+                            // site : annoncer une demande sans donner par où
+                            // elle passe laisse le client devant un mur.
+                            if option.onRequest {
+                                Link("Sur demande", destination: URL(string: "tel:+33607343797")!)
+                                    .font(Theme.Fonts.body(14, weight: .semibold))
+                                    .foregroundStyle(Theme.Colors.primaryStrong)
+                            } else {
+                                Text(option.displayPrice)
+                                    .font(Theme.Fonts.body(14, weight: .semibold))
+                                    .foregroundStyle(Theme.Colors.primaryStrong)
+                            }
                         }
                         if option.id != bike.pricingOptions.last?.id {
                             Divider()

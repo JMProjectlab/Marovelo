@@ -7,10 +7,19 @@ struct AvailabilityCalendarView: View {
     let variant: BikeVariant
     @Binding var startDate: Date
     @Binding var endDate: Date
+    /// La formule en cours : c'est elle qui donne la durée, donc la date de
+    /// fin, et qui dit quels jours peuvent être un départ.
+    let option: PricingOption
+    /// Le nombre de vélos demandé : un jour dont la période entière ne sert
+    /// pas cette quantité n'est pas un départ possible.
+    let quantity: Int
 
     @EnvironmentObject private var reservationStore: ReservationStore
     @State private var visibleMonth = Calendar.current.startOfDay(for: .now)
-    @State private var isSelectingRangeEnd = false
+    /// Armé uniquement par la Durée libre, après que le départ a été posé : le
+    /// prochain appui désigne alors le RETOUR. Toute autre formule se choisit
+    /// en un seul appui, et ne l'arme jamais.
+    @State private var awaitingReturnDay = false
 
     private let calendar = Calendar.current
 
@@ -48,7 +57,13 @@ struct AvailabilityCalendarView: View {
             weekdayHeader
             dayGrid
             legend
+            help
             summary
+        }
+        .onChange(of: option.id) { _, _ in
+            // Changer de formule remet le geste à zéro : la Durée libre attend
+            // un retour, toute autre formule n'en attend aucun.
+            awaitingReturnDay = option.isFreeDuration
         }
         .padding(Theme.Spacing.md)
         .background(Theme.Colors.surface)
@@ -119,6 +134,30 @@ struct AvailabilityCalendarView: View {
         let available = reservationStore.availableUnits(for: bike, variant: variant, on: day)
         let isRangeEdge = calendar.isDate(day, inSameDayAs: startDate) || calendar.isDate(day, inSameDayAs: endDate)
         let isInRange = isInSelectedRange(day)
+        /* Ce qui compte n'est pas la disponibilité de ce jour-là, mais celle
+           de toute la période que la formule en déduirait, pour le nombre de
+           vélos demandé. Un vendredi libre dont le dimanche est complet n'est
+           pas un départ de week-end possible. */
+        let canDepart = !isPast && option.canDepart(on: day, calendar: calendar)
+        /* En attente d'un retour, la case est jugée comme un RETOUR possible :
+           la période va du départ déjà posé à ce jour-là, et sa durée doit
+           tomber dans les paliers tarifés de la Durée libre. */
+        let daysIfReturn = pickingReturn
+            ? (calendar.dateComponents([.day], from: calendar.startOfDay(for: startDate), to: day).day ?? -1) + 1
+            : 0
+        let returnIsPriced = pickingReturn && option.coveredDays(requesting: daysIfReturn) != nil
+        let availableOverPeriod: Int = {
+            guard !isPast else { return 0 }
+            if pickingReturn {
+                guard returnIsPriced else { return 0 }
+                return reservationStore.availableUnits(for: bike, variant: variant,
+                                                       from: calendar.startOfDay(for: startDate), to: day)
+            }
+            guard canDepart else { return 0 }
+            return reservationStore.availableUnits(for: bike, variant: variant,
+                                                   from: day, to: option.endDate(from: day, calendar: calendar))
+        }()
+        let enoughBikes = availableOverPeriod >= max(1, quantity)
 
         return Button {
             select(day: day)
@@ -143,8 +182,13 @@ struct AvailabilityCalendarView: View {
             )
         }
         .buttonStyle(.plain)
-        .disabled(isPast || available <= 0)
+        .disabled(isPast || available <= 0 || !enoughBikes
+                  || (pickingReturn ? !returnIsPriced : !canDepart))
     }
+
+    /// Vrai quand le prochain appui désigne un retour : la Durée libre, et elle
+    /// seule, une fois son départ posé.
+    private var pickingReturn: Bool { option.isFreeDuration && awaitingReturnDay }
 
     private func indicatorColor(available: Int, isPast: Bool) -> Color {
         guard !isPast else { return .clear }
@@ -169,6 +213,20 @@ struct AvailabilityCalendarView: View {
             Text(label)
                 .font(Theme.Fonts.body(11))
                 .foregroundStyle(Theme.Colors.inkSoft)
+        }
+    }
+
+    /// Ce que le prochain appui va poser. Muet pour les formules à durée fixe :
+    /// leur calendrier n'a qu'un geste, et l'écran le dit déjà.
+    @ViewBuilder
+    private var help: some View {
+        if option.isFreeDuration {
+            Text(awaitingReturnDay
+                 ? "Choisissez maintenant le jour de retour, de \(option.minDays) à \(option.maxDays) jours après le départ."
+                 : "Choisissez le jour de départ, puis le jour de retour.")
+                .font(Theme.Fonts.body(11))
+                .foregroundStyle(Theme.Colors.inkSoft)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -198,15 +256,24 @@ struct AvailabilityCalendarView: View {
         return day >= start && day <= end
     }
 
+    /// Un seul geste : le jour choisi est le DÉPART, la formule donne la fin.
+    /// Avant, deux appuis posaient un intervalle libre que la formule ne
+    /// couvrait pas forcément — voir `PricingOption.endDate(from:chosen:)`.
+    ///
+    /// La Durée libre fait exception, et elle seule : sa durée n'est pas dans
+    /// la grille, donc le second appui pose le retour. Ce n'est pas l'ancien
+    /// défaut qui revient — le prix suit ici les dates au lieu de les ignorer,
+    /// et `endDate(from:chosen:)` ramène de toute façon le retour dans les
+    /// bornes tarifées.
     private func select(day: Date) {
-        if isSelectingRangeEnd, day >= calendar.startOfDay(for: startDate) {
-            endDate = day
-            isSelectingRangeEnd = false
-        } else {
-            startDate = day
-            endDate = day
-            isSelectingRangeEnd = true
+        if pickingReturn, day > calendar.startOfDay(for: startDate) {
+            endDate = option.endDate(from: startDate, chosen: day, calendar: calendar)
+            awaitingReturnDay = false
+            return
         }
+        startDate = day
+        endDate = option.endDate(from: day, calendar: calendar)
+        awaitingReturnDay = option.isFreeDuration
     }
 
     // MARK: - Month navigation

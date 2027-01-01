@@ -141,7 +141,8 @@ enum LegalContent {
                 id: "conservation",
                 heading: "Durée de conservation",
                 body: """
-                • Coordonnées et réservations : trois ans à compter de la dernière location.
+                • Coordonnées et réservations de moins de 120 € : trois ans à compter de la dernière location.
+                • Réservations de 120 € et plus : dix ans à compter de la fin de la location, comme l'impose l'article L213-1 du Code de la consommation pour les contrats conclus en ligne.
                 • Factures et avoirs : dix ans à compter de la clôture de l'exercice comptable, comme l'impose l'article L123-22 du Code de commerce.
 
                 Les données gardées sur votre appareil s'effacent quand vous désinstallez l'application.
@@ -210,7 +211,7 @@ enum LegalContent {
 
                 L'antivol et le support téléphone sont inclus avec chaque vélo.
                 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
-                La livraison est proposée en option à 15 €, dans un rayon de 15 km.
+                La livraison est proposée en option à 10 €, dans un rayon de 10 km.
 
                 Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
 
@@ -239,7 +240,7 @@ enum LegalContent {
                 Le locataire s'engage à :
                 • respecter le code de la route ;
                 • ne pas prêter le vélo à un tiers non déclaré ;
-                • utiliser systématiquement l'antivol fourni avec le vélo lors de tout stationnement ;
+                • utiliser systématiquement l'antivol fourni avec le vélo lors de tout stationnement, en attachant le cadre à un point fixe — un vélo seulement cadenassé sur lui-même n'est pas couvert par l'assurance ;
                 • ne pas transporter de passager ni de charge excédant les préconisations du constructeur ;
                 • ne pas pratiquer d'usage sportif intensif ou tout-terrain.
 

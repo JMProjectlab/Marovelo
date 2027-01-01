@@ -8,7 +8,11 @@ struct NewReservationView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var startDate = Calendar.current.startOfDay(for: .now).addingTimeInterval(86_400)
-    @State private var endDate = Calendar.current.startOfDay(for: .now).addingTimeInterval(2 * 86_400)
+    // Une seule date, parce que la formule par défaut est la première formule
+    // en ligne — la Journée, qui n'en couvre qu'une. Ouvrir l'écran sur deux
+    // dates faisait facturer 29 € une location de deux jours à tout client qui
+    // ne touchait pas à la formule.
+    @State private var endDate = Calendar.current.startOfDay(for: .now).addingTimeInterval(86_400)
     @State private var quantity = 1
     @State private var selectedVariantID: String
     @State private var selectedPricingOptionID: String
@@ -53,7 +57,7 @@ struct NewReservationView: View {
                 ReservationExtra(
                     id: extra.id,
                     label: extra.label,
-                    quantity: option.billedDays * quantity,
+                    quantity: option.billedDays(requesting: immobilisedDays) * quantity,
                     unitPrice: extra.pricePerDay
                 )
             }
@@ -63,8 +67,28 @@ struct NewReservationView: View {
         selectedExtras.reduce(0) { $0 + $1.total }
     }
 
+    /// Les dates immobilisées, bornes comprises : c'est d'elles que la Durée
+    /// libre tire son palier et ses jours facturés.
+    private var immobilisedDays: Int {
+        ReservationStore.immobilisedDays(from: startDate, to: endDate)
+    }
+
+    /// Le prix de la formule pour la période retenue. `nil` si cette durée n'a
+    /// pas de palier : `attemptSubmit` refuse alors la réservation.
+    private var formulaPrice: Double? {
+        selectedPricingOption?.price(requesting: immobilisedDays)
+    }
+
+    /// Le prix affiché sur la ligne de résumé. Pour une durée sans palier, on
+    /// retombe sur le plancher de la formule plutôt que sur zéro : la
+    /// réservation sera de toute façon refusée à la validation.
+    private func rowPrice(for option: PricingOption) -> Double {
+        let tarife: Double? = option.price(requesting: immobilisedDays)
+        return tarife ?? option.price
+    }
+
     private var totalPrice: Double {
-        let base = (selectedPricingOption?.price ?? 0) * Double(quantity)
+        let base = (formulaPrice ?? 0) * Double(quantity)
         return base + extrasTotal + (includesDelivery ? bike.deliveryFee : 0)
     }
 
@@ -101,12 +125,16 @@ struct NewReservationView: View {
                     }
                 }
 
-                AvailabilityCalendarView(
-                    bike: bike,
-                    variant: selectedVariant,
-                    startDate: $startDate,
-                    endDate: $endDate
-                )
+                if let option = selectedPricingOption {
+                    AvailabilityCalendarView(
+                        bike: bike,
+                        variant: selectedVariant,
+                        startDate: $startDate,
+                        endDate: $endDate,
+                        option: option,
+                        quantity: quantity
+                    )
+                }
 
                 card(title: "Formule") {
                     Picker("Durée", selection: $selectedPricingOptionID) {
@@ -124,9 +152,15 @@ struct NewReservationView: View {
 
                     // Ne pas la taire : le client qui la cherche doit savoir
                     // qu'elle existe et par où elle passe.
+                    //
+                    // Deux lignes et non une : `Theme.Fonts.body` est
+                    // `relativeTo: .body`, donc le texte grossit avec le réglage
+                    // système. Libellé et numéro côte à côte tiennent au réglage
+                    // par défaut et débordent au-delà — en tronquant le numéro,
+                    // chez ceux-là mêmes qui préfèrent appeler.
                     ForEach(bike.onRequestPricingOptions) { option in
-                        HStack(spacing: 4) {
-                            Text("\(option.label) : sur demande, au")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(option.label) : sur demande")
                                 .font(Theme.Fonts.body(12))
                                 .foregroundStyle(Theme.Colors.inkSoft)
                             Link("06 07 34 37 97", destination: URL(string: "tel:+33607343797")!)
@@ -258,7 +292,7 @@ struct NewReservationView: View {
                                 .font(Theme.Fonts.body(14))
                                 .foregroundStyle(Theme.Colors.ink)
                             Spacer()
-                            Text((option.price * Double(quantity)).formatted(.currency(code: "EUR")))
+                            Text((rowPrice(for: option) * Double(quantity)).formatted(.currency(code: "EUR")))
                                 .font(Theme.Fonts.body(14))
                                 .foregroundStyle(Theme.Colors.ink)
                         }
@@ -317,6 +351,13 @@ struct NewReservationView: View {
         .onChange(of: startDate) { _, _ in clampQuantity() }
         .onChange(of: endDate) { _, _ in clampQuantity() }
         .onChange(of: selectedVariantID) { _, _ in clampQuantity() }
+        /* Changer de formule change la durée, donc les dates. Le week-end
+           impose en plus un départ le vendredi : si le jour retenu n'en est
+           pas un, on avance jusqu'au prochain. Sans ce recalage, le client
+           gardait son mardi à l'écran pour une formule qui part le
+           vendredi 19 h. Miroir du gestionnaire `data-option` (web/js/app.js). */
+        .onChange(of: selectedPricingOptionID) { _, _ in alignDates() }
+        .onAppear { alignDates() }
         .alert(
             "Impossible de confirmer",
             isPresented: Binding(
@@ -401,6 +442,16 @@ struct NewReservationView: View {
         quantity = available > 0 ? min(quantity, available) : 1
     }
 
+    /// Pose les dates à partir du jour de départ et de la formule. Miroir de
+    /// `VB.alignerDates` (web/js/domain.js).
+    private func alignDates() {
+        guard let option = selectedPricingOption else { return }
+        let calendar = Calendar.current
+        let depart = option.nextPossibleDeparture(from: startDate, calendar: calendar)
+        startDate = depart
+        endDate = option.endDate(from: depart, chosen: option.isFreeDuration ? endDate : nil, calendar: calendar)
+    }
+
     private func attemptSubmit() {
         var missingFields: [String] = []
         if customerFirstName.trimmingCharacters(in: .whitespaces).isEmpty { missingFields.append("votre prénom") }
@@ -411,7 +462,15 @@ struct NewReservationView: View {
         let available = availableForSelectedRange
         let hasAvailabilityIssue = endDate < startDate || available <= 0 || quantity > available
 
-        guard missingFields.isEmpty, !hasAvailabilityIssue, acceptedTerms else {
+        // La règle appartient au magasin, qui la fait respecter dans `validate`.
+        // On la consulte ici pour que le client voie le problème dans le même
+        // message que les autres, et non après avoir corrigé son adresse.
+        let formulaIssue = selectedPricingOption.map { option in
+            guard let covered = option.coveredDays(requesting: immobilisedDays) else { return true }
+            return immobilisedDays > covered || option.price(requesting: immobilisedDays) == nil
+        } ?? false
+
+        guard missingFields.isEmpty, !hasAvailabilityIssue, !formulaIssue, acceptedTerms else {
             var message = ""
             if !missingFields.isEmpty {
                 message += "Merci de renseigner \(listFormatted(missingFields))."
@@ -421,6 +480,14 @@ struct NewReservationView: View {
                 message += bike.hasSizeChoice
                     ? "Il ne reste pas assez de vélos en taille \(selectedVariant.size) sur la période choisie : changez de taille, de dates ou de quantité."
                     : "Il ne reste pas assez de vélos sur la période choisie : changez de dates ou de quantité."
+            }
+            if formulaIssue, let option = selectedPricingOption {
+                if !message.isEmpty { message += " " }
+                message += ReservationError.formulaDoesNotCoverDates(
+                    formula: option.label,
+                    covered: option.coveredDays(requesting: immobilisedDays) ?? (option.isFreeDuration ? option.maxDays : option.coveredDays),
+                    selected: immobilisedDays)
+                    .localizedDescription
             }
             if !acceptedTerms {
                 if !message.isEmpty { message += " " }
@@ -544,7 +611,7 @@ struct NewReservationView: View {
             quantity: quantity,
             pricingOptionId: selectedPricingOption?.id,
             pricingLabel: selectedPricingOption?.label ?? "",
-            pricePerUnit: selectedPricingOption?.price ?? 0,
+            pricePerUnit: formulaPrice ?? 0,
             extras: selectedExtras,
             includesDelivery: includesDelivery,
             deliveryFee: bike.deliveryFee,

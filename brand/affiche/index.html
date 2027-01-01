@@ -12,35 +12,92 @@
   @font-face { font-family: "Work Sans"; font-weight: 500; src: url(../assets/fonts/worksans-500-latin.woff2); }
   @font-face { font-family: Caveat; font-weight: 600; src: url(../assets/fonts/caveat-600-latin.woff2); }
   @page { size: 210mm 297mm; margin: 0; }
+  /* Palette « marque imprimée » de la charte, et rien d'autre.
+     Le loueur a refusé la version au bloc vert foncé (27/12/2026) : « trop tranché ».
+     Ce qui tranchait n'était pas le texte, c'était le décor — la couture entre le
+     crème du haut et le bloc sombre du bas opposait 11,8:1 sans porter un seul mot.
+     On l'a donc supprimée, pas adoucie : tout vit sur le même fond. Le contraste
+     ne subsiste que là où il sert à lire un prix de loin. */
+  :root {
+    --brume:  #F5F2E9;  /* Blanc Brume  — fond de l'imprimé */
+    --carte:  #F2E8D5;  /* Sable Brière éclairci — encadrés de prix */
+    --sable:  #E6D3A3;  /* Sable Brière — filets et bordures */
+    --vert:   #235741;  /* Vert Rivière approfondi — réservé au texte (voir plus bas) */
+    --roseau: #7DA17A;  /* Vert Roseau  — filets décoratifs */
+  }
+  /* --vert fonce le Vert Rivière #2F6F4F de la charte, et lui seul, pour le texte.
+     Sur la carte sable, #2F6F4F tombe à 4,9:1 ; approfondi il rend 6,9:1, soit le
+     contraste qu'avaient les prix sur l'ancien bloc ambre (6,85:1). Le prix se lit
+     donc d'aussi loin qu'avant. L'illustration, elle, n'est pas retouchée : la
+     charte fige ses cinq teintes parce qu'elles sont peintes dans le logo. */
   * { box-sizing: border-box; margin: 0; }
   body { width: 210mm; height: 297mm; position: relative; overflow: hidden;
-         background: linear-gradient(#FFE9BF 0, #FFF7E8 95mm, #FFF7E8 100%);
-         font: 500 11.5pt/1.3 "Work Sans", sans-serif; color: #fff;
+         background: var(--brume);
+         font: 500 11.5pt/1.3 "Work Sans", sans-serif; color: var(--vert);
          -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .image { position: absolute; top: 5mm; left: 32mm; width: 146mm; }
-  .slogan { position: absolute; top: 9mm; right: 9mm; text-align: right; color: #0B3B2A;
+  .image { position: absolute; top: 5mm; left: 40mm; width: 130mm; }
+  .slogan { position: absolute; top: 9mm; right: 9mm; text-align: right; color: var(--vert);
             font: 600 21pt/1.05 Caveat, cursive; }
-  .bas { position: absolute; left: 0; right: 0; bottom: 0; height: 147mm; background: #0B3B2A;
-         border-radius: 9mm 9mm 0 0; padding: 7mm 11mm 0; overflow: hidden; }
-  .filigrane { position: absolute; width: 190mm; left: 10mm; top: 0; opacity: .09; }
+  /* Le bloc bas montait de 3 mm et s'ouvrait 7 mm plus bas, parce que l'arrondi du
+     slab sombre marquait la coupure. Sans slab, ce retrait ne se lit plus comme une
+     respiration mais comme un trou sous le logotype : on le resserre.
+
+     Il est passé de 151 à 165 mm le 01/01/2027 pour loger la bande de la Durée
+     libre, et l'illustration a rendu les 14 mm (146 → 130 mm de large). C'est
+     elle qui paie, pas les chiffres : une affiche de comptoir se lit debout et à
+     deux mètres, le logotype s'y reconnaît de toute façon. */
+  .bas { position: absolute; left: 0; right: 0; bottom: 0; height: 165mm;
+         padding: 4mm 11mm 0; overflow: hidden; }
+  /* Le filigrane est un aplat blanc à canal alpha : posé tel quel sur le crème, il
+     disparaissait sans rien signaler. On s'en sert donc comme masque et c'est le
+     vert qui le traverse. Teinte vérifiée en lisant les pixels, pas à l'œil. */
+  .filigrane { position: absolute; width: 190mm; height: 154mm; left: 10mm; top: 0; opacity: .10;
+               background: var(--roseau);
+               -webkit-mask: url(filigrane.png) no-repeat top center / contain;
+               mask: url(filigrane.png) no-repeat top center / contain; }
   .bas > :not(.filigrane) { position: relative; }
   h1 { font: 600 14pt/1 Poppins; letter-spacing: .13em; text-transform: uppercase; text-align: center; }
-  .prix { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5mm; margin-top: 6mm; }
-  .carte { background: #F2B544; color: #0B3B2A; border-radius: 5mm; text-align: center; padding: 3.5mm 2mm 2.5mm; }
+  /* Le nombre de colonnes vient des données, pas d'un chiffre écrit ici. Figé à
+     trois, il encaissait en silence la quatrième formule : la Durée libre,
+     ouverte le 01/01/2027, serait passée à la ligne sous les trois autres sans
+     que rien ne le signale. */
+  .prix { display: grid; grid-template-columns: repeat(var(--cartes, 3), 1fr); gap: 5mm; margin-top: 4mm; }
+  .carte { background: var(--carte); color: var(--vert); border: .35mm solid var(--sable);
+           border-radius: 5mm; text-align: center; padding: 3mm 2mm 2.5mm; }
   .carte b { display: block; font: 700 14pt/1.1 Poppins; text-transform: uppercase; }
-  .carte span { display: flex; align-items: center; justify-content: center; height: 10mm; font-size: 10.5pt; line-height: 1.15; }
-  .carte strong { display: block; font: 700 36pt/1.05 Poppins; letter-spacing: -.03em; }
-  .demi { text-align: center; margin-top: 3mm; }
-  .infos { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 4mm; }
-  .bloc { border: .4mm solid rgba(255,255,255,.35); border-radius: 5mm; padding: 3.5mm 5mm; }
-  h2 { font: 700 12pt/1.2 Poppins; color: #F2B544; margin-bottom: 1mm; }
+  .carte span { display: flex; align-items: center; justify-content: center; height: 8.5mm; font-size: 10.5pt; line-height: 1.15; }
+  .carte strong { display: block; font: 700 34pt/1.05 Poppins; letter-spacing: -.03em; }
+  /* La Durée libre n'a pas UN prix, elle en a cinq — un par durée. Elle ne tient
+     donc pas dans une carte, qui est faite pour un seul gros chiffre : elle a sa
+     bande, sous les cartes. Le partage de la charte tient quand même — peu de
+     contraste entre les blocs, beaucoup sous les chiffres : la bande vit sur le
+     crème, et chaque prix sur sa pastille sable, à 6,9:1 comme les cartes. */
+  .libre { border: .35mm solid var(--sable); border-radius: 5mm; padding: 2.5mm 5mm 3mm; margin-top: 3mm; }
+  /* Le titre de la bande reprend la casse et l'interlettrage des cartes, pas ceux
+     des blocs d'information : la Durée libre est une formule, au même rang que la
+     Journée ou la Semaine, et non une note de bas d'affiche. */
+  .libre h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 4mm; margin: 0;
+              text-transform: uppercase; letter-spacing: .06em; }
+  .libre h2 em { font: 500 10.5pt/1.2 "Work Sans"; font-style: normal;
+                 text-transform: none; letter-spacing: 0; }
+  .paliers { display: grid; grid-template-columns: repeat(var(--paliers, 5), 1fr); gap: 3mm; margin-top: 2.5mm; }
+  .palier { background: var(--carte); border: .35mm solid var(--sable); border-radius: 3mm;
+            text-align: center; padding: 1.2mm 1mm 1.5mm; }
+  .palier span { display: block; font-size: 9.5pt; line-height: 1.1; }
+  .palier strong { display: block; font: 700 17pt/1.15 Poppins; letter-spacing: -.02em; }
+  .demi { text-align: center; margin-top: 2.5mm; }
+  .infos { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 3mm; }
+  .bloc { border: .35mm solid var(--sable); border-radius: 5mm; padding: 3mm 5mm; }
+  h2 { font: 700 12pt/1.2 Poppins; color: var(--vert); margin-bottom: 1mm; }
   .bloc p { display: flex; justify-content: space-between; gap: 3mm; }
-  .compris p { font: 600 14pt/1.35 Poppins; justify-content: flex-start; }
-  .livraison { margin-top: 3mm; padding-top: 2.5mm; border-top: .3mm solid rgba(255,255,255,.3); }
-  .pied { display: flex; align-items: center; justify-content: space-between; margin-top: 4mm; }
+  .compris p { font: 600 13pt/1.35 Poppins; justify-content: flex-start; }
+  .livraison { margin-top: 2.5mm; padding-top: 2mm; border-top: .3mm solid var(--sable); }
+  .pied { display: flex; align-items: center; justify-content: space-between; margin-top: 3mm; }
   .tel { font: 700 25pt/1.15 Poppins; }
   .site { display: flex; align-items: center; gap: 4mm; text-align: right; font: 600 12pt/1.25 Poppins; }
-  .qr { width: 29mm; height: 29mm; background: #fff; border-radius: 2mm; padding: 3.8mm; }
+  /* La plaque blanche sous le QR n'a plus lieu d'être sur fond clair, mais le code
+     garde sa marge tranquille : sans elle, un lecteur accroche mal. */
+  .qr { width: 26mm; height: 26mm; background: var(--brume); border-radius: 2mm; padding: 3.4mm; }
   .qr img { width: 100%; height: 100%; display: block; }
 </style>
 </head>
@@ -50,36 +107,145 @@
 <div class="bas" id="bas"></div>
 <script>window.VB = {};</script>
 <script src="../../web/js/data.js"></script>
+<!-- domain.js pour `VB.prixFormule`. La Durée libre n'a pas de `price` : son prix
+     se LIT dans un palier, et ces fonctions sont les seuls points de lecture
+     autorisés (voir l'en-tête de domain.js). L'affiche a planté une fois pour
+     l'avoir oublié — `eur(o.price)` sur `undefined`, #bas vide, illustration et
+     slogan seuls sur la page, sans la moindre alerte. -->
+<script src="../../web/js/domain.js"></script>
 <script>
+  /* Sans data.js, l'affiche s'imprimait « réussie » : l'illustration et le slogan
+     en haut, et plus rien en dessous — pas une erreur, pas un trou visible. On a
+     failli en tirer un PDF. Le garde-fou rend la panne impossible à manquer.
+
+     Il couvre maintenant aussi domain.js, et il ne s'arrête plus aux fichiers :
+     un prix qui ne tombe pas sur un nombre, ou une formule à paliers dont aucun
+     palier ne se lit, arrête le tirage de la même façon. Une affiche sans prix
+     se remarque ; une affiche avec un prix faux, non. */
+  const refuser = (quoi, pourquoi) => {
+    document.body.innerHTML = '<p style="margin:40mm 15mm;font:700 20pt/1.4 sans-serif;color:#B3261E">'
+      + quoi + '<br><span style="font-size:12pt;font-weight:500">' + pourquoi
+      + ' Ne pas imprimer.</span></p>';
+    throw new Error(quoi + ' : affiche non générée');
+  };
+  if (!VB.BIKE || !VB.CONTACT || !VB.ACCESSOIRES || !VB.formulesEnLigne || !VB.prixFormule) {
+    refuser('TARIFS NON CHARGÉS',
+      'web/js/data.js ou web/js/domain.js n\'a pas été lu. Régénère depuis brand/affiche/, '
+      + 'sinon le PDF sort sans aucun prix.');
+  }
   const b = VB.BIKE, c = VB.CONTACT;
   const eur = n => n.toLocaleString('fr-FR') + ' €';
-  const acc = id => VB.ACCESSOIRES.find(a => a.id === id);
   const option = (nom, prix) => `<p><span>${nom}</span><span>${eur(prix)} / jour</span></p>`;
   const demandes = b.pricingOptions.filter(o => o.surDemande).map(o => o.label);
-  document.getElementById('bas').innerHTML = `
-    <img class="filigrane" src="filigrane.png" alt="">
+
+  /* Deux façons d'annoncer un prix, donc deux mises en page. La formule à durée
+     fixe tient dans une carte : un créneau, un gros chiffre. La Durée libre n'a
+     pas de prix unique — elle a un barème, une entrée par durée — et se range
+     dans sa bande. Le tri vient de la donnée (`dureeLibre`), pas d'une liste
+     d'identifiants écrite ici : une sixième formule trouvera sa place toute
+     seule, du bon côté. */
+  const formules = VB.formulesEnLigne();
+  const cartes = formules.filter(o => !o.dureeLibre);
+  const bandes = formules.filter(o => o.dureeLibre);
+
+  /* `joursCouverts` passé à `prixFormule` n'est lu que pour les formules à
+     paliers ; pour les autres il rend `price`. On passe donc partout par elle,
+     et plus jamais par `o.price` : c'est l'oubli qui a vidé l'affiche. */
+  /* `isFinite(null)` vaut `true` — un prix nul passerait, et l'affiche tirerait
+     « 0 € ». On exige donc un nombre, pas une valeur convertible en nombre. */
+  const nombre = v => typeof v === 'number' && isFinite(v);
+  const prixCarte = o => VB.prixFormule(o, o.joursCouverts);
+  const paliersDe = o => {
+    const out = [];
+    for (let j = o.joursMin; j <= o.joursMax; j++) {
+      const prix = VB.prixFormule(o, j);
+      if (nombre(prix)) out.push({ jours: j, prix });
+    }
+    return out;
+  };
+
+  const manquante = cartes.find(o => !nombre(prixCarte(o)));
+  if (manquante) {
+    refuser('TARIF ILLISIBLE',
+      'La formule « ' + manquante.label + ' » n\'annonce pas de prix exploitable.');
+  }
+  const vide = bandes.find(o => paliersDe(o).length === 0);
+  if (vide) {
+    refuser('BARÈME VIDE',
+      'La formule « ' + vide.label + ' » n\'a aucune durée tarifée.');
+  }
+
+  const bas = document.getElementById('bas');
+  bas.style.setProperty('--cartes', cartes.length);
+  bas.innerHTML = `
+    <div class="filigrane"></div>
     <h1>Location de vélos électriques</h1>
-    <div class="prix">${VB.formulesEnLigne().map(o => `
-      <div class="carte"><b>${o.label}</b><span>${o.schedule.replace(' au ', '<br>au ')}</span><strong>${eur(o.price)}</strong></div>`).join('')}
+    <div class="prix">${cartes.map(o => `
+      <div class="carte"><b>${o.label}</b><span>${o.schedule.replace(' au ', '<br>au ')}</span><strong>${eur(prixCarte(o))}</strong></div>`).join('')}
     </div>
+    ${bandes.map(o => {
+      const paliers = paliersDe(o);
+      return `
+    <div class="libre">
+      <h2>${o.label}<em>${o.schedule}</em></h2>
+      <div class="paliers" style="--paliers:${paliers.length}">${paliers.map(p => `
+        <div class="palier"><span>${p.jours} jours</span><strong>${eur(p.prix)}</strong></div>`).join('')}
+      </div>
+    </div>`;
+    }).join('')}
     ${demandes.length ? `<p class="demi">${demandes.join(', ')} : à la demande</p>` : ''}
     <div class="infos">
       <div class="bloc compris"><h2>Compris avec chaque vélo</h2>
         ${b.inclus.map(x => `<p>✓ ${x}</p>`).join('')}
         <div class="livraison"><h2>Livraison possible</h2>
         <span>${eur(b.deliveryFee)}, dans un rayon de ${b.deliveryRadiusKm} km</span></div></div>
+      <!-- Le porte-vélo est absent de cette liste à la demande du loueur (27/12/2026).
+           Il reste loué, et reste dans VB.ACCESSOIRES : c'est la ligne de l'affiche
+           qu'il ne veut plus, pas l'option. Ne pas la remettre « parce qu'elle manque ».
+           C'est la seule exception, et elle est nommée : tout le reste du catalogue
+           se déroule tel quel. Les libellés étaient recopiés ici, et l'affiche
+           promettait encore « Panier avant ou arrière » alors que le panier arrière
+           a quitté le catalogue le 31/12/2026. Un libellé recopié est un prix
+           recopié : il vieillit pareil, sans rien dire. -->
       <div class="bloc"><h2>En option</h2>
         ${b.extras.map(x => option(x.label, x.pricePerDay)).join('')}
-        ${option('Panier avant ou arrière', acc('panier-avant').pricePerDay)}
-        ${option('Siège enfant', acc('siege-yepp-maxi').pricePerDay)}
-        ${option('Siège grand enfant', acc('siege-qibbel').pricePerDay)}
-        ${option('Porte-vélo de voiture', acc('porte-velo').pricePerDay)}</div>
+        ${VB.ACCESSOIRES.filter(a => a.id !== 'porte-velo')
+            .map(a => option(a.label, a.pricePerDay)).join('')}</div>
     </div>
     <div class="pied">
       <div><p class="tel">${c.phone}</p><p>${c.address}, ${c.postal}</p></div>
       <div class="site"><span>Réservez en ligne<br>marovelo.fr</span>
         <span class="qr"><img src="qr-site.svg" alt="QR code vers marovelo.fr"></span></div>
     </div>`;
+
+  /* `.bas` est en `overflow: hidden` : ce qui ne tient pas dans sa hauteur est
+     coupé sans un mot. Une ligne de plus dans la grille — la Durée libre, un
+     sixième palier — pousse le téléphone et le QR hors de la page, et le PDF sort
+     « réussi », sans le moyen de réserver. C'est la panne maison : elle ne se voit
+     pas, donc elle se mesure.
+
+     On mesure le bas du pied de page, pas `scrollHeight` : le filigrane est un
+     calque absolu de 154 mm, il gonfle `scrollHeight` de 3 mm à lui seul et
+     l'alerte se serait déclenchée sur une affiche parfaitement en place.
+
+     Le seuil n'est pas zéro mais 5 mm. Un pied de page collé au bord du papier
+     n'est pas imprimable — la marge blanche d'une imprimante de bureau le mange —
+     et « tout juste dans la page » est la situation d'où l'on repart en débordant
+     au prochain changement de grille. La mise en page d'origine en laissait 10,5. */
+  const MARGE_MIN = 5;
+  const reste = (bas.getBoundingClientRect().bottom
+    - bas.querySelector('.pied').getBoundingClientRect().bottom) / 96 * 25.4;
+  if (reste < MARGE_MIN) {
+    const alerte = document.createElement('p');
+    alerte.setAttribute('style', 'position:absolute;left:0;right:0;bottom:0;margin:0;padding:6mm 11mm;'
+      + 'background:#B3261E;color:#fff;font:700 15pt/1.3 sans-serif');
+    alerte.innerHTML = 'MISE EN PAGE DÉBORDÉE — ne pas imprimer'
+      + '<span style="display:block;font-size:11pt;font-weight:500">Il reste '
+      + reste.toFixed(1).replace('.', ',') + ' mm sous le pied de page, au lieu des '
+      + MARGE_MIN + ' mm attendus : le téléphone et le QR sont coupés ou au bord du papier. '
+      + 'Resserre les blocs avant de tirer le PDF.</span>';
+    document.body.appendChild(alerte);
+  }
 </script>
 </body>
 </html>
