@@ -414,6 +414,16 @@ VB.prixFormule = (option, joursDemandes) => option.dureeLibre
       ? option.paliers[joursDemandes] : null)
   : option.price;
 
+/** Le prix qu'une formule AFFICHE hors du tunnel — fiche du vélo, affiche
+    imprimée : un montant pour une formule à prix fixe, une fourchette pour la
+    Durée libre, dont le prix dépend de la durée que le client choisira. Ne
+    sert jamais à facturer : pour cela, `prixFormule` et une durée. */
+VB.prixAffiche = option => {
+  if (!option.dureeLibre) return VB.formatEUR(option.price);
+  const durees = Object.keys(option.paliers).map(Number).sort((a, b) => a - b);
+  return `${VB.formatEUR(option.paliers[durees[0]])} à ${VB.formatEUR(option.paliers[durees[durees.length - 1]])}`;
+};
+
 /** La date de fin qu'impose la formule à partir d'un jour de départ. Pour la
     Durée libre, il n'y en a pas : c'est le client qui la pose, et on se
     contente de la ramener dans les bornes tarifées. */

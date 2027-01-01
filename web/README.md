@@ -66,7 +66,14 @@ fusion dans `main`.
   calé sur les deux prix publiés, 29 € la journée et 139 € la semaine, si bien
   que le septième jour retomberait exactement sur la semaine. Une durée hors
   paliers n'a pas de prix : ni le site ni le serveur ne la facturent. **Tarif
-  provisoire**, en attente du barème du loueur demandé le 31/12/2026
+  provisoire**, en attente du barème du loueur demandé le 31/12/2026.
+  Quatre fonctions de `domain.js` sont les **seuls** points de lecture de la
+  durée et du prix d'une formule : `joursCouvertsDe`, `joursFactures`,
+  `prixFormule` pour facturer, et `prixAffiche` pour montrer un prix hors du
+  tunnel — fiche du vélo, affiche. Lire `option.price` directement vaut
+  `undefined` pour la Durée libre : c'est ce qui a rendu `#/bike` blanche le
+  01/01, le temps d'une matinée. `test:fiche` rend la page pour de vrai, ce
+  qu'aucun test de prix ne remplace
 - Réservation : formule, quantité, dates, livraison en option, quantité
   plafonnée à la disponibilité réelle
 - Contrôles de saisie : prénom, nom (mis en majuscules), indicatif pays +
