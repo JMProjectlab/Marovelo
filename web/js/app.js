@@ -8,9 +8,12 @@ VB.newDraft = () => {
   const account = VB.Accounts.current();
   return {
     start: VB.addDays(new Date(), 1),
-    end: VB.addDays(new Date(), 2),
+    // Une seule date, parce que la formule par défaut est la Journée. Ouvrir le
+    // formulaire sur deux dates et une formule qui n'en couvre qu'une faisait
+    // facturer 29 € une location de deux jours à tout client qui ne touchait
+    // pas à la formule — voir `VB.validationProblems`.
+    end: VB.addDays(new Date(), 1),
     visibleMonth: VB.startOfDay(new Date()),
-    selectingEnd: false,
     quantity: 1,
     variantId: VB.selectedVariantId || VB.BIKE.variants[0].id,
     pricingOptionId: VB.formulesEnLigne()[0].id,
@@ -19,6 +22,21 @@ VB.newDraft = () => {
     // en train de configurer. Voir `VB.ajusterLignes`.
     lignes: [VB.ligneVide()],
     ligneActive: 0,
+    /* Le porte-vélo n'est plus proposé en ligne depuis le 29/12/2026, à la
+       demande du loueur. On a retiré ce qui le proposait — la case du
+       configurateur et son écouteur — et rien d'autre : `porteVelo` reste
+       donc faux pour toujours, et tout ce qui en dépend (`VB.ressourcesDe`,
+       `VB.accessoiresFactures`, `VB.demandeInterne`, le compteur
+       `availability/porte-velo`, la ligne de `functions/tarifs.js`) ne
+       s'exécute plus jamais.
+
+       Ce code dort, il n'est pas mort. Le porte-vélo n'est pas un accessoire
+       comme les autres : il se pose sur la réservation entière et non sur un
+       vélo, et cette exception traverse la facturation. La remettre en service
+       coûte une ligne ici ; la reconstruire après suppression coûterait bien
+       plus. Tant que le loueur n'a pas tranché définitivement, on ne touche à
+       rien en aval — surtout pas à `functions/tarifs.js`, qui doit rester
+       capable de chiffrer une réservation qui en porterait un. */
     porteVelo: false,
     includesDelivery: false,
     firstName: account ? account.firstName : '',
@@ -36,6 +54,12 @@ VB.draft = null;
 VB.selectedVariantId = VB.BIKE.variants[0].id;
 VB.currentOption = d => VB.BIKE.pricingOptions.find(o => o.id === d.pricingOptionId) || VB.formulesEnLigne()[0];
 
+/* Dates de calendrier qu'un brouillon immobilise, bornes comprises. On passe
+   par `daysBetween`, qui est exactement ce qui sert à écrire les compteurs de
+   disponibilité : le contrôle doit porter sur ce qui est réellement bloqué, pas
+   sur un calcul parallèle qui pourrait en diverger. */
+VB.joursImmobilises = d => VB.Remote.daysBetween(d.start, d.end).length;
+
 /* Casque et panier sont facturés au jour et par vélo : le nombre d'unités est
    donc le nombre de vélos multiplié par les jours facturés de la formule. La
    ligne est figée dans la réservation, pour que la facture reste lisible même
@@ -43,7 +67,7 @@ VB.currentOption = d => VB.BIKE.pricingOptions.find(o => o.id === d.pricingOptio
 VB.selectedExtras = d => VB.BIKE.extras
   .filter(x => (d.extraIds || []).includes(x.id))
   .map(x => {
-    const quantity = VB.currentOption(d).billedDays * d.quantity;
+    const quantity = VB.joursFactures(VB.currentOption(d), VB.joursDuBrouillon(d)) * d.quantity;
     return { id: x.id, label: x.label, quantity, unitPrice: x.pricePerDay, total: VB.round2(quantity * x.pricePerDay) };
   });
 VB.extrasTotal = d => VB.round2(VB.selectedExtras(d).reduce((sum, x) => sum + x.total, 0));
@@ -54,8 +78,13 @@ VB.extrasTotal = d => VB.round2(VB.selectedExtras(d).reduce((sum, x) => sum + x.
    deux paniers sur deux vélos font une ligne de deux, pas deux lignes. */
 VB.accessoiresTotal = d => VB.round2(VB.accessoiresFactures(d).reduce((sum, x) => sum + x.total, 0));
 
+/** Le prix de la formule du brouillon, pour la durée qu'il porte. `null` si
+    cette durée n'est pas tarifée : `VB.validateDraft` le refuse alors. */
+VB.prixFormuleDuBrouillon = d =>
+  VB.prixFormule(VB.currentOption(d), VB.joursDuBrouillon(d));
+
 VB.computeTotal = d => VB.round2(
-  VB.currentOption(d).price * d.quantity
+  (VB.prixFormuleDuBrouillon(d) || 0) * d.quantity
   + VB.extrasTotal(d)
   + VB.accessoiresTotal(d)
   + (d.includesDelivery ? VB.BIKE.deliveryFee : 0));
@@ -216,6 +245,13 @@ VB.render = () => {
   const root = document.getElementById('app');
   const r = VB.state.route;
 
+  // Revérifié ici, pas seulement dans routeDepuis : `VB.navigate({name:'loueur'})`
+  // depuis la console contournerait sinon l'historique pour afficher l'écran.
+  if (r.name === 'loueur' && !VB.state.loueur) {
+    VB.navigate({ name: 'home' }, { remplacer: true });
+    return;
+  }
+
   switch (r.name) {
     case 'home': root.innerHTML = VB.viewHome(); break;
     case 'bike': root.innerHTML = VB.viewBike(); break;
@@ -271,6 +307,12 @@ VB.validationProblems = () => {
   if (!VB.isValidEmail(d.email)) problems.push('email');
   const avail = VB.availableRange(d.start, d.end, d.variantId);
   if (avail <= 0 || d.quantity > avail) problems.push('availability');
+  /* La formule doit couvrir les dates choisies. Les deux se règlent
+     séparément — un calendrier, des boutons de formule — et rien ne les
+     recoupait : on pouvait retenir huit dates et rester sur « Journée ».
+     Le serveur refuse désormais d'émettre une telle facture ; ce contrôle-ci
+     est là pour que le client le sache avant de payer, pas après. */
+  if (VB.joursImmobilises(d) > VB.currentOption(d).joursCouverts) problems.push('formule');
   if (!d.acceptedTerms) problems.push('terms');
   return problems;
 };
@@ -286,6 +328,15 @@ VB.alertMessage = problems => {
   if (problems.includes('availability')) {
     if (msg) msg += ' ';
     msg += "Il ne reste pas assez de vélos disponibles sur la période choisie : ajustez les dates ou la quantité.";
+  }
+  if (problems.includes('formule')) {
+    if (msg) msg += ' ';
+    const o = VB.currentOption(VB.draft);
+    const jours = VB.joursImmobilises(VB.draft);
+    msg += `La formule « ${o.label} » couvre ${o.joursCouverts} `
+      + `jour${o.joursCouverts > 1 ? 's' : ''}, or vous avez choisi ${jours} `
+      + `dates : choisissez la formule qui correspond à vos dates, ou réduisez `
+      + `la période.`;
   }
   if (problems.includes('terms')) {
     if (msg) msg += ' ';
@@ -437,7 +488,13 @@ VB.askRemove = id => VB.openDialog({
   danger: true,
   onConfirm: () => {
     VB.closeDialog();
-    VB.removeReservation(id);
+    const r = VB.removeReservation(id);
+    if (r && VB.Remote?.active && VB.Accounts.currentId()) {
+      // Sans cette synchronisation, l'écoute Firestore en cours renverrait la
+      // réservation telle que le serveur la connaît encore — sans `hiddenAt`
+      // — et l'annulerait de la vue au prochain instantané.
+      VB.Remote.updateReservation(r).catch(e => console.warn('[VB] Masquage non synchronisé :', e));
+    }
     VB.navigate({ name: 'reservations' });
   }
 });
@@ -509,7 +566,7 @@ VB.encaisser = async method => {
     // Sans lui, il retombe sur le libellé, ce qui marche mais se casse à la
     // moindre retouche de libellé.
     pricingOptionId: option.id,
-    pricingLabel: option.label, pricePerUnit: option.price,
+    pricingLabel: option.label, pricePerUnit: VB.prixFormuleDuBrouillon(d),
     extras: VB.selectedExtras(d),
     // La combinaison de chaque vélo, et le relevé des ressources rares
     // qu'elle immobilise. Le second se déduit de la première, mais il
@@ -706,13 +763,19 @@ VB.handleSignUp = async () => {
   if (!result.ok) return VB.showAuthError(result.error);
 
   VB.Accounts.setSession(result.account.id);
-  const claimed = VB.claimGuestReservations(result.account);
+  const claimed = await VB.claimGuestReservations(result.account);
+  const enAttente = !claimed && VB.Accounts.distant()
+    ? VB.state.reservations.filter(r => !r.accountId && r.email
+        && VB.Accounts.normalizeEmail(r.email) === result.account.email).length
+    : 0;
   VB.navigate({ name: 'reservations' });
   VB.openDialog({
     title: 'Compte créé',
     message: claimed > 0
       ? `Bienvenue ${result.account.firstName} ! ${claimed} réservation${claimed > 1 ? 's' : ''} faite${claimed > 1 ? 's' : ''} avec cette adresse e-mail ${claimed > 1 ? 'ont' : 'a'} été rattachée${claimed > 1 ? 's' : ''} à votre compte.`
-      : `Bienvenue ${result.account.firstName} ! Vos prochaines réservations seront rattachées à ce compte.`,
+      : enAttente > 0
+        ? `Bienvenue ${result.account.firstName} ! Un courriel de vérification vient de vous être envoyé. Une fois l'adresse confirmée, reconnectez-vous pour rattacher à ce compte ${enAttente} réservation${enAttente > 1 ? 's' : ''} faite${enAttente > 1 ? 's' : ''} sans compte avec cette adresse.`
+        : `Bienvenue ${result.account.firstName} ! Vos prochaines réservations seront rattachées à ce compte.`,
     confirmLabel: 'OK', cancelLabel: 'Fermer', danger: false,
     onConfirm: () => VB.closeDialog()
   });
@@ -728,7 +791,7 @@ VB.handleSignIn = async () => {
   if (!result.ok) return VB.showAuthError(result.error);
 
   VB.Accounts.setSession(result.account.id);
-  const claimed = VB.claimGuestReservations(result.account);
+  const claimed = await VB.claimGuestReservations(result.account);
   VB.navigate({ name: 'reservations' });
   if (claimed > 0) {
     VB.openDialog({
@@ -746,7 +809,7 @@ VB.handleGoogleSignIn = async () => {
   if (!result.ok) return VB.showAuthError(result.error);
   if (result.redirection) return;   // la page part en redirection, rien à faire
 
-  const claimed = VB.claimGuestReservations(result.account);
+  const claimed = await VB.claimGuestReservations(result.account);
 
   // Un dossier à trous ne doit pas entrer dans l'application : facture sans
   // nom, client injoignable. On passe par le complément d'abord.
@@ -959,12 +1022,29 @@ VB.bindEvents = () => {
     }
 
     if (t.dataset.option) {
-      VB.draft.pricingOptionId = t.dataset.option;
+      const d = VB.draft;
+      d.pricingOptionId = t.dataset.option;
+      /* Changer de formule change la durée, donc les dates. Le week-end
+         impose en plus un départ le vendredi : si le jour retenu n'en est
+         pas un, on avance jusqu'au prochain. Sans ce recalage, le client
+         gardait son mardi à l'écran pour une formule qui part le
+         vendredi 19 h. */
+      if (!VB.departPossible(VB.startOfDay(d.start), VB.currentOption(d))) {
+        let j = VB.startOfDay(d.start);
+        for (let i = 0; i < 7 && !VB.departPossible(j, VB.currentOption(d)); i++) j = VB.addDays(j, 1);
+        d.start = j;
+        d.visibleMonth = new Date(j.getFullYear(), j.getMonth(), 1);
+      }
+      /* La Durée libre attend un second clic pour son retour ; toute autre
+         formule n'en attend aucun. On réarme donc à chaque changement. */
+      d.poseRetour = VB.currentOption(d).dureeLibre === true;
+      VB.alignerDates(d);
+      VB.clampQuantity(d);
       document.querySelectorAll('[data-option]').forEach(b =>
         b.setAttribute('aria-pressed', b.dataset.option === t.dataset.option));
       const schedule = document.getElementById('optionSchedule');
-      if (schedule) schedule.textContent = VB.currentOption(VB.draft).schedule;
-      VB.refreshSummary();
+      if (schedule) schedule.textContent = VB.currentOption(d).schedule;
+      VB.refreshCalendar(); VB.refreshStepper(); VB.refreshSummary();
       return VB.refreshValidation();
     }
     if (t.dataset.month) {
@@ -973,10 +1053,28 @@ VB.bindEvents = () => {
       return VB.refreshCalendar();
     }
     if (t.dataset.day) {
-      const day = VB.fromISO(t.dataset.day);
+      /* Un seul clic : le jour choisi est le DÉPART, et la formule donne la
+         date de fin. Avant, deux clics posaient un intervalle libre que la
+         formule ne couvrait pas forcément — c'est le bug signalé par le
+         loueur le 31/12/2026. Voir `VB.alignerDates`.
+
+         La Durée libre fait exception, et elle seule : sa durée n'est pas dans
+         la grille, donc le second clic pose le retour. Ce n'est pas le défaut
+         du 31/12 qui revient — le prix suit ici les dates, au lieu de les
+         ignorer, et `VB.alignerDates` ramène de toute façon le retour dans les
+         bornes tarifées. */
       const d = VB.draft;
-      if (d.selectingEnd && day >= VB.startOfDay(d.start)) { d.end = day; d.selectingEnd = false; }
-      else { d.start = day; d.end = day; d.selectingEnd = true; }
+      const jour = VB.fromISO(t.dataset.day);
+      const libre = VB.currentOption(d).dureeLibre === true;
+      if (libre && d.poseRetour && jour > VB.startOfDay(d.start)) {
+        d.end = jour;
+        d.poseRetour = false;
+      } else {
+        d.start = jour;
+        d.end = null;          // la fin se repose : `alignerDates` la calcule
+        d.poseRetour = libre;
+      }
+      VB.alignerDates(d);
       VB.clampQuantity(d);
       VB.refreshCalendar(); VB.refreshStepper(); VB.refreshSummary();
       return VB.refreshValidation();
@@ -1010,11 +1108,6 @@ VB.bindEvents = () => {
   document.addEventListener('change', e => {
     if (!VB.draft) return;
     if (e.target.id === 'fieldCountryCode') { VB.draft.countryCode = e.target.value; VB.refreshValidation(); }
-    if (e.target.id === 'fieldPorteVelo') {
-      VB.draft.porteVelo = e.target.checked;
-      return VB.redessinerConfigurateur();
-    }
-
     if (e.target.id === 'fieldDelivery') { VB.draft.includesDelivery = e.target.checked; VB.refreshSummary(); VB.refreshValidation(); }
     if (e.target.classList.contains('field-extra')) {
       const id = e.target.dataset.extra;

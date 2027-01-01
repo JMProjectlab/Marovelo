@@ -40,11 +40,44 @@ VB.BIKE = {
     /* `departHour` : heure de départ, à Paris, le jour du début. Le délai
        d'annulation de 48 heures se compte à partir de cet instant. Miroir de
        `heureDepart` (functions/tarifs.js) et `departureHour` (BikeCatalog.swift). */
-    { id: 'half-day', label: 'Demi-journée', schedule: '9h – 13h', departHour: 9, billedDays: 1, price: 19, surDemande: true },
-    { id: 'day', label: 'Journée', schedule: '9h – 19h', departHour: 9, billedDays: 1, price: 29 },
-    { id: 'weekend', label: 'Week-end', schedule: 'Vendredi 19h au dimanche 19h', departHour: 19, billedDays: 2, price: 59 },
+    /* `joursCouverts` : dates de calendrier que la formule donne le droit
+       d'immobiliser, bornes comprises. Différent de `billedDays` — le week-end
+       part vendredi 19 h et rend dimanche 19 h, donc il occupe trois dates en
+       ne facturant que deux journées d'option. Miroir de `joursCouverts`
+       (functions/tarifs.js), où il fait foi : le serveur refuse d'émettre une
+       facture dont la formule ne couvre pas les dates. */
+    { id: 'half-day', label: 'Demi-journée', schedule: '9h – 13h', departHour: 9, billedDays: 1, joursCouverts: 1, price: 19, surDemande: true },
+    { id: 'day', label: 'Journée', schedule: '9h – 19h', departHour: 9, billedDays: 1, joursCouverts: 1, price: 29 },
+    { id: 'weekend', label: 'Week-end', schedule: 'Vendredi 19h au dimanche 19h', departHour: 19, billedDays: 2, joursCouverts: 3, price: 59 },
     // La Semaine part à 9 h (décision du 12/12/2026), même si son libellé ne le dit pas.
-    { id: 'week', label: 'Semaine', schedule: '7 jours consécutifs', departHour: 9, billedDays: 7, price: 139 }
+    { id: 'week', label: 'Semaine', schedule: '7 jours consécutifs', departHour: 9, billedDays: 7, joursCouverts: 7, price: 139 },
+    /* `dureeLibre` : seule formule dont la durée ne vient PAS de la grille mais
+       du calendrier — le client choisit son jour de départ et son jour de
+       retour. `billedDays`, `joursCouverts` et `price` n'ont donc pas de valeur
+       fixe : ils se lisent par `VB.joursFactures`, `VB.joursCouvertsDe` et
+       `VB.prixFormule`, qui sont les seuls points de lecture autorisés.
+
+       `paliers` : le prix total, une entrée par durée. Il ne se multiplie pas,
+       il se lit. Les montants sont dégressifs et calés sur les deux prix déjà
+       publiés — 29 € la Journée, 139 € la Semaine : chaque palier interpole
+       entre les deux, arrondi à l'euro, si bien que le septième jour retombe
+       exactement sur le prix de la Semaine. Au jour, cela fait 23,50 / 22 /
+       21 / 20,40 / 20,17 €, contre 29 € pour une journée seule et 19,86 € pour
+       la semaine.
+
+       Ils sont écrits en clair plutôt que calculés, pour que les trois
+       exemplaires de la grille ne puissent pas diverger sur un arrondi : le
+       serveur refuse une facture dont le montant ne tombe pas sur le sien.
+
+       Bornes : de deux à six jours. Un jour est la Journée, sept la Semaine, et
+       au-delà de sept la grille du loueur ne dit rien — voir la location de
+       deux semaines, toujours sans tarif.
+
+       TARIF PROVISOIRE, posé le 01/01/2027 : le loueur n'a pas répondu sur son
+       barème de durée libre, demandé le 31/12/2026. À revoir dès sa réponse. */
+    { id: 'libre', label: 'Durée libre', schedule: 'De 2 à 6 jours, 9h – 19h',
+      departHour: 9, dureeLibre: true, joursMin: 2, joursMax: 6,
+      paliers: { 2: 47, 3: 66, 4: 84, 5: 102, 6: 121 } }
   ],
   /* Options facturées par vélo et par jour de location, valables pour
      toute la réservation. L'antivol, lui, est inclus et n'apparaît donc
@@ -58,8 +91,8 @@ VB.BIKE = {
   extras: [
     { id: 'casque', label: 'Casque', pricePerDay: 1 }
   ],
-  deliveryFee: 15,
-  deliveryRadiusKm: 15,
+  deliveryFee: 10,
+  deliveryRadiusKm: 10,
   totalUnits: 4, // = somme des exemplaires de chaque variante
 
   /* Ce qui part avec chaque vélo sans supplément. Lu par le site et par
@@ -146,9 +179,11 @@ VB.ACCESSOIRES = [
     note: 'Pour les courses et les sacs',
     pricePerDay: 1, units: 4, compteur: false },
 
-  { id: 'panier-arriere',  emplacement: 'arriere', label: 'Panier arrière',
-    note: 'Sur le porte-bagages',
-    pricePerDay: 1, units: 4, compteur: false },
+  /* Le panier arrière a quitté le catalogue le 31/12/2026 : le loueur n'en
+     achètera pas. Il reste connu de `functions/tarifs.js`, qui doit pouvoir
+     refacturer une réservation prise avant cette date, et de `scene3d.js`,
+     qui sait encore le poser sur le porte-bagages. Rien ici ne le propose
+     plus : l'arrière ne reçoit donc qu'un siège enfant. */
 
   { id: 'siege-yepp-maxi', emplacement: 'arriere', label: 'Siège enfant',
     note: 'Thule Yepp Maxi — enfant de 22 kg au plus, 3 à 6 ans',
@@ -289,8 +324,9 @@ Compte tenu de la taille de l'activité, aucun délégué à la protection des d
 
 Si vous créez un compte, elle enregistre aussi votre prénom, votre nom, votre téléphone et votre adresse e-mail. Avec la connexion Google, votre nom et votre adresse e-mail viennent de votre compte Google.
 
-Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité, comme l'indiquent les conditions générales de location. Le site ne la demande pas et ne l'enregistre pas.
-[À COMPLÉTER : à confirmer par Mar'O Velo — nécessité de cette photo, lieu et durée de conservation, personnes qui y ont accès. Durée proposée : jusqu'à la libération de la caution, sauf dommage, vol ou litige.]
+Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité (carte nationale d'identité, passeport ou France Identité), comme l'indiquent les conditions générales de location. Le site ne la demande pas et ne l'enregistre pas.
+Cette photo sert à vous identifier en cas de vol, de dommage ou de litige. Elle est effacée une fois la caution libérée, ou à la fin du dossier si un dommage, un vol ou un litige est en cours.
+[À COMPLÉTER : appareil ou service où la photo est conservée, et personnes qui y ont accès.]
 
 L'application ne collecte aucune donnée de localisation, n'utilise aucun traceur publicitaire et ne réalise aucune mesure d'audience.` },
       { heading: 'Finalité et base légale', body:
@@ -358,7 +394,7 @@ Toute réservation implique l'acceptation sans réserve des présentes condition
 `Le contrat est formé au paiement de la réservation. Mar'O Velo vous recontacte pour arrêter les modalités de retrait ou de livraison.
 
 Âge minimum du locataire : 18 ans
-Pièces à présenter au retrait : pièce d'identité, dont Mar'O Velo prend une photo.` },
+Pièce à présenter sur place au retrait du vélo, obligatoire : carte nationale d'identité, passeport ou identité numérique France Identité. Mar'O Velo en prend une photo.` },
       { heading: '3. Tarifs', body:
 `• Demi-journée (9h – 13h) : 19 €, sur demande par téléphone
 • Journée (9h – 19h) : 29 €
@@ -368,7 +404,7 @@ Pièces à présenter au retrait : pièce d'identité, dont Mar'O Velo prend une
 L'antivol et le support téléphone sont inclus avec chaque vélo.
 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
 Le siège enfant est proposé à 4 € par jour et par vélo, le porte-vélo de voiture à 2 € par jour et par réservation.
-La livraison est proposée en option à 15 €, dans un rayon de 15 km.
+La livraison est proposée en option à 10 €, dans un rayon de 10 km.
 
 Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
 
@@ -387,7 +423,7 @@ Après un retour sans dégât, la caution est libérée sous 48 heures. La banqu
 `Le locataire s'engage à :
 • respecter le code de la route ;
 • ne pas prêter le vélo à un tiers non déclaré ;
-• utiliser systématiquement l'antivol fourni avec le vélo lors de tout stationnement ;
+• utiliser systématiquement l'antivol fourni avec le vélo lors de tout stationnement, en attachant le cadre à un point fixe — un vélo seulement cadenassé sur lui-même n'est pas couvert par l'assurance ;
 • ne pas transporter de passager ni de charge excédant les préconisations du constructeur ;
 • ne pas pratiquer d'usage sportif intensif ou tout-terrain.
 

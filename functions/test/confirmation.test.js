@@ -77,16 +77,16 @@ test('le total annoncé est celui de la facture, au centime près', () => {
   const r = reservation();
   const f = factureDe(r);
   const { text } = C.messageConfirmation({ reservation: r, facture: f }).message;
-  // 2 × 59 + 4 jours de casque + 15 de livraison
-  assert.equal(f.total, 2 * 59 + 4 + 15);
-  assert.match(text, /Total payé : 137,00\s€/);
+  // 2 × 59 + 4 jours de casque + 10 de livraison
+  assert.equal(f.total, 2 * 59 + 4 + 10);
+  assert.match(text, /Total payé : 132,00\s€/);
   assert.match(text, /Facture n° FA-2027-0007/);
 });
 
 test('un montant envoyé par le client n’atteint pas le mail', () => {
   // Le mail lit la facture — recalculée par le serveur —, pas le payload.
   const r = reservation({ totalPrice: 0, pricePerUnit: 0 });
-  assert.match(message(r).message.text, /Total payé : 137,00\s€/);
+  assert.match(message(r).message.text, /Total payé : 132,00\s€/);
 });
 
 test('les conditions d’annulation sont celles que le code applique', () => {
@@ -161,11 +161,11 @@ test('aucune mention de rétractation : la clause n’est pas tranchée', () => 
 test('avec un acompte, le mail dit le prix total, l’acompte payé et le solde', () => {
   const r = reservation();
   const lines = F.lignesFacture(r);
-  const facture = { number: 'FA-2027-0008', lines, total: F.total(lines), amountPaid: 41.1, balanceDue: 95.9 };
+  const facture = { number: 'FA-2027-0008', lines, total: F.total(lines), amountPaid: 39.6, balanceDue: 92.4 };
   const { text, html } = C.messageConfirmation({ reservation: r, facture }).message;
-  assert.match(text, /Prix total : 137,00\s€/);
-  assert.match(text, /Acompte payé : 41,10\s€/);
-  assert.match(text, /Solde à régler au retrait : 95,90\s€/);
+  assert.match(text, /Prix total : 132,00\s€/);
+  assert.match(text, /Acompte payé : 39,60\s€/);
+  assert.match(text, /Solde à régler au retrait : 92,40\s€/);
   assert.doesNotMatch(text + html, /Total payé/);
   assert.match(html, /Acompte payé/);
 });

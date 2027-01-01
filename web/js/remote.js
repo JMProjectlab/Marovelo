@@ -162,6 +162,37 @@ VB.Remote = {
     return !!auth?.currentUser?.providerData?.some(p => p.providerId === 'password');
   },
 
+  /** L'adresse du compte connecté est-elle prouvée — lien de vérification
+   *  cliqué, ou fournisseur qui la vérifie déjà lui-même (Google) ?
+   *
+   *  Sert à décider si une réservation faite sans compte peut être rattachée
+   *  par simple égalité d'adresse (`VB.claimGuestReservations`) : connaître
+   *  une adresse n'est pas la posséder, et Firebase Auth laisse créer un
+   *  compte avec n'importe quelle adresse sans la prouver. Même raisonnement
+   *  que `emailVerified` dans `roleLoueur()`, pour la même raison.
+   *
+   *  `reload()` est nécessaire : le lien peut avoir été cliqué dans un autre
+   *  onglet pendant que celui-ci restait ouvert, et `currentUser.emailVerified`
+   *  ne se met sinon à jour qu'à la reconnexion.
+   */
+  async emailVerified() {
+    const user = auth?.currentUser;
+    if (!user) return false;
+    try { await mods.reload(user); } catch (e) { /* on retombe sur l'état connu */ }
+    return !!user.emailVerified;
+  },
+
+  /** Envoie le courriel de vérification Firebase pour le compte qui vient de
+   *  se créer. Échec volontairement silencieux : ne pas bloquer l'inscription
+   *  pour un envoi qu'on peut retenter depuis l'écran de compte. */
+  async sendVerificationEmail() {
+    const user = auth?.currentUser;
+    if (!user) return;
+    try { await mods.sendEmailVerification(user); } catch (e) {
+      console.warn('[VB] Courriel de vérification non envoyé :', e);
+    }
+  },
+
   async signOut() {
     this.stopWatching();
     await mods.signOut(auth);

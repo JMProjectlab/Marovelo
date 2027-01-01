@@ -114,7 +114,7 @@ VB.accessoiresFactures = draft => {
     for (const id of [l.avant, l.arriere]) if (id) compte[id] = (compte[id] || 0) + 1;
   if (draft.porteVelo) compte['porte-velo'] = 1;
 
-  const jours = VB.currentOption(draft).billedDays;
+  const jours = VB.joursFactures(VB.currentOption(draft), VB.joursDuBrouillon(draft));
   return Object.keys(compte).map(id => {
     const a = VB.accessoireById(id);
     // Le porte-vélo est au jour mais pour la réservation entière : il ne
@@ -372,6 +372,82 @@ VB.retoursLe = jour => VB.state.reservations
    Le jour où les réservations passeront par un serveur, c'est ce contrôle-là
    qui devra devenir une transaction côté serveur. */
 
+/* ---------- La formule décide des dates ----------
+ *
+ * Une formule a une durée : la journée en couvre une, le week-end trois
+ * dates de calendrier, la semaine sept. Le calendrier, lui, laissait
+ * choisir n'importe quel intervalle, et les deux ne se parlaient pas.
+ * Le loueur l'a signalé le 31/12/2026 de deux façons, qui n'en font
+ * qu'une : « ce que tu sélectionnes dans le calendrier n'est pas pris en
+ * compte », et « deux semaines ne me facturent qu'une semaine dans le
+ * total en bas ». Le prix venait de la formule, les dates du calendrier,
+ * et rien ne les recoupait avant l'écran de paiement.
+ *
+ * Désormais la date de fin se DÉDUIT : on choisit un jour de départ, la
+ * formule donne le reste. Le contrôle de `VB.validationProblems` devient
+ * donc inatteignable depuis l'interface ; il reste, parce qu'il protège
+ * une réservation reprise d'ailleurs, et le serveur garde le sien.
+ */
+
+/* La Durée libre est la seule exception : sa durée vient du calendrier, pas de
+ * la grille. Elle ne rouvre pas le défaut du 31/12 pour autant — le prix suit
+ * les dates au lieu de les ignorer, et il se LIT dans un palier au lieu de se
+ * multiplier. Les trois fonctions ci-dessous sont les seuls endroits où l'on
+ * demande à une formule sa durée ou son prix : partout ailleurs on passe par
+ * elles, sans quoi `option.price` vaudrait `undefined` pour cette formule-là.
+ */
+
+/** Le nombre de dates de calendrier qu'une formule autorise, pour une durée
+    demandée. `null` si elle ne l'autorise pas. */
+VB.joursCouvertsDe = (option, joursDemandes) => option.dureeLibre
+  ? (joursDemandes >= option.joursMin && joursDemandes <= option.joursMax ? joursDemandes : null)
+  : option.joursCouverts;
+
+/** Les jours facturés des options au jour (casque, panier, porte-vélo). */
+VB.joursFactures = (option, joursDemandes) =>
+  option.dureeLibre ? joursDemandes : option.billedDays;
+
+/** Le prix de la formule pour cette durée. `null` si la durée n'est pas
+    tarifée — le client ne doit alors pas pouvoir réserver. */
+VB.prixFormule = (option, joursDemandes) => option.dureeLibre
+  ? (Object.prototype.hasOwnProperty.call(option.paliers, joursDemandes)
+      ? option.paliers[joursDemandes] : null)
+  : option.price;
+
+/** La date de fin qu'impose la formule à partir d'un jour de départ. Pour la
+    Durée libre, il n'y en a pas : c'est le client qui la pose, et on se
+    contente de la ramener dans les bornes tarifées. */
+VB.finDeLaFormule = (start, option, finChoisie = null) => {
+  if (!option.dureeLibre) return VB.addDays(start, Math.max(1, option.joursCouverts) - 1);
+  const minimum = VB.addDays(start, option.joursMin - 1);
+  const maximum = VB.addDays(start, option.joursMax - 1);
+  const fin = finChoisie ? VB.startOfDay(finChoisie) : minimum;
+  if (fin < minimum) return minimum;
+  if (fin > maximum) return maximum;
+  return fin;
+};
+
+/** Pose les dates d'un brouillon à partir de son jour de départ et de sa
+    formule. À appeler après tout changement de l'un ou de l'autre. */
+VB.alignerDates = draft => {
+  draft.start = VB.startOfDay(draft.start);
+  draft.end = VB.finDeLaFormule(draft.start, VB.currentOption(draft), draft.end);
+  return draft;
+};
+
+/** Le week-end part le vendredi à 19 h : aucun autre jour de départ n'a
+    de sens. Les autres formules partent n'importe quel jour. */
+VB.joursDeDepartPossibles = option => option.id === 'weekend' ? [5] : null;
+
+/** Le nombre de dates qu'un brouillon immobilise, bornes comprises. */
+VB.joursDuBrouillon = draft =>
+  Math.max(1, Math.round((VB.startOfDay(draft.end) - VB.startOfDay(draft.start)) / 86400000) + 1);
+
+VB.departPossible = (day, option) => {
+  const jours = VB.joursDeDepartPossibles(option);
+  return !jours || jours.includes(day.getDay());
+};
+
 /** Renvoie un message d'erreur, ou `null` si la réservation est recevable.
     `excludeId` retire une réservation du calcul de disponibilité, pour pouvoir
     revalider une réservation déjà enregistrée sans qu'elle se compte elle-même. */
@@ -382,6 +458,21 @@ VB.validateDraft = (draft, excludeId = null) => {
 
   if (end < start) return 'La date de fin doit être postérieure à la date de début.';
   if (start < today) return 'La période choisie commence dans le passé.';
+
+  /* La formule doit couvrir les dates, et les couvrir à un prix connu. C'est
+     le même contrôle que celui du serveur (`functions/facturation.js`), tenu
+     ici pour que le client le voie avant de payer et non après. */
+  const option = VB.currentOption(draft);
+  const jours = VB.joursDuBrouillon(draft);
+  if (VB.joursCouvertsDe(option, jours) === null || VB.prixFormule(option, jours) === null) {
+    return option.dureeLibre
+      ? `La Durée libre va de ${option.joursMin} à ${option.joursMax} jours, `
+        + `or cette période en fait ${jours}.`
+      : `La formule « ${option.label} » ne couvre pas ${jours} jour${jours > 1 ? 's' : ''}.`;
+  }
+  if (jours > VB.joursCouvertsDe(option, jours)) {
+    return `La formule « ${option.label} » ne couvre pas ${jours} jour${jours > 1 ? 's' : ''}.`;
+  }
 
   const quantity = Number(draft.quantity);
   if (!Number.isInteger(quantity) || quantity < 1) {

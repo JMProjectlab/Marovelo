@@ -133,6 +133,20 @@ VB.renderCalendar = draft => {
   const monthLabel = VB.capitalize(new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(cal));
   const canGoBack = !(cal.getFullYear() === today.getFullYear() && cal.getMonth() === today.getMonth());
   const start = VB.startOfDay(draft.start), end = VB.startOfDay(draft.end);
+  /* On ne choisit plus qu'un jour : celui du DÉPART. La formule donne la
+     date de fin, et la traînée grisée la montre. Un jour qui ne peut pas
+     être un départ — le week-end part le vendredi — n'est pas cliquable.
+
+     La Durée libre est la seule à demander deux clics, parce qu'elle est la
+     seule dont la durée n'est pas écrite dans la grille : le premier clic pose
+     le départ, le second le retour. Tant que `poseRetour` est armé, chaque
+     case est jugée comme un RETOUR possible — assez de vélos sur toute la
+     période, et une durée qui tombe dans les paliers tarifés. */
+  const option = VB.currentOption(draft);
+  const libre = option.dureeLibre === true;
+  const poseRetour = libre && draft.poseRetour === true;
+  const quantite = Math.max(1, draft.quantity || 1);
+  const joursMiniDeLaFormule = libre ? option.joursMin : option.joursCouverts;
 
   let cells = '';
   for (let i = 0; i < leading; i++) cells += '<span class="day-cell empty"></span>';
@@ -144,11 +158,35 @@ VB.renderCalendar = draft => {
     const isEdge = VB.sameDay(date, start) || VB.sameDay(date, end);
     const inRange = date >= start && date <= end;
     const level = VB.levelFor(avail, VB.unitsFor(draft.variantId));
-    const disabled = isPast || avail <= 0;
+    const departOk = VB.departPossible(date, option);
+    /* Ce qui compte n'est pas la disponibilité de ce jour-là, mais celle de
+       toute la période que la formule en déduirait, pour le nombre de vélos
+       demandé. Un vendredi libre dont le dimanche est complet n'est pas un
+       départ de week-end possible — le loueur demandait le 31/12/2026 que
+       les dispos tiennent compte du nombre de vélos. */
+    const joursSiRetour = poseRetour
+      ? Math.round((date - start) / 86400000) + 1 : 0;
+    const dureeTarifee = poseRetour
+      && joursSiRetour >= option.joursMin && joursSiRetour <= option.joursMax;
+    const dispoFormule = isPast ? 0
+      : poseRetour
+        ? (dureeTarifee ? VB.availableRange(start, date, draft.variantId) : 0)
+        : (departOk ? VB.availableRange(date, VB.finDeLaFormule(date, option), draft.variantId) : 0);
+    const assez = dispoFormule >= quantite;
+    const disabled = isPast || avail <= 0 || !assez
+      || (poseRetour ? !dureeTarifee : !departOk);
     const classes = ['day-cell'];
     if (isPast) classes.push('past');
     if (isEdge) classes.push('edge'); else if (inRange) classes.push('in-range');
-    const label = `${d} ${monthLabel} — ${isPast ? 'passé' : avail + ' vélo' + (avail > 1 ? 's' : '') + ' disponible' + (avail > 1 ? 's' : '')}`;
+    const label = `${d} ${monthLabel} — ${isPast ? 'passé'
+      : poseRetour && !dureeTarifee
+        ? `un retour ce jour-là ferait ${joursSiRetour} jour${joursSiRetour > 1 ? 's' : ''}, hors des ${option.joursMin} à ${option.joursMax} jours de la Durée libre`
+      : !poseRetour && !departOk ? `la formule « ${option.label} » ne part pas ce jour-là`
+      : !assez ? (poseRetour
+          ? `pas assez de vélos sur les ${joursSiRetour} jours`
+          : `pas assez de vélos sur les ${joursMiniDeLaFormule} jour${joursMiniDeLaFormule > 1 ? 's' : ''} de la formule`)
+      : poseRetour ? `retour possible, ${joursSiRetour} jours`
+      : avail + ' vélo' + (avail > 1 ? 's' : '') + ' disponible' + (avail > 1 ? 's' : '')}`;
     cells += `
       <button type="button" class="${classes.join(' ')}" ${disabled ? 'disabled' : ''}
               data-day="${iso}" aria-label="${VB.esc(label)}">
@@ -174,6 +212,14 @@ VB.renderCalendar = draft => {
       <span><i class="limited"></i>Places limitées</span>
       <span><i class="full"></i>Complet</span>
     </div>
+    <p class="cal-help">${libre
+      ? (poseRetour
+          ? `Choisissez maintenant le jour de retour, de ${option.joursMin} à ${option.joursMax} jours après le départ.`
+          : 'Choisissez le jour de départ, puis le jour de retour.')
+      : `Choisissez le jour de départ : la formule « ${VB.esc(option.label)} » couvre ${option.joursCouverts}
+         jour${option.joursCouverts > 1 ? 's' : ''}${VB.joursDeDepartPossibles(option) ? ' et part le vendredi' : ''}.`}
+      Seuls les jours où ${draft.quantity > 1 ? `les ${draft.quantity} vélos sont libres` : 'un vélo est libre'}
+      sur toute la période sont proposés. ${VB.formatShort(start)} → ${VB.formatShort(end)}.</p>
     <p class="cal-summary ${ok ? 'ok' : 'ko'}">
       <span>${ok ? '✓' : '⚠'}</span>
       <span>${ok
@@ -193,7 +239,7 @@ VB.renderExtraLines = draft => VB.selectedExtras(draft).concat(VB.accessoiresFac
 
 VB.renderSummary = draft => {
   const option = VB.currentOption(draft);
-  const base = VB.round2(option.price * draft.quantity);
+  const base = VB.round2((VB.prixFormuleDuBrouillon(draft) || 0) * draft.quantity);
   const total = VB.computeTotal(draft);
   return `
     ${VB.hasSizeChoice() ? `<div class="summary-line"><span>Taille ${VB.esc(VB.variantById(draft.variantId).size)}</span><span class="amt"></span></div>` : ''}
@@ -261,8 +307,6 @@ VB.renderSlot = (draft, emplacement) => {
 VB.renderConfigurateur = draft => {
   VB.ajusterLignes(draft);
   const manquants = VB.casquesManquants(draft);
-  const pvReste = VB.accessoireDisponible(draft, 'porte-velo', -1);
-  const pv = VB.accessoireById('porte-velo');
 
   return `
     ${draft.lignes.length > 1 ? `
@@ -290,15 +334,7 @@ VB.renderConfigurateur = draft => {
       Le casque est obligatoire pour tout enfant de moins de douze ans, passager compris.
       Nous n'en avons pas encore à la location : merci d'apporter le vôtre pour
       ${VB.esc(manquants.join(' et '))}.
-    </div>` : ''}
-
-    <label class="toggle-row">
-      <input type="checkbox" id="fieldPorteVelo" ${draft.porteVelo ? 'checked' : ''}
-             ${pvReste <= 0 && !draft.porteVelo ? 'disabled' : ''}>
-      <span class="toggle-track"></span>
-      <span class="toggle-label">${VB.esc(pv.label)} (+${VB.formatEUR(pv.pricePerDay)} par jour)${
-        pvReste <= 0 && !draft.porteVelo ? ' — déjà loué sur ces dates' : ''}</span>
-    </label>`;
+    </div>` : ''}`;
 };
 
 /* ---------- Réservation ---------- */
@@ -336,11 +372,6 @@ VB.viewBooking = draft => {
         </div>` : ''}
 
         <div class="card">
-          <p class="section-label">Dates${VB.hasSizeChoice() ? ` · taille ${VB.esc(VB.variantById(draft.variantId).size)}` : ''}</p>
-          <div id="calendar">${VB.renderCalendar(draft)}</div>
-        </div>
-
-        <div class="card">
           <p class="section-label">Formule</p>
           <div class="segmented" role="group" aria-label="Durée de location">
             ${VB.formulesEnLigne().map(o => `
@@ -370,6 +401,11 @@ VB.viewBooking = draft => {
           <p class="fine-print" id="stepperWarning" style="${rangeAvail > 0 ? 'display:none' : 'color:var(--warning)'}">
             Complet sur cette période. Merci de choisir d'autres dates.
           </p>
+        </div>
+
+        <div class="card">
+          <p class="section-label">Dates${VB.hasSizeChoice() ? ` · taille ${VB.esc(VB.variantById(draft.variantId).size)}` : ''}</p>
+          <div id="calendar">${VB.renderCalendar(draft)}</div>
         </div>
 
         <div class="card">
@@ -460,7 +496,7 @@ VB.renderAppelReserver = () => `
 
 VB.viewCheckout = draft => {
   const option = VB.currentOption(draft);
-  const base = VB.round2(option.price * draft.quantity);
+  const base = VB.round2((VB.prixFormuleDuBrouillon(draft) || 0) * draft.quantity);
   const total = VB.computeTotal(draft);
   const plan = draft.paymentPlan === 'deposit' ? 'deposit' : 'full';
   const due = VB.dueNow(total, plan);
@@ -782,6 +818,17 @@ VB.viewLoueur = () => {
           ${ligne('Vélos dehors', `${dehors} / ${VB.BIKE.totalUnits}`)}
           ${VB.BIKE.variants.map(v =>
             ligne(`Disponibles ${VB.esc(v.size)}`, `${VB.availableOn(today, v.id)} / ${v.units}`)).join('')}
+        </div>
+
+        <div class="card">
+          <p class="section-label">Affiche du comptoir</p>
+          <!-- Une seule ligne dans la source : .invoice-note est en
+               white-space: pre-line, et un retour à la ligne écrit ici se
+               retrouverait tel quel au milieu d'une phrase à l'écran. -->
+          <p class="invoice-note">Les tarifs sont ceux du site au moment où l'affiche a été produite. Le papier ne se met pas à jour tout seul : après un changement de prix, il faut la réimprimer.</p>
+          <a class="btn btn-secondary btn-block" style="margin-top:12px;"
+             href="assets/affiche-tarifs.pdf" target="_blank" rel="noopener">
+            Ouvrir l'affiche (PDF, A4)</a>
         </div>
 
         ${departs.length > 0 ? `

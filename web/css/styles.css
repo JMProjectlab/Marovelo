@@ -430,6 +430,9 @@ h2 {
 .btn-danger:hover:not(:disabled) { filter: brightness(97%); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn-block { display: block; width: 100%; }
+/* Un bouton peut être un lien quand il mène à un fichier plutôt qu'à un écran :
+   le téléchargement doit rester un vrai `href`, pas un clic à intercepter. */
+a.btn { text-decoration: none; box-sizing: border-box; }
 .btn-link {
   background: none; border: none; padding: 0; cursor: pointer;
   font: 500 13.5px/1.4 var(--font-body); color: var(--ink-soft); text-align: left;
@@ -653,8 +656,16 @@ textarea.field { resize: vertical; min-height: 86px; font-family: var(--font-bod
 .cal-legend i.limited { background: var(--sand); }
 .cal-legend i.full { background: var(--warning); }
 
+/* Le jour qu'on choisit est le départ ; la formule donne le reste. Cette
+   ligne le dit avant le clic, pour qu'on ne cherche pas la date de fin. */
+.cal-help {
+  margin-top: 14px;
+  font: 400 13px/1.5 var(--font-body);
+  color: var(--ink-soft);
+}
+
 .cal-summary {
-  margin-top: 16px;
+  margin-top: 12px;
   font: 500 14px/1.45 var(--font-body);
   display: flex; gap: 10px; align-items: flex-start;
   border-radius: var(--radius-field);

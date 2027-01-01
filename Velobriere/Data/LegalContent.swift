@@ -97,8 +97,9 @@ enum LegalContent {
                 • les dates, la formule et le nombre de vélos souhaités ;
                 • les remarques que vous saisissez librement.
 
-                Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité, comme l'indiquent les conditions générales de location. L'application ne la demande pas et ne l'enregistre pas.
-                [À COMPLÉTER : à confirmer par Mar'O Velo — nécessité de cette photo, lieu et durée de conservation, personnes qui y ont accès. Durée proposée : jusqu'à la libération de la caution, sauf dommage, vol ou litige.]
+                Au retrait du vélo, Mar'O Velo prend une photo de votre pièce d'identité (carte nationale d'identité, passeport ou France Identité), comme l'indiquent les conditions générales de location. L'application ne la demande pas et ne l'enregistre pas.
+                Cette photo sert à vous identifier en cas de vol, de dommage ou de litige. Elle est effacée une fois la caution libérée, ou à la fin du dossier si un dommage, un vol ou un litige est en cours.
+                [À COMPLÉTER : appareil ou service où la photo est conservée, et personnes qui y ont accès.]
 
                 Aucune donnée de carte bancaire n'est enregistrée ni transmise par l'application : le paiement y est encore simulé.
 
@@ -196,7 +197,7 @@ enum LegalContent {
                 Le contrat est formé à la confirmation expresse par Mar'O Velo.
 
                 Âge minimum du locataire : 18 ans
-                Pièces à présenter au retrait : pièce d'identité, dont Mar'O Velo prend une photo.
+                Pièce à présenter sur place au retrait du vélo, obligatoire : carte nationale d'identité, passeport ou identité numérique France Identité. Mar'O Velo en prend une photo.
                 """
             ),
             .init(
@@ -210,7 +211,7 @@ enum LegalContent {
 
                 L'antivol est inclus avec chaque vélo.
                 Le casque et le panier sont proposés en option, à 1 € par jour et par vélo. Les jours facturés suivent la formule : un jour pour la demi-journée et la journée, deux pour le week-end, sept pour la semaine.
-                La livraison est proposée en option à 15 €, dans un rayon de 15 km.
+                La livraison est proposée en option à 10 €, dans un rayon de 10 km.
 
                 Tarifs en euros, par vélo. Les prix affichés sont nets et définitifs : TVA non applicable, article 293 B du CGI.
 
@@ -239,7 +240,7 @@ enum LegalContent {
                 Le locataire s'engage à :
                 • respecter le code de la route ;
                 • ne pas prêter le vélo à un tiers non déclaré ;
-                • utiliser systématiquement l'antivol fourni avec le vélo lors de tout stationnement ;
+                • utiliser systématiquement l'antivol fourni avec le vélo lors de tout stationnement, en attachant le cadre à un point fixe — un vélo seulement cadenassé sur lui-même n'est pas couvert par l'assurance ;
                 • ne pas transporter de passager ni de charge excédant les préconisations du constructeur ;
                 • ne pas pratiquer d'usage sportif intensif ou tout-terrain.
 
