@@ -450,3 +450,80 @@ test("avec un acompte, la retenue ne dépasse pas le versé et l'avoir annule le
   assert.deepEqual([r.fee, r.refund, r.credit], [30, 0, 70]);
   assert.equal(F.total(F.lignesAvoir(r.refund, r.fee, r.credit - r.refund)), 70);
 });
+
+/* ---------- Durée libre ----------
+ *
+ * La seule formule dont le prix dépend des dates. Le serveur les tient de
+ * `startDay`/`endDay`, que les règles Firestore figent : c'est pour ça qu'on
+ * peut lui faire confiance pour choisir le palier. Ce qui est vérifié ici :
+ * le bon palier, la dégressivité effective, le refus hors bornes, et les
+ * options au jour qui suivent la durée réelle et non un `billedDays` fixe.
+ */
+
+function libre(du, au, extra = {}, racine = {}) {
+  return reservation(
+    { pricingOptionId: 'libre', pricingLabel: 'Durée libre', ...extra },
+    { startDay: du, endDay: au, quantity: 1, ...racine }
+  );
+}
+
+test('durée libre : trois jours se facturent au palier de trois jours', () => {
+  const lignes = F.lignesFacture(libre('2027-01-05', '2027-01-07'));
+  assert.equal(lignes[0].quantity, 1);
+  assert.equal(lignes[0].unitPrice, 66);
+  assert.equal(F.total(lignes), 66);
+  assert.match(lignes[0].label, /— Durée libre$/);
+});
+
+test('durée libre : chaque palier est celui de la grille, et le 7e jour serait la semaine', () => {
+  const attendu = { 2: 47, 3: 66, 4: 84, 5: 102, 6: 121 };
+  for (const [jours, prix] of Object.entries(attendu)) {
+    const fin = new Date(Date.UTC(2027, 0, 4 + Number(jours) - 1));
+    const lignes = F.lignesFacture(libre('2027-01-04', fin.toISOString().slice(0, 10)));
+    assert.equal(lignes[0].unitPrice, prix, `${jours} jours`);
+  }
+  // Dégressif : le prix au jour baisse à chaque palier, et reste au-dessus du
+  // prix au jour de la Semaine (139 / 7 ≈ 19,86 €).
+  const parJour = Object.entries(attendu).map(([j, p]) => p / Number(j));
+  for (let i = 1; i < parJour.length; i++) {
+    assert.ok(parJour[i] < parJour[i - 1], 'le prix au jour doit décroître');
+  }
+  assert.ok(parJour[parJour.length - 1] > 139 / 7, 'six jours restent plus chers au jour que la semaine');
+});
+
+test('durée libre : sept jours ne sont pas tarifés, la facture est refusée', () => {
+  assert.throws(
+    () => F.lignesFacture(libre('2027-01-04', '2027-01-10')),
+    /va de 2 à 6 jours.*immobilise 7/s
+  );
+});
+
+test('durée libre : un seul jour est refusé, c’est la Journée qu’il faut', () => {
+  assert.throws(
+    () => F.lignesFacture(libre('2027-01-05', '2027-01-05')),
+    /va de 2 à 6 jours.*immobilise 1/s
+  );
+});
+
+test('durée libre : le casque suit la durée réelle, pas un nombre de jours figé', () => {
+  const lignes = F.lignesFacture(libre('2027-01-05', '2027-01-08', { extras: [{ id: 'casque' }] }, { quantity: 2 }));
+  const casque = lignes.find(l => l.label.startsWith('Casque'));
+  assert.equal(casque.quantity, 8);       // 4 jours × 2 vélos
+  assert.equal(lignes[0].unitPrice, 84);  // palier de quatre jours
+  assert.equal(F.total(lignes), 2 * 84 + 8);
+});
+
+test('durée libre : un accessoire par vélo suit lui aussi la durée réelle', () => {
+  const lignes = F.lignesFacture(libre(
+    '2027-01-05', '2027-01-07',
+    { accessoires: [{ id: 'panier-avant', quantity: 3 }] }
+  ));
+  const panier = lignes.find(l => l.label.startsWith('Panier avant'));
+  assert.equal(panier.quantity, 3);       // 3 jours × 1 article
+});
+
+test('durée libre : le client ne choisit pas son palier, le serveur le lit dans les dates', () => {
+  // Le payload ment sur le prix : il n'est jamais lu, seules les dates comptent.
+  const lignes = F.lignesFacture(libre('2027-01-05', '2027-01-10', { pricePerUnit: 5 }));
+  assert.equal(lignes[0].unitPrice, 121);  // six jours
+});

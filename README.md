@@ -62,13 +62,15 @@ avant mise en production.
 - **Fiche vélo** : photo du vélo, présentation, points forts et la grille
   tarifaire réelle (demi-journée 9h–13h 19 €, journée 9h–19h 29 €, week-end du
   vendredi 19h au dimanche 19h 59 €, semaine de 7 jours consécutifs 139 €,
-  livraison +10 € dans un rayon de 10 km).
+  durée libre de 2 à 6 jours de 47 à 121 €, livraison +10 € dans un rayon de
+  10 km).
 - **Demi-journée sur demande** depuis le 27/12/2026 : affichée au tarif, mais
   réservable par téléphone seulement (`surDemande` dans `data.js`).
 - **Options** : l'antivol et le support téléphone sont inclus avec chaque vélo ; le casque et le panier
   s'ajoutent à la réservation à **1 € par jour et par vélo**. Les jours facturés
   suivent la formule — un pour la demi-journée et la journée, deux pour le
-  week-end, sept pour la semaine — et chaque option devient une ligne de facture.
+  week-end, sept pour la semaine, et le nombre de jours réellement pris pour la
+  durée libre — et chaque option devient une ligne de facture.
 - **Réservation** : formulaire (dates, nombre de vélos, coordonnées,
   remarques), paiement, écran de confirmation.
 - **Bouton Précédent** : chaque écran du site a son adresse (`#/bike`, `#/fiche`),

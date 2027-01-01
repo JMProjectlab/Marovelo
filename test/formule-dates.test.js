@@ -134,3 +134,92 @@ test('la période demandée tient compte du nombre de vélos', () => {
   assert.ok(VB.availableRange(d.start, d.end, 'unique') < d.quantity);
   VB.state = { reservations: [] };
 });
+
+/* ---------- Durée libre ----------
+ *
+ * Elle rouvre le choix de la date de fin, et elle est la seule. Le défaut du
+ * 31/12 n'est pas pour autant de retour : ici le prix SUIT les dates — il se
+ * lit dans un palier — là où il les ignorait. Ces tests tiennent les deux
+ * bouts : la durée est bien celle que le client pose, et elle ne sort jamais
+ * des bornes tarifées.
+ */
+
+const LIBRE = formule('libre');
+const le = (j, m = 0, a = 2027) => new Date(a, m, j);
+
+test('durée libre : la date de fin choisie est conservée', () => {
+  const d = { start: le(5), end: le(7), pricingOptionId: 'libre' };
+  VB.alignerDates(d);
+  assert.equal(jours(d), 3);
+  assert.equal(VB.toISO(d.end), '2027-01-07');
+});
+
+test('durée libre : du 5 au 7 janvier 2027 — le cas signalé — est réservable', () => {
+  const d = { start: le(5), end: le(7), pricingOptionId: 'libre', quantity: 1 };
+  VB.alignerDates(d);
+  assert.equal(VB.prixFormule(LIBRE, VB.joursDuBrouillon(d)), 66);
+  assert.equal(VB.validateDraft(d), null);
+});
+
+test('durée libre : une fin trop lointaine est ramenée au maximum tarifé', () => {
+  const d = { start: le(5), end: le(20), pricingOptionId: 'libre' };
+  VB.alignerDates(d);
+  assert.equal(jours(d), 6);
+  assert.equal(VB.toISO(d.end), '2027-01-10');
+});
+
+test('durée libre : une fin antérieure au minimum est repoussée à deux jours', () => {
+  const d = { start: le(5), end: le(5), pricingOptionId: 'libre' };
+  VB.alignerDates(d);
+  assert.equal(jours(d), 2);
+});
+
+test('durée libre : sans fin posée, la formule en propose une de deux jours', () => {
+  const d = { start: le(5), end: null, pricingOptionId: 'libre' };
+  VB.alignerDates(d);
+  assert.equal(jours(d), 2);
+});
+
+test('durée libre : elle part n’importe quel jour de la semaine', () => {
+  for (let j = 4; j <= 10; j++) {
+    assert.equal(VB.departPossible(le(j), LIBRE), true, `le ${j} janvier`);
+  }
+});
+
+test('les paliers sont dégressifs et rejoignent le prix de la semaine', () => {
+  const journee = formule('day').price, semaine = formule('week').price;
+  let precedent = journee;
+  for (let j = 2; j <= 6; j++) {
+    const auJour = VB.prixFormule(LIBRE, j) / j;
+    assert.ok(auJour < precedent, `${j} jours : le prix au jour doit baisser`);
+    assert.ok(auJour > semaine / 7, `${j} jours : il reste au-dessus du prix au jour de la semaine`);
+    precedent = auJour;
+  }
+});
+
+test('une durée hors paliers n’a pas de prix, et la réservation est refusée', () => {
+  for (const j of [1, 7, 14]) {
+    assert.equal(VB.prixFormule(LIBRE, j), null, `${j} jours`);
+    assert.equal(VB.joursCouvertsDe(LIBRE, j), null, `${j} jours`);
+  }
+  // Un brouillon forcé hors bornes est rejeté avant le paiement.
+  const d = { start: le(5), end: le(18), pricingOptionId: 'libre', quantity: 1 };
+  assert.match(VB.validateDraft(d), /de 2 à 6 jours/);
+});
+
+test('les autres formules gardent leur durée et leur prix fixes', () => {
+  for (const [id, joursCouverts, prix] of [['day', 1, 29], ['weekend', 3, 59], ['week', 7, 139]]) {
+    const o = formule(id);
+    assert.equal(VB.joursCouvertsDe(o, 99), joursCouverts, id);
+    assert.equal(VB.prixFormule(o, 99), prix, id);
+    assert.equal(VB.joursFactures(o, 99), o.billedDays, id);
+  }
+  // La durée libre, elle, facture exactement les jours pris.
+  assert.equal(VB.joursFactures(LIBRE, 4), 4);
+});
+
+test('une fin choisie ne déborde jamais sur une autre formule', () => {
+  const d = { start: le(8), end: le(12), pricingOptionId: 'weekend' };
+  VB.alignerDates(d);
+  assert.equal(jours(d), 3, 'le week-end ignore la fin choisie');
+});

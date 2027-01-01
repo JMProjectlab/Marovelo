@@ -50,7 +50,34 @@ VB.BIKE = {
     { id: 'day', label: 'Journée', schedule: '9h – 19h', departHour: 9, billedDays: 1, joursCouverts: 1, price: 29 },
     { id: 'weekend', label: 'Week-end', schedule: 'Vendredi 19h au dimanche 19h', departHour: 19, billedDays: 2, joursCouverts: 3, price: 59 },
     // La Semaine part à 9 h (décision du 12/12/2026), même si son libellé ne le dit pas.
-    { id: 'week', label: 'Semaine', schedule: '7 jours consécutifs', departHour: 9, billedDays: 7, joursCouverts: 7, price: 139 }
+    { id: 'week', label: 'Semaine', schedule: '7 jours consécutifs', departHour: 9, billedDays: 7, joursCouverts: 7, price: 139 },
+    /* `dureeLibre` : seule formule dont la durée ne vient PAS de la grille mais
+       du calendrier — le client choisit son jour de départ et son jour de
+       retour. `billedDays`, `joursCouverts` et `price` n'ont donc pas de valeur
+       fixe : ils se lisent par `VB.joursFactures`, `VB.joursCouvertsDe` et
+       `VB.prixFormule`, qui sont les seuls points de lecture autorisés.
+
+       `paliers` : le prix total, une entrée par durée. Il ne se multiplie pas,
+       il se lit. Les montants sont dégressifs et calés sur les deux prix déjà
+       publiés — 29 € la Journée, 139 € la Semaine : chaque palier interpole
+       entre les deux, arrondi à l'euro, si bien que le septième jour retombe
+       exactement sur le prix de la Semaine. Au jour, cela fait 23,50 / 22 /
+       21 / 20,40 / 20,17 €, contre 29 € pour une journée seule et 19,86 € pour
+       la semaine.
+
+       Ils sont écrits en clair plutôt que calculés, pour que les trois
+       exemplaires de la grille ne puissent pas diverger sur un arrondi : le
+       serveur refuse une facture dont le montant ne tombe pas sur le sien.
+
+       Bornes : de deux à six jours. Un jour est la Journée, sept la Semaine, et
+       au-delà de sept la grille du loueur ne dit rien — voir la location de
+       deux semaines, toujours sans tarif.
+
+       TARIF PROVISOIRE, posé le 01/01/2027 : le loueur n'a pas répondu sur son
+       barème de durée libre, demandé le 31/12/2026. À revoir dès sa réponse. */
+    { id: 'libre', label: 'Durée libre', schedule: 'De 2 à 6 jours, 9h – 19h',
+      departHour: 9, dureeLibre: true, joursMin: 2, joursMax: 6,
+      paliers: { 2: 47, 3: 66, 4: 84, 5: 102, 6: 121 } }
   ],
   /* Options facturées par vélo et par jour de location, valables pour
      toute la réservation. L'antivol, lui, est inclus et n'apparaît donc

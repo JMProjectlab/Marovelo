@@ -67,7 +67,7 @@ VB.joursImmobilises = d => VB.Remote.daysBetween(d.start, d.end).length;
 VB.selectedExtras = d => VB.BIKE.extras
   .filter(x => (d.extraIds || []).includes(x.id))
   .map(x => {
-    const quantity = VB.currentOption(d).billedDays * d.quantity;
+    const quantity = VB.joursFactures(VB.currentOption(d), VB.joursDuBrouillon(d)) * d.quantity;
     return { id: x.id, label: x.label, quantity, unitPrice: x.pricePerDay, total: VB.round2(quantity * x.pricePerDay) };
   });
 VB.extrasTotal = d => VB.round2(VB.selectedExtras(d).reduce((sum, x) => sum + x.total, 0));
@@ -78,8 +78,13 @@ VB.extrasTotal = d => VB.round2(VB.selectedExtras(d).reduce((sum, x) => sum + x.
    deux paniers sur deux vélos font une ligne de deux, pas deux lignes. */
 VB.accessoiresTotal = d => VB.round2(VB.accessoiresFactures(d).reduce((sum, x) => sum + x.total, 0));
 
+/** Le prix de la formule du brouillon, pour la durée qu'il porte. `null` si
+    cette durée n'est pas tarifée : `VB.validateDraft` le refuse alors. */
+VB.prixFormuleDuBrouillon = d =>
+  VB.prixFormule(VB.currentOption(d), VB.joursDuBrouillon(d));
+
 VB.computeTotal = d => VB.round2(
-  VB.currentOption(d).price * d.quantity
+  (VB.prixFormuleDuBrouillon(d) || 0) * d.quantity
   + VB.extrasTotal(d)
   + VB.accessoiresTotal(d)
   + (d.includesDelivery ? VB.BIKE.deliveryFee : 0));
@@ -561,7 +566,7 @@ VB.encaisser = async method => {
     // Sans lui, il retombe sur le libellé, ce qui marche mais se casse à la
     // moindre retouche de libellé.
     pricingOptionId: option.id,
-    pricingLabel: option.label, pricePerUnit: option.price,
+    pricingLabel: option.label, pricePerUnit: VB.prixFormuleDuBrouillon(d),
     extras: VB.selectedExtras(d),
     // La combinaison de chaque vélo, et le relevé des ressources rares
     // qu'elle immobilise. Le second se déduit de la première, mais il
@@ -1030,6 +1035,9 @@ VB.bindEvents = () => {
         d.start = j;
         d.visibleMonth = new Date(j.getFullYear(), j.getMonth(), 1);
       }
+      /* La Durée libre attend un second clic pour son retour ; toute autre
+         formule n'en attend aucun. On réarme donc à chaque changement. */
+      d.poseRetour = VB.currentOption(d).dureeLibre === true;
       VB.alignerDates(d);
       VB.clampQuantity(d);
       document.querySelectorAll('[data-option]').forEach(b =>
@@ -1048,9 +1056,24 @@ VB.bindEvents = () => {
       /* Un seul clic : le jour choisi est le DÉPART, et la formule donne la
          date de fin. Avant, deux clics posaient un intervalle libre que la
          formule ne couvrait pas forcément — c'est le bug signalé par le
-         loueur le 31/12/2026. Voir `VB.alignerDates`. */
+         loueur le 31/12/2026. Voir `VB.alignerDates`.
+
+         La Durée libre fait exception, et elle seule : sa durée n'est pas dans
+         la grille, donc le second clic pose le retour. Ce n'est pas le défaut
+         du 31/12 qui revient — le prix suit ici les dates, au lieu de les
+         ignorer, et `VB.alignerDates` ramène de toute façon le retour dans les
+         bornes tarifées. */
       const d = VB.draft;
-      d.start = VB.fromISO(t.dataset.day);
+      const jour = VB.fromISO(t.dataset.day);
+      const libre = VB.currentOption(d).dureeLibre === true;
+      if (libre && d.poseRetour && jour > VB.startOfDay(d.start)) {
+        d.end = jour;
+        d.poseRetour = false;
+      } else {
+        d.start = jour;
+        d.end = null;          // la fin se repose : `alignerDates` la calcule
+        d.poseRetour = libre;
+      }
       VB.alignerDates(d);
       VB.clampQuantity(d);
       VB.refreshCalendar(); VB.refreshStepper(); VB.refreshSummary();

@@ -60,6 +60,13 @@ fusion dans `main`.
   sert la quantité demandée, et le week-end ne part que le vendredi
   (`VB.departPossible`). Avant, deux clics posaient un intervalle libre que la
   formule ne couvrait pas : quatorze dates s'affichaient à 139 €
+- **Durée libre** depuis le 01/01/2027, et elle seule rouvre le second clic :
+  le premier pose le départ, le second le retour, de **2 à 6 jours**. Son prix
+  ne se multiplie pas, il se lit dans un palier — 47, 66, 84, 102, 121 € —,
+  calé sur les deux prix publiés, 29 € la journée et 139 € la semaine, si bien
+  que le septième jour retomberait exactement sur la semaine. Une durée hors
+  paliers n'a pas de prix : ni le site ni le serveur ne la facturent. **Tarif
+  provisoire**, en attente du barème du loueur demandé le 31/12/2026
 - Réservation : formule, quantité, dates, livraison en option, quantité
   plafonnée à la disponibilité réelle
 - Contrôles de saisie : prénom, nom (mis en majuscules), indicatif pays +

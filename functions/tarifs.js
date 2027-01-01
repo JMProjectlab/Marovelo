@@ -35,7 +35,27 @@ const FORMULES = [
   { id: 'weekend',  label: 'Week-end',     billedDays: 2, joursCouverts: 3, price: 59, horaire: 'Vendredi 19h au dimanche 19h', heureDepart: 19 },
   // La Semaine part à 9 h, comme les autres retraits de jour (décision du
   // 12/12/2026) — son libellé « 7 jours consécutifs » ne le dit pas.
-  { id: 'week',     label: 'Semaine',      billedDays: 7, joursCouverts: 7, price: 139, horaire: '7 jours consécutifs', heureDepart: 9 }
+  { id: 'week',     label: 'Semaine',      billedDays: 7, joursCouverts: 7, price: 139, horaire: '7 jours consécutifs', heureDepart: 9 },
+  /*  `dureeLibre` : la seule formule dont la durée ne vient pas d'ici mais des
+   *  dates de la réservation. `billedDays`, `joursCouverts` et `price` n'ont
+   *  donc pas de valeur fixe : on les demande à `joursFactures`,
+   *  `joursCouvertsDe` et `prixFormule`, qui sont les seuls points de lecture.
+   *
+   *  Ce que le serveur lit reste une donnée à lui : les dates viennent de
+   *  `startDay` et `endDay`, que les règles Firestore figent à la création — le
+   *  client ne peut donc pas s'acheter un palier en trichant sur la durée. Et
+   *  une durée hors paliers ne rend pas un prix approché : elle ne rend rien,
+   *  et la facture n'est pas émise.
+   *
+   *  Paliers calés sur les deux prix publiés, 29 € la journée et 139 € la
+   *  semaine, interpolés et arrondis à l'euro. Écrits en clair des deux côtés
+   *  pour qu'aucun arrondi ne puisse diverger. Miroir de `paliers`
+   *  (web/js/data.js) et de `tiers` (BikeCatalog.swift).
+   *
+   *  TARIF PROVISOIRE du 01/01/2027, en attente du barème du loueur. */
+  { id: 'libre',    label: 'Durée libre',  dureeLibre: true, joursMin: 2, joursMax: 6,
+    paliers: { 2: 47, 3: 66, 4: 84, 5: 102, 6: 121 },
+    horaire: 'De 2 à 6 jours, 9h – 19h', heureDepart: 9 }
 ];
 // `horaire` est un texte d'affichage, recopié de `schedule` dans web/js/data.js.
 // Il sert au mail de confirmation : le client doit savoir quand venir chercher
@@ -122,6 +142,26 @@ function formule(id, label) {
   return null;
 }
 
+/** Les dates qu'une formule autorise à immobiliser, pour la durée demandée.
+    `null` si elle ne l'autorise pas. */
+function joursCouvertsDe(f, joursDemandes) {
+  if (!f.dureeLibre) return f.joursCouverts;
+  return joursDemandes >= f.joursMin && joursDemandes <= f.joursMax ? joursDemandes : null;
+}
+
+/** Les jours facturés des options au jour, pour la durée demandée. */
+function joursFactures(f, joursDemandes) {
+  return f.dureeLibre ? joursDemandes : f.billedDays;
+}
+
+/** Le prix de la formule pour cette durée, ou `null` si elle n'est pas tarifée.
+    Un `null` ne se remplace pas par une estimation : la facture est refusée. */
+function prixFormule(f, joursDemandes) {
+  if (!f.dureeLibre) return f.price;
+  return Object.prototype.hasOwnProperty.call(f.paliers, joursDemandes)
+    ? f.paliers[joursDemandes] : null;
+}
+
 function option(id) {
   return OPTIONS.find(o => o.id === id) || null;
 }
@@ -140,5 +180,6 @@ const centimes = n => Math.round(n * 100) / 100;
 
 module.exports = {
   FORMULES, OPTIONS, ACCESSOIRES, TAILLES, VELO, LIVRAISON, ANNULATION, MENTION_TVA,
-  formule, option, accessoire, taille, centimes
+  formule, option, accessoire, taille, centimes,
+  joursCouvertsDe, joursFactures, prixFormule
 };
