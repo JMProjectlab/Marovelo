@@ -25,6 +25,7 @@ ranger quoi** et **ce qu'il ne faut pas casser**.
 | La 3D du vélo | `web/js/scene3d.js`, modèles dans `web/assets/*.glb` |
 | Ce que le serveur émet (factures, mails, numéros) | `functions/` |
 | L'encaissement, le prestataire de paiement | `functions/paiement.js`, et lui seul |
+| Combien de temps on garde une donnée | **les trois** : `functions/purge.js`, `web/js/data.js`, `Velobriere/Data/LegalContent.swift` |
 | Qui a le droit d'écrire quoi | `firestore.rules` |
 
 ---
@@ -143,9 +144,9 @@ npm run test:annulation      # paliers d'annulation
 npm test                     # tout, émulateur Firestore compris
 ```
 
-Les suites `test:rules` et `test:integration` lancent l'**émulateur Firestore**,
+Les suites `test:rules`, `test:integration` et `test:purge` lancent l'**émulateur Firestore**,
 qui réclame **Java 25 ou plus**. Avec un JDK plus ancien, `firebase-tools`
-refuse de démarrer : ces deux suites ne tournent pas, et il faut le dire plutôt
+refuse de démarrer : ces trois suites ne tournent pas, et il faut le dire plutôt
 que d'annoncer un vert qu'on n'a pas obtenu.
 
 Le site se sert en statique, sans build :
