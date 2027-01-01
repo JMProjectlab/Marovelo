@@ -1,7 +1,15 @@
 # Affiche tarifs (A4)
 
-`index.html` lit les prix, les options et le contact dans `web/js/data.js` :
-aucun prix n'est recopié dans l'affiche.
+`index.html` lit les prix, les options et le contact dans `web/js/data.js`, et
+les **calcule** avec `web/js/domain.js` : aucun prix n'est recopié dans l'affiche,
+aucun libellé d'option non plus.
+
+Les deux fichiers sont nécessaires, parce qu'un prix ne se lit pas toujours dans
+un champ. La **Durée libre** n'a pas de `price` : elle a un barème, un montant
+par durée, et `VB.prixFormule` est le seul point de lecture autorisé (voir
+l'en-tête de `web/js/domain.js`). L'affiche est passée à côté une fois — elle
+prenait `o.price`, qui vaut `undefined` pour cette formule-là, et le bloc des
+tarifs ne se dessinait plus du tout.
 
 **Mais le papier, lui, ne se met pas à jour.** Le PDF est un instantané. Changer
 un tarif sur le site ne touche ni `affiche-tarifs.pdf` ni l'exemplaire punaisé au
@@ -45,9 +53,43 @@ Sur un Mac sans `chromium`, Google Chrome fait le même travail :
 Le PDF étant sous `web/`, le régénérer déclenche un déploiement : l'affiche que
 le loueur ouvre depuis son espace est toujours la dernière produite.
 
+## Deux bandeaux rouges, et pourquoi ils existent
+
+L'affiche refuse de se dessiner plutôt que de sortir fausse. Si l'un de ces
+bandeaux apparaît dans le PDF, **ne l'imprime pas** — corrige, puis régénère.
+
+| Bandeau | Ce qui s'est passé |
+|---|---|
+| `TARIFS NON CHARGÉS` | `data.js` ou `domain.js` n'a pas été lu — tu génères depuis le mauvais dossier. |
+| `TARIF ILLISIBLE` | Une formule à prix fixe n'annonce pas de nombre exploitable. |
+| `BARÈME VIDE` | Une formule à paliers n'a aucune durée tarifée. |
+| `MISE EN PAGE DÉBORDÉE` | Le pied de page passe sous le bord du papier. Voir ci-dessous. |
+
+Le dernier est le plus sournois, et c'est le plus récent. `.bas` est en
+`overflow: hidden` : **ce qui ne tient pas dans sa hauteur est coupé sans un
+mot**. En ouvrant la Durée libre, la bande des cinq paliers a poussé le
+téléphone et le QR code de 23 mm sous le bord de la feuille — le PDF sortait
+« réussi », simplement sans le moyen de réserver. Une affiche qui lit bien la
+source mais dont la mise en page ne prévoit pas la ligne de plus est fausse
+elle aussi, d'une autre manière.
+
+Ce qui prend de la hauteur, c'est une **formule de plus** — une carte, une
+bande — ou un bloc qui gagne une ligne. Un palier de plus, non : les pastilles
+se partagent la largeur et se resserrent. Vérifié jusqu'à huit paliers, où le
+texte tient encore dans sa pastille ; au-delà, le garde-fou ne dira rien, c'est
+l'œil qui tranche.
+
+La mesure porte sur le bas du pied de page, **pas** sur `scrollHeight` : le
+filigrane est un calque absolu de 154 mm, il gonfle `scrollHeight` à lui seul et
+l'alerte se déclencherait sur une affiche parfaitement en place. Le seuil est de
+5 mm de marge basse, pas zéro — un pied de page collé au bord n'est pas
+imprimable, et « tout juste dans la page » est l'état d'où l'on repart en
+débordant au changement de grille suivant.
+
 ## Le chemin vers data.js est fragile, et sa panne est silencieuse
 
-`index.html` atteint les tarifs par `../../web/js/data.js`. Lancé depuis un autre
+`index.html` atteint les tarifs par `../../web/js/data.js` et
+`../../web/js/domain.js`. Lancé depuis un autre
 dossier — une copie dans `/tmp`, un fichier ouvert seul — le script ne trouve rien,
 et l'affiche sortait alors **réussie en apparence** : l'illustration et le slogan
 en haut, et plus un seul prix en dessous. Aucune erreur, aucun trou visible. On a
@@ -73,8 +115,16 @@ sips -s format png --out /tmp/affiche.png ../../web/assets/affiche-tarifs.pdf
 open /tmp/affiche.png
 ```
 
-Et de relire, ligne à ligne, ce que l'affiche promet au client : les trois prix,
-le tarif et le **rayon** de livraison, les options, le téléphone et l'adresse.
+Et de relire, ligne à ligne, ce que l'affiche promet au client : les **trois
+cartes** (Journée, Week-end, Semaine), les **cinq paliers** de la Durée libre, la
+demi-journée en « à la demande », le tarif et le **rayon** de livraison, les
+options, le téléphone et l'adresse.
+
+Sur une machine sans `sips` — un conteneur Linux, une session d'agent :
+
+```bash
+pdftoppm -png -r 110 -singlefile ../../web/assets/affiche-tarifs.pdf /tmp/affiche
+```
 
 ## Régénérer depuis un dépôt à jour
 
@@ -107,11 +157,37 @@ Si tu retouches les couleurs, garde ce partage : **peu de contraste entre les
 blocs, beaucoup sous les chiffres.** C'est une affiche de comptoir, lue debout et
 à deux mètres.
 
+## La place d'une formule vient de sa forme, pas de son nom
+
+Deux mises en page, et le tri se fait sur la donnée (`dureeLibre`), jamais sur
+une liste d'identifiants écrite dans l'affiche :
+
+- **un prix, une carte.** Créneau, gros chiffre, lu à deux mètres.
+- **un barème, une bande.** La Durée libre a cinq montants, un par durée : elle
+  ne tient pas dans une carte, qui est faite pour un seul chiffre.
+
+Le nombre de colonnes suit le nombre de cartes, il n'est plus figé à trois. Une
+sixième formule trouvera donc sa place toute seule, du bon côté — mais **relis
+quand même le PDF** : elle prendra de la hauteur, et c'est le bandeau de
+débordement qui te le dira.
+
+Pour faire de la place aux cinq paliers, l'illustration est passée de 146 à
+130 mm de large et le QR de 29 à 26 mm. Le QR garde sa zone de silence : 3,4 mm
+autour d'un module de 0,77 mm, soit 4,4 modules, au-dessus des 4 exigés. Les
+chiffres des cartes n'ont perdu que 2 points (36 → 34) : c'est eux qu'on lit
+debout, ils ne paient pas la place des autres.
+
 ## Le porte-vélo n'est pas sur l'affiche
 
 Retiré à la demande du loueur (27/12/2026). Il reste loué et reste dans
 `VB.ACCESSOIRES` : c'est la ligne de l'affiche qu'il ne voulait plus, pas
 l'option. Ne pas la remettre « parce qu'elle manque ».
+
+C'est la **seule** exception, et elle est nommée dans le code. Tout le reste du
+catalogue se déroule tel quel, libellés compris. Ils étaient recopiés, et
+l'affiche a promis « Panier avant ou arrière » après que le panier arrière eut
+quitté le catalogue, le 31/12/2026. Un libellé recopié est un prix recopié : il
+vieillit pareil, et sans rien dire.
 
 ## Le QR code
 
