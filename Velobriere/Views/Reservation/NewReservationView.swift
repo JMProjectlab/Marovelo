@@ -150,9 +150,15 @@ struct NewReservationView: View {
 
                     // Ne pas la taire : le client qui la cherche doit savoir
                     // qu'elle existe et par où elle passe.
+                    //
+                    // Deux lignes et non une : `Theme.Fonts.body` est
+                    // `relativeTo: .body`, donc le texte grossit avec le réglage
+                    // système. Libellé et numéro côte à côte tiennent au réglage
+                    // par défaut et débordent au-delà — en tronquant le numéro,
+                    // chez ceux-là mêmes qui préfèrent appeler.
                     ForEach(bike.onRequestPricingOptions) { option in
-                        HStack(spacing: 4) {
-                            Text("\(option.label) : sur demande, au")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(option.label) : sur demande")
                                 .font(Theme.Fonts.body(12))
                                 .foregroundStyle(Theme.Colors.inkSoft)
                             Link("06 07 34 37 97", destination: URL(string: "tel:+33607343797")!)
