@@ -19,8 +19,8 @@ struct Bike: Identifiable, Hashable {
     let highlights: [String]
     let variants: [BikeVariant]
     let pricingOptions: [PricingOption]
-    /// Options facturées au jour et par vélo. L'antivol, lui, est inclus avec
-    /// chaque vélo : il n'est donc pas une option.
+    /// Options facturées au jour et par vélo. L'antivol et le support téléphone,
+    /// eux, sont inclus avec chaque vélo : ils ne sont donc pas des options.
     let extras: [BikeExtra]
     let deliveryFee: Double
     let deliveryRadiusKm: Int
@@ -36,6 +36,23 @@ struct Bike: Identifiable, Hashable {
 
     var sizesLabel: String {
         variants.map(\.size).joined(separator: " · ")
+    }
+
+    /// Le parc a-t-il plusieurs tailles ? Non depuis décembre 2026 : quatre
+    /// vélos identiques. Tout ce qui parle de taille à l'écran s'efface alors,
+    /// parce qu'il n'y a plus rien à choisir ni à préciser. Une deuxième taille
+    /// ajoutée à `variants` le fait reparaître tout seul.
+    /// Miroir de `VB.hasSizeChoice` (web/js/domain.js).
+    var hasSizeChoice: Bool { variants.count > 1 }
+
+    /// Faut-il afficher la taille d'une réservation déjà prise ? Oui si le parc
+    /// a plusieurs tailles, et oui aussi pour une réservation d'AVANT que le
+    /// parc devienne homogène : elle porte encore « S / M » ou « L / XL », et
+    /// masquer cette ligne réécrirait l'histoire du client.
+    /// Miroir de `VB.showSizeOf` (web/js/domain.js).
+    func showsSize(of reservation: Reservation) -> Bool {
+        guard let label = reservation.variantLabel, !label.isEmpty else { return false }
+        return hasSizeChoice || reservation.variantId != variants.first?.id
     }
 
     /// Les formules réservables dans l'app. Miroir de `VB.formulesEnLigne`

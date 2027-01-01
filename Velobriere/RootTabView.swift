@@ -17,7 +17,7 @@ struct RootTabView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            HomeView(bike: BikeCatalog.eActv100) { selectedTab = $0 }
+            HomeView(bike: BikeCatalog.crossoverE) { selectedTab = $0 }
                 .tabItem {
                     Label("Accueil", systemImage: "house")
                 }
@@ -424,7 +424,7 @@ struct LoueurView: View {
     @EnvironmentObject private var loueur: LoueurStore
     @State private var periode: Reservation.Periode? = .avenir
 
-    private let bike = BikeCatalog.eActv100
+    private let bike = BikeCatalog.crossoverE
 
     var body: some View {
         NavigationStack {
@@ -438,7 +438,8 @@ struct LoueurView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(r.customerLastName) \(r.customerFirstName)")
                                     .font(Theme.Fonts.body(14, weight: .semibold))
-                                Text("\(r.quantity) × \(r.variantLabel ?? "—")"
+                                Text("\(r.quantity) vélo\(r.quantity > 1 ? "s" : "")"
+                                     + (bike.showsSize(of: r) ? " · \(r.variantLabel ?? "—")" : "")
                                      + (r.includesDelivery ? " · livraison à domicile" : ""))
                                     .font(Theme.Fonts.body(12))
                                     .foregroundStyle(Theme.Colors.inkSoft)
@@ -519,7 +520,8 @@ struct LoueurView: View {
         VStack(alignment: .leading, spacing: 3) {
             Text("\(r.customerLastName) \(r.customerFirstName)")
                 .font(Theme.Fonts.body(14, weight: .semibold))
-            Text("\(r.startDate.formatted(.dateTime.day().month(.abbreviated))) → \(r.endDate.formatted(.dateTime.day().month(.abbreviated))) · \(r.quantity) vélo\(r.quantity > 1 ? "s" : "") · \(r.variantLabel ?? "—")")
+            Text("\(r.startDate.formatted(.dateTime.day().month(.abbreviated))) → \(r.endDate.formatted(.dateTime.day().month(.abbreviated))) · \(r.quantity) vélo\(r.quantity > 1 ? "s" : "")"
+                 + (bike.showsSize(of: r) ? " · \(r.variantLabel ?? "—")" : ""))
                 .font(Theme.Fonts.body(12))
                 .foregroundStyle(Theme.Colors.inkSoft)
             Text("\(r.pricingLabel) · \(r.totalPrice.eur)"
@@ -561,7 +563,9 @@ struct LoueurDetailView: View {
                 ligne("Du", Self.dateFormatter.string(from: reservation.startDate))
                 ligne("Au", Self.dateFormatter.string(from: reservation.endDate))
                 ligne("Formule", reservation.pricingLabel)
-                ligne("Taille", reservation.variantLabel ?? "—")
+                if BikeCatalog.crossoverE.showsSize(of: reservation) {
+                    ligne("Taille", reservation.variantLabel ?? "—")
+                }
                 ligne("Vélos", "\(reservation.quantity)")
                 ForEach(reservation.extras ?? []) { extra in
                     ligne(extra.label, "\(extra.quantity) × \(extra.unitPrice.eur)")

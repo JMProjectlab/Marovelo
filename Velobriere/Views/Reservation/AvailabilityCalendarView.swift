@@ -42,13 +42,15 @@ struct AvailabilityCalendarView: View {
                     .tracking(1.5)
                     .foregroundStyle(Theme.Colors.sage)
                 Spacer()
-                Text("Taille \(variant.size)")
-                    .font(Theme.Fonts.body(11, weight: .semibold))
-                    .foregroundStyle(Theme.Colors.primaryStrong)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Theme.Colors.surfaceAlt)
-                    .clipShape(Capsule())
+                if bike.hasSizeChoice {
+                    Text("Taille \(variant.size)")
+                        .font(Theme.Fonts.body(11, weight: .semibold))
+                        .foregroundStyle(Theme.Colors.primaryStrong)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Theme.Colors.surfaceAlt)
+                        .clipShape(Capsule())
+                }
             }
 
             monthHeader
@@ -235,8 +237,10 @@ struct AvailabilityCalendarView: View {
                 .foregroundStyle(available > 0 ? Theme.Colors.primary : Theme.Colors.warning)
             Text(
                 available > 0
-                ? "\(available) vélo\(available > 1 ? "s" : "") en \(variant.size) disponible\(available > 1 ? "s" : "") sur la période choisie"
-                : "Taille \(variant.size) complète sur une partie de cette période"
+                ? "\(available) vélo\(available > 1 ? "s" : "")\(bike.hasSizeChoice ? " en \(variant.size)" : "") disponible\(available > 1 ? "s" : "") sur la période choisie"
+                : bike.hasSizeChoice
+                    ? "Taille \(variant.size) complète sur une partie de cette période"
+                    : "Complet sur une partie de cette période"
             )
             .font(Theme.Fonts.body(13, weight: .semibold))
             .foregroundStyle(Theme.Colors.ink)

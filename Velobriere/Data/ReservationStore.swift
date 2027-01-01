@@ -134,7 +134,7 @@ final class ReservationStore: ObservableObject {
         guard start >= calendar.startOfDay(for: now) else { throw ReservationError.startsInThePast }
         guard reservation.quantity > 0 else { throw ReservationError.invalidQuantity }
 
-        let bike = BikeCatalog.all.first { $0.id == reservation.bikeId } ?? BikeCatalog.eActv100
+        let bike = BikeCatalog.all.first { $0.id == reservation.bikeId } ?? BikeCatalog.crossoverE
         let variant = bike.variants.first { $0.id == reservation.variantId }
 
         // La formule doit couvrir les dates retenues. Les deux se choisissent
@@ -304,7 +304,7 @@ final class ReservationStore: ObservableObject {
     /// n'apparaîtraient dans le stock d'aucune taille.
     private func migratingVariant(_ reservation: Reservation) -> Reservation {
         guard reservation.variantId == nil else { return reservation }
-        let bike = BikeCatalog.all.first { $0.id == reservation.bikeId } ?? BikeCatalog.eActv100
+        let bike = BikeCatalog.all.first { $0.id == reservation.bikeId } ?? BikeCatalog.crossoverE
         guard let variant = bike.variants.first else { return reservation }
         var updated = reservation
         updated.variantId = variant.id

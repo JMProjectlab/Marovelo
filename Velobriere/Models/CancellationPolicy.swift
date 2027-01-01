@@ -39,7 +39,7 @@ enum CancellationPolicy {
     /// identifiant puis par libellé. Formule inconnue : 9 h, l'heure
     /// d'ouverture — le serveur, lui, refuse d'émettre l'avoir sans formule.
     static func departureHour(for reservation: Reservation) -> Int {
-        let options = BikeCatalog.eActv100.pricingOptions
+        let options = BikeCatalog.crossoverE.pricingOptions
         let option = options.first(where: { $0.id == reservation.pricingOptionId })
             ?? options.first(where: { $0.label == reservation.pricingLabel })
         return option?.departureHour ?? 9

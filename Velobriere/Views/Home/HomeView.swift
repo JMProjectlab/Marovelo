@@ -14,9 +14,13 @@ struct HomeView: View {
         reservationStore.availableUnits(for: bike, on: .now)
     }
 
-    /// « S / M : 2 · L / XL : 1 » — le stock est propre à chaque taille.
+    /// Avec plusieurs tailles, « S / M : 2 · L / XL : 1 » — le stock est propre
+    /// à chaque taille. Avec une seule, la taille n'apprend rien : « 4 sur 4 ».
     private var availabilityBySize: String {
-        bike.variants
+        guard bike.hasSizeChoice else {
+            return "\(availableToday) sur \(bike.totalUnits)"
+        }
+        return bike.variants
             .map { "\($0.size) : \(reservationStore.availableUnits(for: bike, variant: $0, on: .now))" }
             .joined(separator: " · ")
     }
@@ -67,7 +71,7 @@ struct HomeView: View {
                 .tracking(2)
                 .foregroundStyle(Theme.Colors.sage)
 
-            Text("À la découverte de la Brière et de ses alentours, entre marais, villages et chemins. Antivol inclus, casque et panier en option, livraison possible dans un rayon de \(bike.deliveryRadiusKm) km.")
+            Text("À la découverte de la Brière et de ses alentours, entre marais, villages et chemins. Antivol et support téléphone inclus, casque et panier en option, livraison possible dans un rayon de \(bike.deliveryRadiusKm) km.")
                 .font(Theme.Fonts.body(14))
                 .foregroundStyle(Theme.Colors.inkSoft)
                 .multilineTextAlignment(.center)
@@ -86,7 +90,9 @@ struct HomeView: View {
                 tab: .catalog,
                 icon: "bicycle",
                 title: "Vélos",
-                description: "Deux tailles, \(bike.sizesLabel) : découvrir, comparer et réserver.",
+                description: bike.hasSizeChoice
+                    ? "Deux tailles, \(bike.sizesLabel) : découvrir, comparer et réserver."
+                    : "\(bike.totalUnits) vélos identiques : découvrir et réserver.",
                 highlighted: true
             ) {
                 HStack(spacing: 5) {

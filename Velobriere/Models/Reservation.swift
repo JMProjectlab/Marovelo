@@ -110,9 +110,13 @@ struct Reservation: Identifiable, Codable {
         "\(customerFirstName) \(customerLastName)"
     }
 
-    /// « E-ACTV 100 LF C2 — taille S / M » (le modèle seul si la taille est inconnue).
+    /// « Crossover E » dans le cas courant, « Crossover E — taille S / M » pour
+    /// une réservation d'avant que le parc devienne homogène. Préciser la taille
+    /// quand il n'y en a qu'une écrirait « taille Taille unique ».
+    /// Même règle que `Bike.showsSize(of:)`, qui la porte pour les vues.
     var bikeDescription: String {
-        guard let variantLabel, !variantLabel.isEmpty else { return bikeName }
+        guard BikeCatalog.crossoverE.showsSize(of: self),
+              let variantLabel, !variantLabel.isEmpty else { return bikeName }
         return "\(bikeName) — taille \(variantLabel)"
     }
 }
