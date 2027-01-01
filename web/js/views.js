@@ -71,7 +71,7 @@ VB.viewBike = () => {
               <span class="label">${VB.esc(o.label)}<br><small class="price-schedule">${VB.esc(o.schedule)}</small></span>
               ${o.surDemande
                 ? `<a class="amount" href="${VB.CONTACT.phoneHref}">Sur demande</a>`
-                : `<span class="amount">${VB.formatEUR(o.price)}</span>`}
+                : `<span class="amount">${VB.prixAffiche(o)}</span>`}
             </div>`).join('')}
           <p class="fine-print">${VB.esc(VB.joinFr(bike.inclus).toLowerCase().replace(/^./, c => c.toUpperCase()))} inclus avec chaque vélo.<br>
           ${bike.extras.map(x => VB.esc(x.label.toLowerCase())).join(' et ').replace(/^./, c => c.toUpperCase())} en option : +${VB.formatEUR(1)} par jour et par vélo.<br>
@@ -1288,7 +1288,7 @@ VB.appMockup = () => {
             <strong>${VB.esc(VB.BIKE.name)}</strong>
             <span>${VB.esc(variant.size)} · ${VB.esc(variant.color)}</span>
             <span class="app-phone-pill">${avail}/${VB.BIKE.totalUnits} disponibles</span>
-            <span class="app-phone-price">${VB.formatEUR(day.price)} la journée</span>
+            <span class="app-phone-price">${VB.prixAffiche(day)} la journée</span>
           </div>
         </div>
         ${VB.BIKE.variants[1] ? `
