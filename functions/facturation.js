@@ -94,12 +94,32 @@ function lignesFacture(reservation) {
       + 'Contactez le loueur.'
     );
   }
-  if (immobilises > f.joursCouverts) {
+  /* La Durée libre prend sa durée dans ces mêmes dates, et son prix dans un
+   *  palier. Deux conséquences ici : `joursCouverts` devient la durée demandée
+   *  tant qu'elle reste dans les bornes, et une durée hors bornes n'a pas de
+   *  prix — donc pas de facture. `prixFormule` rend `null` plutôt qu'un montant
+   *  approché, et ce `null` est refusé juste après : le serveur ne facture que
+   *  ce que sa propre grille sait chiffrer. */
+  const couverts = T.joursCouvertsDe(f, immobilises);
+  if (couverts === null || immobilises > couverts) {
     throw new Error(
-      `La formule « ${f.label} » couvre ${f.joursCouverts} `
-      + `jour${f.joursCouverts > 1 ? 's' : ''}, or cette réservation en `
-      + `immobilise ${immobilises} : facture non émise. Choisissez la formule `
-      + 'qui correspond à vos dates, ou contactez le loueur.'
+      f.dureeLibre
+        ? `La formule « ${f.label} » va de ${f.joursMin} à ${f.joursMax} jours, `
+          + `or cette réservation en immobilise ${immobilises} : facture non émise. `
+          + 'Choisissez la formule qui correspond à vos dates, ou contactez le loueur.'
+        : `La formule « ${f.label} » couvre ${f.joursCouverts} `
+          + `jour${f.joursCouverts > 1 ? 's' : ''}, or cette réservation en `
+          + `immobilise ${immobilises} : facture non émise. Choisissez la formule `
+          + 'qui correspond à vos dates, ou contactez le loueur.'
+    );
+  }
+
+  const joursFactures = T.joursFactures(f, immobilises);
+  const prixFormule = T.prixFormule(f, immobilises);
+  if (prixFormule === null) {
+    throw new Error(
+      `La formule « ${f.label} » n'a pas de tarif pour ${immobilises} jours : `
+      + 'facture non émise. Contactez le loueur.'
     );
   }
 
@@ -109,7 +129,7 @@ function lignesFacture(reservation) {
   const lignes = [{
     label: `Location ${T.VELO.name}${nomTaille ? ' ' + nomTaille : ''} — ${f.label}`,
     quantity: quantite,
-    unitPrice: f.price
+    unitPrice: prixFormule
   }];
 
   // Options au jour et par vélo. On ne retient que des identifiants connus du
@@ -119,7 +139,7 @@ function lignesFacture(reservation) {
     if (!demandees.some(x => x && x.id === o.id)) continue;
     lignes.push({
       label: `${o.label} (par jour et par vélo)`,
-      quantity: f.billedDays * quantite,
+      quantity: joursFactures * quantite,
       unitPrice: o.pricePerDay
     });
   }
@@ -133,11 +153,11 @@ function lignesFacture(reservation) {
   for (const a of T.ACCESSOIRES) {
     const demande = accessoires.find(x => x && x.id === a.id);
     if (!demande) continue;
-    const articles = Math.max(1, Math.min(quantite, Math.round(Number(demande.quantity) / f.billedDays) || 1));
+    const articles = Math.max(1, Math.min(quantite, Math.round(Number(demande.quantity) / joursFactures) || 1));
     const nombre = a.parVelo ? articles : 1;
     lignes.push({
       label: a.parVelo ? `${a.label} (par jour et par vélo)` : `${a.label} (par jour)`,
-      quantity: f.billedDays * nombre,
+      quantity: joursFactures * nombre,
       unitPrice: a.pricePerDay
     });
   }

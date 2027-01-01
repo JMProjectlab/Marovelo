@@ -135,8 +135,18 @@ VB.renderCalendar = draft => {
   const start = VB.startOfDay(draft.start), end = VB.startOfDay(draft.end);
   /* On ne choisit plus qu'un jour : celui du DÉPART. La formule donne la
      date de fin, et la traînée grisée la montre. Un jour qui ne peut pas
-     être un départ — le week-end part le vendredi — n'est pas cliquable. */
+     être un départ — le week-end part le vendredi — n'est pas cliquable.
+
+     La Durée libre est la seule à demander deux clics, parce qu'elle est la
+     seule dont la durée n'est pas écrite dans la grille : le premier clic pose
+     le départ, le second le retour. Tant que `poseRetour` est armé, chaque
+     case est jugée comme un RETOUR possible — assez de vélos sur toute la
+     période, et une durée qui tombe dans les paliers tarifés. */
   const option = VB.currentOption(draft);
+  const libre = option.dureeLibre === true;
+  const poseRetour = libre && draft.poseRetour === true;
+  const quantite = Math.max(1, draft.quantity || 1);
+  const joursMiniDeLaFormule = libre ? option.joursMin : option.joursCouverts;
 
   let cells = '';
   for (let i = 0; i < leading; i++) cells += '<span class="day-cell empty"></span>';
@@ -154,17 +164,28 @@ VB.renderCalendar = draft => {
        demandé. Un vendredi libre dont le dimanche est complet n'est pas un
        départ de week-end possible — le loueur demandait le 31/12/2026 que
        les dispos tiennent compte du nombre de vélos. */
-    const dispoFormule = departOk && !isPast
-      ? VB.availableRange(date, VB.finDeLaFormule(date, option), draft.variantId)
-      : 0;
-    const assez = dispoFormule >= Math.max(1, draft.quantity || 1);
-    const disabled = isPast || avail <= 0 || !departOk || !assez;
+    const joursSiRetour = poseRetour
+      ? Math.round((date - start) / 86400000) + 1 : 0;
+    const dureeTarifee = poseRetour
+      && joursSiRetour >= option.joursMin && joursSiRetour <= option.joursMax;
+    const dispoFormule = isPast ? 0
+      : poseRetour
+        ? (dureeTarifee ? VB.availableRange(start, date, draft.variantId) : 0)
+        : (departOk ? VB.availableRange(date, VB.finDeLaFormule(date, option), draft.variantId) : 0);
+    const assez = dispoFormule >= quantite;
+    const disabled = isPast || avail <= 0 || !assez
+      || (poseRetour ? !dureeTarifee : !departOk);
     const classes = ['day-cell'];
     if (isPast) classes.push('past');
     if (isEdge) classes.push('edge'); else if (inRange) classes.push('in-range');
     const label = `${d} ${monthLabel} — ${isPast ? 'passé'
-      : !departOk ? `la formule « ${option.label} » ne part pas ce jour-là`
-      : !assez ? `pas assez de vélos sur les ${option.joursCouverts} jour${option.joursCouverts > 1 ? 's' : ''} de la formule`
+      : poseRetour && !dureeTarifee
+        ? `un retour ce jour-là ferait ${joursSiRetour} jour${joursSiRetour > 1 ? 's' : ''}, hors des ${option.joursMin} à ${option.joursMax} jours de la Durée libre`
+      : !poseRetour && !departOk ? `la formule « ${option.label} » ne part pas ce jour-là`
+      : !assez ? (poseRetour
+          ? `pas assez de vélos sur les ${joursSiRetour} jours`
+          : `pas assez de vélos sur les ${joursMiniDeLaFormule} jour${joursMiniDeLaFormule > 1 ? 's' : ''} de la formule`)
+      : poseRetour ? `retour possible, ${joursSiRetour} jours`
       : avail + ' vélo' + (avail > 1 ? 's' : '') + ' disponible' + (avail > 1 ? 's' : '')}`;
     cells += `
       <button type="button" class="${classes.join(' ')}" ${disabled ? 'disabled' : ''}
@@ -191,9 +212,12 @@ VB.renderCalendar = draft => {
       <span><i class="limited"></i>Places limitées</span>
       <span><i class="full"></i>Complet</span>
     </div>
-    <p class="cal-help">Choisissez le jour de départ : la formule
-      « ${VB.esc(option.label)} » couvre ${option.joursCouverts}
-      jour${option.joursCouverts > 1 ? 's' : ''}${VB.joursDeDepartPossibles(option) ? ' et part le vendredi' : ''}.
+    <p class="cal-help">${libre
+      ? (poseRetour
+          ? `Choisissez maintenant le jour de retour, de ${option.joursMin} à ${option.joursMax} jours après le départ.`
+          : 'Choisissez le jour de départ, puis le jour de retour.')
+      : `Choisissez le jour de départ : la formule « ${VB.esc(option.label)} » couvre ${option.joursCouverts}
+         jour${option.joursCouverts > 1 ? 's' : ''}${VB.joursDeDepartPossibles(option) ? ' et part le vendredi' : ''}.`}
       Seuls les jours où ${draft.quantity > 1 ? `les ${draft.quantity} vélos sont libres` : 'un vélo est libre'}
       sur toute la période sont proposés. ${VB.formatShort(start)} → ${VB.formatShort(end)}.</p>
     <p class="cal-summary ${ok ? 'ok' : 'ko'}">
@@ -215,7 +239,7 @@ VB.renderExtraLines = draft => VB.selectedExtras(draft).concat(VB.accessoiresFac
 
 VB.renderSummary = draft => {
   const option = VB.currentOption(draft);
-  const base = VB.round2(option.price * draft.quantity);
+  const base = VB.round2((VB.prixFormuleDuBrouillon(draft) || 0) * draft.quantity);
   const total = VB.computeTotal(draft);
   return `
     ${VB.hasSizeChoice() ? `<div class="summary-line"><span>Taille ${VB.esc(VB.variantById(draft.variantId).size)}</span><span class="amt"></span></div>` : ''}
@@ -472,7 +496,7 @@ VB.renderAppelReserver = () => `
 
 VB.viewCheckout = draft => {
   const option = VB.currentOption(draft);
-  const base = VB.round2(option.price * draft.quantity);
+  const base = VB.round2((VB.prixFormuleDuBrouillon(draft) || 0) * draft.quantity);
   const total = VB.computeTotal(draft);
   const plan = draft.paymentPlan === 'deposit' ? 'deposit' : 'full';
   const due = VB.dueNow(total, plan);
