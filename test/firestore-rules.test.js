@@ -174,11 +174,24 @@ test('PERSONNE ne lit ni n’écrit un compteur, loueur compris', async () => {
 
 /* ---------- La liste des loueurs ---------- */
 
-test('la liste des loueurs est lisible par tous', async () => {
-  // Volontaire : le client doit pouvoir savoir s'il est le loueur avant même
-  // d'avoir le droit de lire quoi que ce soit d'autre. Savoir qui est sur la
-  // liste ne donne aucun accès.
-  await assertSucceeds(getDoc(doc(visiteur(), 'config/admins')));
+test("la liste des loueurs ne se lit que par ceux qui y sont", async () => {
+  // Elle a été lisible par tous, par une règle `match /config/{document}` en
+  // `read: if true` qui couvrait aussi ce document — constaté en HTTP 200 sur
+  // l'API REST le 02/01/2027, avec la seule clé web publique, celle qui part
+  // dans le navigateur de chaque visiteur.
+  //
+  // Le motif d'origine était explicite et à moitié juste : « savoir qui est sur
+  // la liste ne donne aucun accès ». C'est vrai de l'accès, et faux de la
+  // donnée — ce sont des adresses personnelles, et la liste nomme précisément
+  // les comptes dont la compromission donnerait la vue loueur.
+  //
+  // Fermer la lecture ne casse rien : `estLoueur()` relit la liste par `get()`,
+  // qui ne passe pas par ces règles, et le client qui se voit refuser la
+  // lecture retombe sur « client ordinaire » — ce que `VB.Remote.estLoueur`
+  // fait déjà dans son `catch`.
+  await assertFails(getDoc(doc(visiteur(), 'config/admins')));
+  await assertFails(getDoc(doc(cliente(), 'config/admins')));
+  await assertSucceeds(getDoc(doc(loueur(), 'config/admins')));
 });
 
 test("PERSONNE ne s'ajoute à la liste des loueurs", async () => {

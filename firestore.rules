@@ -255,8 +255,34 @@ service cloud.firestore {
     }
 
     // ---- Configuration ----
-    match /config/{document} {
+    // Deux documents de nature opposée vivaient sous une seule règle
+    // `match /config/{document}` en `allow read: if true`. Elle rendait donc
+    // `config/admins` — la liste des comptes du loueur — lisible par
+    // n'importe qui, sans compte : constaté en HTTP 200 sur l'API REST le
+    // 02/01/2027, avec la seule clé web publique, celle qui part dans le
+    // navigateur de chaque visiteur. Aucune escalade, l'écriture étant fermée,
+    // mais ça désignait à un inconnu les comptes à viser.
+    //
+    // Les deux documents sont donc séparés, et la règle large est RETIRÉE et
+    // non complétée : dans Firestore les règles s'additionnent, une règle
+    // étroite ajoutée à côté d'une règle large n'enlève aucun droit.
+
+    // Capacités et paramètres que le calendrier doit afficher à un visiteur
+    // sans compte.
+    match /config/public {
       allow read: if true;
+      allow write: if false;   // se modifie depuis la console Firebase
+    }
+
+    // Les comptes du loueur. Fermer sa lecture ne casse ni les règles ni le
+    // site :
+    //   - `estLoueur()` ci-dessus le lit par `get()`, qui ne passe pas par ces
+    //     règles et n'a donc pas à être autorisé ;
+    //   - le client le lit aussi (`web/js/remote.js`, `estLoueur()`), et son
+    //     `catch` retombe déjà sur « client ordinaire » quand la lecture
+    //     échoue — se tromper dans ce sens ne montre rien de trop.
+    match /config/admins {
+      allow read: if estLoueur();
       allow write: if false;   // se modifie depuis la console Firebase
     }
 
