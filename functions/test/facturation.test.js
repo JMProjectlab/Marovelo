@@ -470,13 +470,13 @@ function libre(du, au, extra = {}, racine = {}) {
 test('durée libre : trois jours se facturent au palier de trois jours', () => {
   const lignes = F.lignesFacture(libre('2027-01-05', '2027-01-07'));
   assert.equal(lignes[0].quantity, 1);
-  assert.equal(lignes[0].unitPrice, 66);
-  assert.equal(F.total(lignes), 66);
+  assert.equal(lignes[0].unitPrice, 79);
+  assert.equal(F.total(lignes), 79);
   assert.match(lignes[0].label, /— Durée libre$/);
 });
 
 test('durée libre : chaque palier est celui de la grille, et le 7e jour serait la semaine', () => {
-  const attendu = { 2: 47, 3: 66, 4: 84, 5: 102, 6: 121 };
+  const attendu = { 2: 55, 3: 79, 4: 99, 5: 115, 6: 129 };
   for (const [jours, prix] of Object.entries(attendu)) {
     const fin = new Date(Date.UTC(2027, 0, 4 + Number(jours) - 1));
     const lignes = F.lignesFacture(libre('2027-01-04', fin.toISOString().slice(0, 10)));
@@ -509,8 +509,8 @@ test('durée libre : le casque suit la durée réelle, pas un nombre de jours fi
   const lignes = F.lignesFacture(libre('2027-01-05', '2027-01-08', { extras: [{ id: 'casque' }] }, { quantity: 2 }));
   const casque = lignes.find(l => l.label.startsWith('Casque'));
   assert.equal(casque.quantity, 8);       // 4 jours × 2 vélos
-  assert.equal(lignes[0].unitPrice, 84);  // palier de quatre jours
-  assert.equal(F.total(lignes), 2 * 84 + 8);
+  assert.equal(lignes[0].unitPrice, 99);  // palier de quatre jours
+  assert.equal(F.total(lignes), 2 * 99 + 8);
 });
 
 test('durée libre : un accessoire par vélo suit lui aussi la durée réelle', () => {
@@ -525,5 +525,5 @@ test('durée libre : un accessoire par vélo suit lui aussi la durée réelle', 
 test('durée libre : le client ne choisit pas son palier, le serveur le lit dans les dates', () => {
   // Le payload ment sur le prix : il n'est jamais lu, seules les dates comptent.
   const lignes = F.lignesFacture(libre('2027-01-05', '2027-01-10', { pricePerUnit: 5 }));
-  assert.equal(lignes[0].unitPrice, 121);  // six jours
+  assert.equal(lignes[0].unitPrice, 129);  // six jours
 });

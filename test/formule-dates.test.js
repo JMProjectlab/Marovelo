@@ -157,7 +157,7 @@ test('durée libre : la date de fin choisie est conservée', () => {
 test('durée libre : du 5 au 7 janvier 2027 — le cas signalé — est réservable', () => {
   const d = { start: le(5), end: le(7), pricingOptionId: 'libre', quantity: 1 };
   VB.alignerDates(d);
-  assert.equal(VB.prixFormule(LIBRE, VB.joursDuBrouillon(d)), 66);
+  assert.equal(VB.prixFormule(LIBRE, VB.joursDuBrouillon(d)), 79);
   assert.equal(VB.validateDraft(d), null);
 });
 

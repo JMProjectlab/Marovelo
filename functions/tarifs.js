@@ -47,14 +47,17 @@ const FORMULES = [
    *  une durée hors paliers ne rend pas un prix approché : elle ne rend rien,
    *  et la facture n'est pas émise.
    *
-   *  Paliers calés sur les deux prix publiés, 29 € la journée et 139 € la
-   *  semaine, interpolés et arrondis à l'euro. Écrits en clair des deux côtés
+   *  Paliers donnés par le loueur, par mail le 01/01/2027. Ils remplacent la
+   *  grille provisoire du même jour, qui interpolait entre 29 € la journée et
+   *  139 € la semaine et tombait 8 à 15 € trop bas sur chaque palier : le site
+   *  a vendu sous son prix pendant une journée. Écrits en clair des deux côtés
    *  pour qu'aucun arrondi ne puisse diverger. Miroir de `paliers`
    *  (web/js/data.js) et de `tiers` (BikeCatalog.swift).
    *
-   *  TARIF PROVISOIRE du 01/01/2027, en attente du barème du loueur. */
+   *  Au septième jour le loueur confirme 139 €, donc la Semaine. Au-delà il
+   *  annonce 15 € par jour : non ouvert à la réservation. */
   { id: 'libre',    label: 'Durée libre',  dureeLibre: true, joursMin: 2, joursMax: 6,
-    paliers: { 2: 47, 3: 66, 4: 84, 5: 102, 6: 121 },
+    paliers: { 2: 55, 3: 79, 4: 99, 5: 115, 6: 129 },
     horaire: 'De 2 à 6 jours, 9h – 19h', heureDepart: 9 }
 ];
 // `horaire` est un texte d'affichage, recopié de `schedule` dans web/js/data.js.
