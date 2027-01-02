@@ -46,15 +46,20 @@ enum BikeCatalog {
             // La Semaine part à 9 h (décision du 12/12/2026), même si son libellé ne le dit pas.
             PricingOption(id: "week", label: "Semaine", schedule: "7 jours consécutifs", departureHour: 9, billedDays: 7, coveredDays: 7, price: 139),
             /* Durée libre : `billedDays`, `coveredDays` et `price` ne portent
-               ici que le PLANCHER de la formule — deux jours, 47 €. La vraie
+               ici que le PLANCHER de la formule — deux jours, 55 €. La vraie
                durée vient des dates, et le vrai prix de `tiers` : on passe donc
                par `billedDays(requesting:)`, `coveredDays(requesting:)` et
                `price(requesting:)`, jamais par les propriétés. Le plancher est
                malgré tout juste, et non nul, pour qu'une lecture directe
-               sous-facture au lieu de tomber à zéro. */
+               sous-facture au lieu de tomber à zéro.
+
+               `tiers` porte les montants du loueur, donnés par mail le
+               01/01/2027. Ils remplacent la grille provisoire du même jour,
+               8 à 15 € plus basse sur chaque palier. Miroir de `paliers`
+               (web/js/data.js et functions/tarifs.js). */
             PricingOption(id: "libre", label: "Durée libre", schedule: "De 2 à 6 jours, 9h – 19h",
-                          departureHour: 9, billedDays: 2, coveredDays: 2, price: 47,
-                          tiers: [2: 47, 3: 66, 4: 84, 5: 102, 6: 121], minDays: 2, maxDays: 6)
+                          departureHour: 9, billedDays: 2, coveredDays: 2, price: 55,
+                          tiers: [2: 55, 3: 79, 4: 99, 5: 115, 6: 129], minDays: 2, maxDays: 6)
         ],
         extras: [
             BikeExtra(id: "casque", label: "Casque", pricePerDay: 1),

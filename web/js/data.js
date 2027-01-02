@@ -58,26 +58,24 @@ VB.BIKE = {
        `VB.prixFormule`, qui sont les seuls points de lecture autorisés.
 
        `paliers` : le prix total, une entrée par durée. Il ne se multiplie pas,
-       il se lit. Les montants sont dégressifs et calés sur les deux prix déjà
-       publiés — 29 € la Journée, 139 € la Semaine : chaque palier interpole
-       entre les deux, arrondi à l'euro, si bien que le septième jour retombe
-       exactement sur le prix de la Semaine. Au jour, cela fait 23,50 / 22 /
-       21 / 20,40 / 20,17 €, contre 29 € pour une journée seule et 19,86 € pour
-       la semaine.
+       il se lit. Ce sont les montants du loueur, donnés par mail le
+       01/01/2027 : ils remplacent la grille provisoire du même jour, qui les
+       interpolait entre la Journée et la Semaine et tombait 8 à 15 € trop bas
+       sur chaque palier. Au jour, cela fait 27,50 / 26,33 / 24,75 / 23 /
+       21,50 €, contre 29 € pour une journée seule et 19,86 € pour la semaine :
+       dégressif de bout en bout.
 
        Ils sont écrits en clair plutôt que calculés, pour que les trois
        exemplaires de la grille ne puissent pas diverger sur un arrondi : le
        serveur refuse une facture dont le montant ne tombe pas sur le sien.
 
-       Bornes : de deux à six jours. Un jour est la Journée, sept la Semaine, et
-       au-delà de sept la grille du loueur ne dit rien — voir la location de
-       deux semaines, toujours sans tarif.
-
-       TARIF PROVISOIRE, posé le 01/01/2027 : le loueur n'a pas répondu sur son
-       barème de durée libre, demandé le 31/12/2026. À revoir dès sa réponse. */
+       Bornes : de deux à six jours. Un jour est la Journée, sept la Semaine —
+       le loueur confirme 139 € au septième jour, donc le prix de la Semaine.
+       Au-delà, il annonce 15 € par jour ; ce n'est pas ouvert à la
+       réservation, et la location de deux semaines reste sans tarif. */
     { id: 'libre', label: 'Durée libre', schedule: 'De 2 à 6 jours, 9h – 19h',
       departHour: 9, dureeLibre: true, joursMin: 2, joursMax: 6,
-      paliers: { 2: 47, 3: 66, 4: 84, 5: 102, 6: 121 } }
+      paliers: { 2: 55, 3: 79, 4: 99, 5: 115, 6: 129 } }
   ],
   /* Options facturées par vélo et par jour de location, valables pour
      toute la réservation. L'antivol, lui, est inclus et n'apparaît donc
