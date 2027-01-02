@@ -224,6 +224,42 @@ VB.COUNTRY_CODES = [
 ];
 VB.DEFAULT_COUNTRY_CODE = '+33';
 
+/* Le vélo cargo — ANNONCE SEULEMENT, pas réservable en ligne.
+ *
+ * Le loueur l'ajoute au parc et a donné ses tarifs le 01/01/2027, par un mail
+ * « Rectificatif » qui remplace une première grille envoyée vingt minutes plus
+ * tôt. Ce sont ceux-ci qui font foi.
+ *
+ * Pourquoi une annonce et pas une deuxième entrée du catalogue : `VB.BIKE` est
+ * un objet unique, lu en une quarantaine d'endroits, et ses `pricingOptions`
+ * valent pour toutes ses `variants`. Le cargo a sa propre grille, donc il ne
+ * peut pas être une variante — et en faire un deuxième vélo réservable demande
+ * son propre compteur `availability/{id}`, sa place dans la transaction de
+ * `commitReservation`, un choix de vélo dans le parcours, les règles Firestore
+ * qui figent la variante, et le nom du vélo sur la facture. C'est un chantier,
+ * pas une ligne de données.
+ *
+ * D'ici là il se réserve par téléphone, comme la demi-journée depuis le
+ * 27/12/2026. Le jour où il devient réservable, la grille doit entrer dans les
+ * TROIS exemplaires (web/js/data.js, functions/tarifs.js,
+ * Velobriere/Data/BikeCatalog.swift) : elle n'est ici que parce que le serveur
+ * ne peut pas en facturer une ligne. */
+VB.CARGO = {
+  id: 'cargo',
+  name: 'Vélo cargo',
+  tagline: 'Électrique, pour transporter les enfants ou les courses',
+  tarifs: [
+    { label: 'Journée', schedule: '9h – 19h', price: 39 },
+    { label: '2 jours', schedule: '9h – 19h', price: 75 },
+    { label: '3 jours', schedule: '9h – 19h', price: 115 },
+    { label: '4 jours', schedule: '9h – 19h', price: 145 },
+    { label: '5 jours', schedule: '9h – 19h', price: 175 },
+    { label: '6 jours', schedule: '9h – 19h', price: 200 },
+    { label: 'Semaine', schedule: '7 jours consécutifs', price: 225 }
+  ],
+  jourSupplementaire: 25
+};
+
 VB.CONTACT = {
   name: "Mar'O Velo",
   address: '135 Kermouraud',

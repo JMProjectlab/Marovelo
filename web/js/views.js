@@ -61,6 +61,24 @@ VB.viewBike = () => {
             ${bike.highlights.map(h => `<li><span class="dot"></span>${VB.esc(h)}</li>`).join('')}
           </ul>
         </div>
+
+        <!-- Le cargo s'annonce, il ne se réserve pas encore en ligne : voir le
+             commentaire de VB.CARGO dans data.js. Pas de pastille de
+             disponibilité, donc, puisque aucun compteur ne le suit. -->
+        <div class="card">
+          <p class="section-label">Autre vélo</p>
+          <h2 style="margin:2px 0 4px; font-size:28px;">${VB.esc(VB.CARGO.name)}</h2>
+          <p class="lede" style="margin:0 0 16px;">${VB.esc(VB.CARGO.tagline)}</p>
+          ${VB.CARGO.tarifs.map(t => `
+            <div class="price-row">
+              <span class="label">${VB.esc(t.label)}<br><small class="price-schedule">${VB.esc(t.schedule)}</small></span>
+              <span class="amount">${VB.formatEUR(t.price)}</span>
+            </div>`).join('')}
+          <p class="fine-print">Jour supplémentaire au-delà d'une semaine :
+            +${VB.formatEUR(VB.CARGO.jourSupplementaire)}.<br>
+            Réservation par téléphone uniquement, au
+            <a href="${VB.CONTACT.phoneHref}">${VB.esc(VB.CONTACT.phone)}</a>.</p>
+        </div>
       </div>
 
       <div class="split-sticky">
