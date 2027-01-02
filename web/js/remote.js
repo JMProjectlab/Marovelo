@@ -261,8 +261,11 @@ VB.Remote = {
    *
    *  L'identifiant vit dans `config/admins`, déposé à la main dans la console :
    *  le changer ne doit pas demander de redéployer quoi que ce soit. Le
-   *  document est lisible par tous (`allow read: if true`), donc cette lecture
-   *  ne demande aucun privilège — et elle n'en donne aucun non plus.
+   *  document n'est lisible que par un compte qui y figure
+   *  (`allow read: if estLoueur()`) : ce sont des adresses personnelles, et la
+   *  liste nommerait sinon à un inconnu les comptes qui ouvrent la vue loueur.
+   *  Pour tout autre compte la lecture échoue, et le `catch` ci-dessous
+   *  retombe sur « client ordinaire » — c'est le bon sens de l'erreur.
    *
    *  ⚠️ Ce booléen décide de ce que l'écran AFFICHE, jamais de ce que le client
    *  a le DROIT de lire. Un navigateur qui le forcerait à `true` verrait un
